@@ -13,26 +13,21 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/string_types.hpp>
+	#include <mstd/string_types.hpp>
 
 namespace mstd {
 	template<class... Strings>
-	inline std::string& concat_to(std::string& out, Strings&&... strs) {
+	std::string& concat_to(std::string& out, Strings&&... strs) {
 		out.reserve(out.size() + (utils::string_size(strs) + ...));
 		(out += ... += strs);
 		return out;
 	}
 
 	template<class... Strings>
-	inline std::string concat(Strings&&... strs) {
+	std::string concat(Strings&&... strs) {
 		std::string str;
 		return concat_to(str, std::forward<Strings>(strs)...);
 	}
 } // namespace mstd
 
-	#endif
 #endif

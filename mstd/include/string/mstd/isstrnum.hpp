@@ -13,11 +13,7 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/string_types.hpp>
+	#include <mstd/string_types.hpp>
 
 namespace mstd {
 	inline bool isstrhex(const std::string_view str) {
@@ -134,5 +130,4 @@ namespace mstd {
 	}
 } // namespace mstd
 
-	#endif
 #endif

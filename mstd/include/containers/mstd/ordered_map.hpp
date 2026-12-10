@@ -13,11 +13,7 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/containers_types.hpp>
+	#include <mstd/containers_types.hpp>
 
 namespace mstd {
 	template<class Key, class T>
@@ -100,12 +96,12 @@ namespace mstd {
 
 		template<class UK>
 		_MSTD_CONSTEXPR20 void _erase(UK&& key) {
-				if (!contains(std::forward<UK>(key))) { return; }
+				if (!contains(key)) { return; }
 
-			size_type elementOffset = _elementsMap.at(std::forward<UK>(key));
+			size_type elementOffset = _elementsMap.at(key);
 
 			_orderedElements.erase(std::next(_orderedElements.begin(), elementOffset));
-			_elementsMap.erase(std::forward<UK>(key));
+			_elementsMap.erase(key);
 
 			_update_indexes(elementOffset);
 		}
@@ -113,39 +109,39 @@ namespace mstd {
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& _at(UK&& key) {
 				if _MSTD_CONSTEXPR17 (fmt::is_formattable<key_type>::value) {
-					mstd_assert(contains(std::forward<UK>(key)), "Key '{}' not found", std::forward<UK>(key));
+					mstd_assert(contains(key), "Key '{}' not found", key);
 				}
-				else { mstd_assert(contains(std::forward<UK>(key)), "Key not found"); }
-			return _orderedElements.at(_elementsMap.at(std::forward<UK>(key))).second;
+				else { mstd_assert(contains(key), "Key not found"); }
+			return _orderedElements.at(_elementsMap.at(key)).second;
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& _at(UK&& key) const {
 				if _MSTD_CONSTEXPR17 (fmt::is_formattable<key_type>::value) {
-					mstd_assert(contains(std::forward<UK>(key)), "Key '{}' not found", std::forward<UK>(key));
+					mstd_assert(contains(key), "Key '{}' not found", key);
 				}
-				else { mstd_assert(contains(std::forward<UK>(key)), "Key not found"); }
-			return _orderedElements.at(_elementsMap.at(std::forward<UK>(key))).second;
+				else { mstd_assert(contains(key), "Key not found"); }
+			return _orderedElements.at(_elementsMap.at(key)).second;
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool _contains(UK&& key) const {
-		#if _MSTD_HAS_CXX20
-			return _elementsMap.contains(std::forward<UK>(key));
-		#else
-			return _elementsMap.find(std::forward<UK>(key)) != _elementsMap.end();
-		#endif
+	#if _MSTD_HAS_CXX20
+			return _elementsMap.contains(key);
+	#else
+			return _elementsMap.find(key) != _elementsMap.end();
+	#endif
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 iterator _find(UK&& key) {
-			auto it = _elementsMap.find(std::forward<UK>(key));
+			auto it = _elementsMap.find(key);
 			return it != _elementsMap.end() ? std::next(_orderedElements.begin(), it->second) : _orderedElements.end();
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator _find(UK&& key) const {
-			auto it = _elementsMap.find(std::forward<UK>(key));
+			auto it = _elementsMap.find(key);
 			return it != _elementsMap.end() ? std::next(_orderedElements.begin(), it->second) : _orderedElements.end();
 		}
 
@@ -164,11 +160,11 @@ namespace mstd {
 
 		_MSTD_CONSTEXPR20 ordered_map(std::initializer_list<value_type> init) { insert_back(init.begin(), init.end()); }
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 ordered_map(Iter begin, Iter end) {
 			insert_back(begin, end);
 		}
@@ -200,11 +196,11 @@ namespace mstd {
 			return _insert(where, std::move(value));
 		}
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
 			size_t currWhereOffset = std::distance(_orderedElements.cbegin(), where);
 				for (Iter iter = begin; iter != end; ++iter, ++currWhereOffset) {
@@ -221,11 +217,11 @@ namespace mstd {
 
 		_MSTD_CONSTEXPR20 mapped_type& insert_back(value_type&& value) { return _insert_back(std::move(value)); }
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 void insert_back(Iter begin, Iter end) {
 			insert(cend(), begin, end);
 		}
@@ -310,5 +306,4 @@ namespace mstd {
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator!=(const ordered_map& other) const { return !(*this == other); }
 	};
 } // namespace mstd
-	#endif
 #endif

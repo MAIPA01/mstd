@@ -1,49 +1,49 @@
-cmake_minimum_required(VERSION 3.30)
-project(mstd VERSION 1.5.6 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.23...4.1)
+project(mstd
+	VERSION 2.0.0
+	DESCRIPTION "Maipa's Standard Library"
+	HOMEPAGE_URL "https://github.com/MAIPA01/mstd"
+	LANGUAGES CXX
+)
 
-option(MSTD_BUILD_TESTS 				"Build mstd tests" 				${PROJECT_IS_TOP_LEVEL})
-option(MSTD_BUILD_COVERAGE 				"Enable coverage reporting"		${PROJECT_IS_TOP_LEVEL})
-option(MSTD_BUILD_DOCUMENTATION 		"Build documentation" 			${PROJECT_IS_TOP_LEVEL})
+# region OPTIONS
+option(MSTD_BUILD_TESTS 				"Build mstd tests" 																		${PROJECT_IS_TOP_LEVEL})
+option(MSTD_BUILD_MODULES 				"Build C++20 modules (import mstd;), requires CMake 3.28+ and Ninja or Visual Studio" 	OFF)
+option(MSTD_BUILD_CUDA_TESTS 			"Build tests of vec/mat/quat in CUDA kernels (requires CUDA toolkit)" 					OFF)
+option(MSTD_BUILD_COVERAGE 				"Enable coverage reporting (clang only)"												OFF)
+option(MSTD_BUILD_DOCUMENTATION 		"Add documentation target (mstd_docs)" 													OFF)
 
-option(MSTD_ENABLE_CLANG_TIDY 			"Enables clang-tidy check"		${PROJECT_IS_TOP_LEVEL})
+option(MSTD_ENABLE_CLANG_TIDY 			"Run clang-tidy while building tests"													OFF)
+option(MSTD_ENABLE_CLANG_FORMAT 		"Add clang-format targets (mstd_format, mstd_format_check)"								${PROJECT_IS_TOP_LEVEL})
 
-option(MSTD_INSTALL 					"Enables installation of this project"					${PROJECT_IS_TOP_LEVEL})
-option(MSTD_INSTALL_TEST				"This is only to test if installation of mstd works" 	OFF)
+option(MSTD_INSTALL 					"Enables installation of this project"													${PROJECT_IS_TOP_LEVEL})
+option(MSTD_INSTALL_TEST				"Builds tests against installed mstd (CMAKE_PREFIX_PATH must point to it)" 				OFF)
 
 option(MSTD_FMT_EXTERNAL 				"Enable if you want to use own fmt library (tested and compatible fmt version: 12.1.0)"	OFF)
 
-option(MSTD_ENABLE_CXX20 				"enables c++20 features" 																OFF)
 option(MSTD_DISABLE_ASSERT_ON_RELEASE 	"makes every assert in this library (void)0 on release builds" 							OFF)
 option(MSTD_ENABLE_FOR_EACH_MACROS 		"enables FOR_EACH macros" 																OFF)
 option(MSTD_ENABLE_ENUMS_MACROS 		"enables ENUM macros" 																	OFF)
 option(MSTD_ENABLE_CLONE_FUNC_MACROS 	"enables CLONE_FUNC macros" 															OFF)
 option(MSTD_ENABLE_EXTRA_MACROS 		"enables external macros" 																OFF)
+# endregion
 
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/third_party.cmake)
+list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
+include(third_party)
 
-if(MSTD_ENABLE_CLANG_TIDY)
-	include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/clang_tidy.cmake)
+if(NOT MSTD_INSTALL_TEST)
+	add_subdirectory(mstd)
 endif()
 
-if (MSTD_BUILD_DOCUMENTATION)
-	include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/doxygen.cmake)
+if(MSTD_BUILD_TESTS)
+	enable_testing()
+	add_subdirectory(tests)
 endif()
 
-if (NOT MSTD_INSTALL_TEST)
-	add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/mstd)
+if(MSTD_ENABLE_CLANG_FORMAT)
+	include(clang_format)
 endif()
 
-if(MSTD_BUILD_TESTS OR MSTD_BUILD_COVERAGE)
-	add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tests)
-endif()
-
-if (MSTD_BUILD_COVERAGE)
-	include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/coverage_report.cmake)
-
-    setup_coverage_report(
-		TEST_TARGET mstd-tests
-		FORMAT html
-		OUTPUT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/coverage_report
-		CLEAN_TEMP
-	)
+if(MSTD_BUILD_DOCUMENTATION)
+	include(doxygen)
 endif()

@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLANG_TOOLS_VERSION: "22.1.8"
+
+jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install clang-format==${{ env.CLANG_TOOLS_VERSION }}
+      - run: clang-format --dry-run --Werror $(git ls-files '*.hpp' '*.cpp' '*.mpp' '*.cu')
+
+  build:
+    name: ${{ matrix.name }} c++${{ matrix.std }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        std: [17, 20, 23]
+        name: [gcc, clang, apple-clang, msvc, clang-cl]
+        include:
+          - { name: gcc,         os: ubuntu-24.04,  cxx: g++-14 }
+          - { name: clang,       os: ubuntu-24.04,  cxx: clang++-18 }
+          - { name: apple-clang, os: macos-latest,  cxx: clang++ }
+          - { name: msvc,        os: windows-latest, cxx: cl }
+          - { name: clang-cl,    os: windows-latest, cxx: clang-cl }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Install Ninja
+        if: runner.os != 'Windows'
+        run: ${{ runner.os == 'macOS' && 'brew install ninja' || 'sudo apt-get update && sudo apt-get install -y ninja-build g++-14' }}
+      - name: Configure
+        run: >
+          cmake -S . -B build -G "Ninja Multi-Config"
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
+      - run: cmake --build build --config Debug
+      - run: ctest --test-dir build -C Debug --output-on-failure
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+
+  modules:
+    name: modules ${{ matrix.name }} c++${{ matrix.std }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: clang, os: ubuntu-24.04,  cxx: clang++-18, std: 20, experimental: false }
+          - { name: clang, os: ubuntu-24.04,  cxx: clang++-18, std: 23, experimental: false }
+          - { name: msvc,  os: windows-latest, cxx: cl,        std: 20, experimental: false }
+          - { name: msvc,  os: windows-latest, cxx: cl,        std: 23, experimental: false }
+          - { name: gcc,   os: ubuntu-24.04,  cxx: g++-14,     std: 20, experimental: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Install tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14 clang-tools-18
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMSTD_BUILD_MODULES=ON
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  install:
+    name: install test (${{ matrix.modules == 'ON' && 'with modules' || 'header only' }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: ["OFF", "ON"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang-tools-18
+      - run: ./install_test.sh -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_MODULES=${{ matrix.modules }}
+
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-tidy==${{ env.CLANG_TOOLS_VERSION }}
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_CLANG_TIDY=ON
+      - run: cmake --build build
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build llvm-18 libclang-rt-18-dev
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_COVERAGE=ON
+      - run: cmake --build build --target coverage_report_mstd-tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: build/coverage_report
+
+  cuda:
+    name: CUDA (nvcc)
+    runs-on: ubuntu-24.04
+    container: nvidia/cuda:12.6.3-devel-ubuntu24.04
+    steps:
+      - run: apt-get update && apt-get install -y git cmake ninja-build g++
+      - uses: actions/checkout@v4
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20
+          -DMSTD_BUILD_CUDA_TESTS=ON -DCMAKE_CUDA_ARCHITECTURES="70;80;90"
+      - run: cmake --build build
+      # GitHub runners have no GPU, so kernel tests are skipped, but the code is compiled for host and device
+      - run: ctest --test-dir build --output-on-failure

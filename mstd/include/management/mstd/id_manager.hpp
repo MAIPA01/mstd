@@ -13,18 +13,14 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/types.hpp>
+	#include <mstd/types.hpp>
 
 namespace mstd {
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<unsigned_integral IdT>
-		#else
+	#else
 	template<class IdT, std::enable_if_t<mstd::is_unsigned_integral_v<IdT>, bool> >
-		#endif
+	#endif
 	class base_id_manager {
 	public:
 		using id_type							 = IdT;
@@ -73,11 +69,11 @@ namespace mstd {
 		}
 
 		_MSTD_CONSTEXPR20 bool return_id(id_type id) {
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 				if (id == bad_id() || id >= _nextId || _removedIds.contains(id)) {
-		#else
+	#else
 				if (id == bad_id() || id >= _nextId || _removedIds.find(id) != _removedIds.end()) {
-		#endif
+	#endif
 					return false;
 				}
 
@@ -91,10 +87,9 @@ namespace mstd {
 			_removedIds.clear();
 		}
 
-		[[nodiscard]] static _MSTD_CONSTEXPR20 id_type bad_id() noexcept { return ~static_cast<id_type>(0); }
+		[[nodiscard]] static constexpr id_type bad_id() noexcept { return std::numeric_limits<id_type>::max(); }
 
-		[[nodiscard]] static _MSTD_CONSTEXPR20 id_type last_id() noexcept { return max_ids - 1; }
+		[[nodiscard]] static constexpr id_type last_id() noexcept { return max_ids - 1; }
 	};
 } // namespace mstd
-	#endif
 #endif

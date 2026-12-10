@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/flags.hpp>
+#include <pch.hpp>
 
 enum class TestEnum : uint8_t {
 	None = 0,
@@ -120,4 +120,17 @@ TEST(FlagsConstexprTest, IsCompileTimeReady) {
 
 	static_assert(val == 1, "Constexpr value failed");
 	static_assert(has, "Constexpr contains failed");
+}
+
+template<class T, class = void>
+struct has_or_operator : std::false_type {};
+
+template<class T>
+struct has_or_operator<T, std::void_t<decltype(mstd::operator|(std::declval<T>(), std::declval<T>()))>> : std::true_type {};
+
+TEST(FlagsGlobalTest, OrOperatorOnlyForEnums) {
+	static_assert(has_or_operator<TestEnum>::value);
+	static_assert(!has_or_operator<std::string>::value);
+	constexpr Flags all = ~Flags(TestEnum::None);
+	static_assert(all.value() == 0xFF && all.contains(TestEnum::Bit3));
 }

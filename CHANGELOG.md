@@ -1,0 +1,67 @@
+# Changelog
+
+## 2.0.0
+
+The ABI and parts of the API changed, so the major version was increased (the installed package is compatible only with
+the same major version - `SameMajorVersion`).
+
+### Breaking changes
+
+- C++ standard is detected automatically (`__cplusplus` / `_MSVC_LANG`), `MSTD_ENABLE_CXX20` option, define and
+  `mstd::CXX20` component were removed. C++17 is still the minimum, older standards fail with `#error`.
+- Fixed names: `clampped` → `clamped` (`vec`, `mat`), `from_euler_angels` → `from_euler_angles` (`quat`),
+  `frustrum` → `frustum`, `symetric_frustrum` → `symmetric_frustum`, `ortographic` → `orthographic`,
+  `symetric_ortographic` → `symmetric_orthographic`, `symetric_screen` → `symmetric_screen` (`mat`).
+- `mat` stores columns as `vec<R, T>`: `operator[]` returns `column_type&` (`mat_column` and `const_mat_column` proxy
+  classes were removed). The memory layout is the same (column-major, `sizeof(mat4) == 16 * sizeof(float)`).
+- `quat * vec` treats the vector as pure quaternion `(0, v)` (it replaced the quaternion before).
+- `mat::view` / `mat::look_at` return the correct right-handed view matrix (translation uses dot products and
+  `look_at` normalizes the right vector).
+- `mat::rot(axis, angle)` returns the standard rotation matrix (the same as `mat::rot(quat::rotation(axis, angle))`).
+- `bimap` values are read-only (`at`, `at_value`, `operator[]`, `insert`, `emplace` return const references), changing
+  them would break the inverted map; use `insert` to change a value.
+- `strtonum`/`strtounum` (and `strxtonum`, `strctonum`, `strbtonum`) check the value range of the result type instead of
+  a (wrong) maximal number of digits, e.g. `"0xFFFF"` fits `uint16_t`, `"0xFF"` does not fit `int8_t`.
+- `swap_endians` is a template for every integral type (uses `std::byteswap` in C++23).
+- `function_view` has no virtual destructor (5 pointers in size instead of 6).
+- `mat` printed by `operator<<` uses ASCII brackets instead of code page 437 characters.
+- `MSTD_VERSION_INT` is `major * 10000 + minor * 100 + patch`.
+- CMake package files are installed to `<prefix>/lib/cmake/mstd` (found on all platforms by `find_package`).
+
+### Added
+
+- C++20 modules: `import mstd;` and `import mstd.<part>;` (`MSTD_BUILD_MODULES`, target `mstd::modules`).
+- CUDA support: `vec`, `mat`, `quat` and math functions are `__host__ __device__` (nvcc, clang CUDA, HIP).
+- C++23: `mat[column, row]`, `std::byteswap`, constexpr `<cmath>` functions (`fract`, `vec::mod`).
+- `mstd::pi_v<T>` and `mstd::pi` (`M_PI` from `<math.h>` is not used anymore).
+- `vec::data()`, `mat::data()`, constexpr `vec` (C++17) and most of `vec`/`mat`/`quat` operations (C++20).
+- `mstd::assert_logger` alias.
+- Tests: memory layout, constexpr, edge sizes (`mat<1, 1>`), projections, CUDA kernels, modules, regressions of fixed
+  bugs; GitHub Actions: GCC, Clang, Apple Clang, MSVC, clang-cl × C++17/20/23, modules, CUDA, install, clang-tidy,
+  clang-format, coverage and documentation deploy to GitHub Pages.
+
+### Fixed
+
+- Library did not compile with GCC/Clang (`function_view` with `nullptr_t`, missing includes, `memset` on non-trivial
+  type, `fmt/chrono.h` include) and with MSVC without `/Zc:__cplusplus` (C++ version check).
+- CMake forced `-Werror`, `/WX`, `-static`, `-flto`, `/fp:fast`, precompiled headers and coverage flags on users of the
+  library; installed package exported source include directories; package config was not found on Linux.
+- `mul_overflow` gave wrong results for negative numbers, all overflow functions work for mixed signed/unsigned types.
+- `mat`: wrong 4×4 determinant (wrong element checked), reading past the end of the table in pointer constructors,
+  wrong width of cells in `operator<<`, sub-matrix functions made `mat<1, N>` impossible to use.
+- `vec::angle_between` returned NaN for (almost) parallel vectors, `is_normalized` compared floats exactly.
+- `bimap::insert` threw when the new pair conflicted with two different pairs, `operator[]` did not compile for
+  different key and value types, `ordered_bimap` did not compile with clang < 19.
+- `stable_vector::resize` (shrinking) and `insert(value, count)` with many free slots overflowed indexes,
+  `insert_at(iterator, value, count)` did not compile.
+- `ordered_set::emplace` added duplicates.
+- `event_handler` moved the same arguments into every callback.
+- `function_view` could not be created from a const functor or const object pointer.
+- `mstd_assert` and `MSTD_*_ASSERT_BASE` needed `__VA_OPT__` (do not work in C++17 MSVC), `MSTD_LOG_ASSERT_BASE`
+  was a bare `if` (dangling `else`); `<filesystem>` is not needed anymore.
+- `clear_terminal` used `system()` on Linux/macOS (now ANSI escape codes), `get_terminal_size` returned garbage when
+  the output is not a terminal, `Windows.h` macros defined by the user were undefined.
+- Namespace scope `static` constants were changed to `inline constexpr` (one definition in every translation unit,
+  required by modules).
+- `.clang-tidy` was not valid YAML (checks were ignored) and clang-tidy was attached to an INTERFACE target, so it never
+  ran.

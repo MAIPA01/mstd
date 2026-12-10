@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/stable_vector.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 
@@ -60,7 +60,7 @@ namespace mstd::test {
 	}
 
 	TEST_F(StableVectorTest, EraseRemovesElementAndSwaps) {
-		container			= { 0, 1, 2, 3, 4 };
+		container				  = { 0, 1, 2, 3, 4 };
 		const size_t initial_size = container.size();
 
 		container.erase(1);
@@ -100,7 +100,7 @@ namespace mstd::test {
 
 	TEST_F(StableVectorTest, EqualityOperator) {
 		const mstd::stable_vector<int> c1 = { 1, 2 };
-		mstd::stable_vector<int> c2 = { 1, 2 };
+		mstd::stable_vector<int> c2		  = { 1, 2 };
 		EXPECT_TRUE(c1 == c2);
 
 		c2.push_back(3);
@@ -112,7 +112,7 @@ namespace mstd::test {
 		container.push_back(10);	  // ID 0
 		container.insert_at(10, 100); // ID 10
 		EXPECT_EQ(container.get_next_id(), 2);
-		container.push_back(20);	  // ID 2
+		container.push_back(20); // ID 2
 
 		const auto it = container.begin();
 		EXPECT_EQ(container.get_id(it), 0);
@@ -132,9 +132,9 @@ namespace mstd::test {
 	}
 
 	TEST_F(StableVectorTest, HasValueViaIterator) {
-		container = { 10, 20, 30 }; // ID: 0, 1, 2
+		container	  = { 10, 20, 30 }; // ID: 0, 1, 2
 
-		const auto it	  = container.begin();
+		const auto it = container.begin();
 		EXPECT_TRUE(container.has_value(it));
 
 		container.erase(0); // Usuwamy element pod ID 0
@@ -147,7 +147,7 @@ namespace mstd::test {
 	TEST_F(StableVectorTest, HasValueViaConstIterator) {
 		const mstd::stable_vector<int> const_container = { 100, 200 };
 
-		const auto cit									   = const_container.cbegin();
+		const auto cit								   = const_container.cbegin();
 		EXPECT_TRUE(const_container.has_value(cit));
 
 		EXPECT_EQ(const_container.get_id(cit), 0);
@@ -277,7 +277,7 @@ namespace mstd::test {
 		EXPECT_EQ(container.get_id(it), 1);
 
 		const auto& c_container = container;
-		const auto cit				= c_container.get(2);
+		const auto cit			= c_container.get(2);
 		EXPECT_EQ(*cit, 30);
 	}
 
@@ -299,7 +299,7 @@ namespace mstd::test {
 		temp.erase(1);
 		const auto& c_temp = temp;
 
-		const auto it			   = c_temp.try_get(1);
+		const auto it	   = c_temp.try_get(1);
 		EXPECT_EQ(it, c_temp.cend());
 
 		const auto it_valid = c_temp.try_get(0);
@@ -336,7 +336,7 @@ namespace mstd::test {
 		container.erase(1);
 
 		const size_t current_active = container.active_slots();
-		const size_t current_empty  = container.empty_slots();
+		const size_t current_empty	= container.empty_slots();
 
 		EXPECT_EQ(current_active, 3);
 		EXPECT_EQ(current_empty, 2);
@@ -551,10 +551,10 @@ namespace mstd::test {
 	}
 
 	TEST_F(StableVectorTest, EraseIteratorRange) {
-		container = { 10, 20, 30, 40, 50 }; // ID: 0, 1, 2, 3, 4
+		container		 = { 10, 20, 30, 40, 50 }; // ID: 0, 1, 2, 3, 4
 
 		const auto first = std::next(container.begin(), 1); // 20
-		const auto last = std::next(container.begin(), 3);  // 40
+		const auto last	 = std::next(container.begin(), 3); // 40
 
 		container.erase(first, last);
 
@@ -616,7 +616,7 @@ namespace mstd::test {
 	TEST_F(StableVectorTest, ReverseIteration) {
 		container = { 10, 20, 30 };
 
-		auto it = container.rbegin();
+		auto it	  = container.rbegin();
 		EXPECT_EQ(*it, 30);
 		++it;
 		EXPECT_EQ(*it, 20);
@@ -652,10 +652,59 @@ namespace mstd::test {
 		mstd::stable_vector<int> c2 = { 1, 2, 4 };
 		mstd::stable_vector<int> c3 = { 1, 2, 3, 4 };
 
-		EXPECT_TRUE(c1 < c2);  // 3 < 4
+		EXPECT_TRUE(c1 < c2); // 3 < 4
 		EXPECT_TRUE(c1 <= c2);
 		EXPECT_TRUE(c2 > c1);
 		EXPECT_TRUE(c2 >= c1);
 		EXPECT_TRUE(c1 < c3); // c1 is shorter
+	}
+
+	TEST_F(StableVectorTest, ResizeShrinksAndFillsHoles) {
+		container = { 1, 2, 3, 4, 5 };
+		container.erase(1);
+		container.erase(3);
+		EXPECT_EQ(container.size(), 5);
+		EXPECT_EQ(container.empty_slots(), 2);
+
+		container.resize(3); // erases ids >= 3, fills hole at id 1
+		EXPECT_EQ(container.size(), 3);
+		EXPECT_EQ(container.empty_slots(), 0);
+		EXPECT_EQ(container[0], 1);
+		EXPECT_EQ(container[1], 0);
+		EXPECT_EQ(container[2], 3);
+
+		container.resize(5, 7);
+		EXPECT_EQ(container.size(), 5);
+		EXPECT_EQ(container[4], 7);
+
+		container.resize(0);
+		EXPECT_TRUE(container.empty());
+		EXPECT_EQ(container.size(), 0);
+	}
+
+	TEST_F(StableVectorTest, InsertCountReusesFreeSlots) {
+		container = { 1, 2, 3, 4 };
+		container.erase(0);
+		container.erase(1);
+		container.erase(2);
+		EXPECT_EQ(container.empty_slots(), 3);
+
+		container.insert(9, 2); // less values than free slots
+		EXPECT_EQ(container.size(), 4);
+		EXPECT_EQ(container.active_slots(), 3);
+		EXPECT_EQ(container.empty_slots(), 1);
+
+		const std::vector<int> values { 5, 6, 7 };
+		container.insert(values.begin(), values.end()); // more values than free slots
+		EXPECT_EQ(container.size(), 6);
+		EXPECT_EQ(container.empty_slots(), 0);
+	}
+
+	TEST_F(StableVectorTest, InsertAtIteratorWithCount) {
+		container = { 1, 2, 3 };
+		container.insert_at(container.cbegin(), 8, 2);
+		EXPECT_EQ(container[0], 8);
+		EXPECT_EQ(container[1], 8);
+		EXPECT_EQ(container[2], 3);
 	}
 } // namespace mstd::test

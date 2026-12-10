@@ -13,40 +13,34 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/terminal_types.hpp>
-
-// TODO: dodac kolorowanie
+	#include <mstd/terminal_types.hpp>
 
 namespace mstd {
 	inline void get_terminal_size(int& width, int& height) {
-		#ifdef _WIN32
 		width  = 0;
 		height = 0;
-
-		CONSOLE_SCREEN_BUFFER_INFO csbi;
-		GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi);
-		width  = csbi.srWindow.Right - csbi.srWindow.Left + 1;
-		height = csbi.srWindow.Bottom - csbi.srWindow.Top + 1;
-		#elif defined(__linux__) || defined(__APPLE__)
-		struct winsize w;
-		ioctl(fileno(stdout), TIOCGWINSZ, &w);
-		width  = static_cast<int>(w.ws_col);
-		height = static_cast<int>(w.ws_row);
-		#endif
+	#ifdef _WIN32
+		CONSOLE_SCREEN_BUFFER_INFO csbi {};
+			if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi) != 0) {
+				width  = csbi.srWindow.Right - csbi.srWindow.Left + 1;
+				height = csbi.srWindow.Bottom - csbi.srWindow.Top + 1;
+			}
+	#elif defined(__unix__) || defined(__APPLE__)
+		winsize w {};
+			if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0) {
+				width  = static_cast<int>(w.ws_col);
+				height = static_cast<int>(w.ws_row);
+			}
+	#endif
 	}
 
 	inline void clear_terminal() {
-		#ifdef _WIN32
-		system("cls"); // Windows: czysci ekran i historie
-		#else
-		system("clear && printf '\\e[3J'"); // Linux/macOS: czysci ekran i usuwa historie
-		#endif
+	#ifdef _WIN32
+		std::ignore = std::system("cls"); // Windows: clears screen and history
+	#else
+		std::cout << "\033[2J\033[3J\033[H" << std::flush; // ANSI: clears screen, scrollback and moves cursor home
+	#endif
 	}
 } // namespace mstd
 
-	#endif
 #endif

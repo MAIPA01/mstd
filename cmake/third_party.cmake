@@ -1,25 +1,25 @@
 if(NOT MSTD_FMT_EXTERNAL AND NOT TARGET fmt::fmt)
-    set(DOWNLOAD_FMT ON)
-else()
-    set(DOWNLOAD_FMT OFF)
+	set(_MSTD_DOWNLOAD_FMT ON)
 endif()
 
-if ((MSTD_BUILD_TESTS OR MSTD_BUILD_COVERAGE) AND NOT TARGET gtest_main)
-    set(DOWNLOAD_GTEST ON)
-else()
-    set(DOWNLOAD_GTEST OFF)
+if(MSTD_BUILD_TESTS AND NOT TARGET GTest::gtest_main)
+	set(_MSTD_DOWNLOAD_GTEST ON)
 endif()
 
-if(DOWNLOAD_FMT OR DOWNLOAD_GTEST)
-    include(${CMAKE_CURRENT_LIST_DIR}/get_cpm.cmake)
+if(_MSTD_DOWNLOAD_FMT OR _MSTD_DOWNLOAD_GTEST)
+	include(get_cpm)
 endif()
 
 # FMT
-if(DOWNLOAD_FMT)
-    CPMAddPackage("gh:fmtlib/fmt#12.1.0")
+if(_MSTD_DOWNLOAD_FMT)
+	CPMAddPackage(NAME fmt GITHUB_REPOSITORY fmtlib/fmt GIT_TAG 12.1.0 SYSTEM ON OPTIONS "FMT_INSTALL ${MSTD_INSTALL}")
+elseif(NOT TARGET fmt::fmt)
+	find_package(fmt REQUIRED)
 endif()
 
 # GOOGLE TESTS
-if(DOWNLOAD_GTEST)
-    CPMAddPackage("gh:google/googletest#v1.17.0")
+if(_MSTD_DOWNLOAD_GTEST)
+	CPMAddPackage(NAME googletest GITHUB_REPOSITORY google/googletest GIT_TAG v1.17.0 SYSTEM ON
+		OPTIONS "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
+	)
 endif()

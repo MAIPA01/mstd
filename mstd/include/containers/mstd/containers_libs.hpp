@@ -13,18 +13,18 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <fmt/base.h>
-		#include <algorithm>
-		#include <initializer_list>
-		#include <map>
-		#include <type_traits>
-		#include <unordered_map>
-		#include <unordered_set>
-		#include <vector>
-
+	#include <fmt/base.h>
+	#include <algorithm>
+	#include <cstddef>
+	#include <initializer_list>
+	#include <iterator>
+	#include <map>
+	#include <type_traits>
+	#include <unordered_map>
+	#include <utility>
+	#include <vector>
+	#if _MSTD_HAS_CXX20
+		#include <compare>
+		#include <concepts>
 	#endif
 #endif

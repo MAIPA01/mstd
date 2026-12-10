@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/ordered_set.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	class OrderedSetTest : public ::testing::Test {
@@ -118,7 +118,7 @@ namespace mstd::test {
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonCopyableValue> {
+struct std::hash<mstd::test::NonCopyableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonCopyableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -219,7 +219,7 @@ namespace mstd::test {
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonMovableValue> {
+struct std::hash<mstd::test::NonMovableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonMovableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -300,5 +300,16 @@ namespace mstd::test {
 
 			ASSERT_TRUE(true);
 		}
+	}
+
+	TEST_F(OrderedSetTest, EmplaceExistingElementDoesNotDuplicate) {
+		set = { 1, 2, 3 };
+		set.emplace(set.cbegin(), 3);
+		EXPECT_EQ(set.size(), 3);
+		EXPECT_EQ(set[0], 3);
+		EXPECT_EQ(set.find(3), set.begin());
+		set.emplace_back(4);
+		EXPECT_EQ(set.back(), 4);
+		EXPECT_TRUE(set.contains(4));
 	}
 } // namespace mstd::test

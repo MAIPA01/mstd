@@ -15,726 +15,473 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
+	#include <mstd/arithmetic_types.hpp>
+	#include <mstd/math_functions.hpp>
 
-		#include <mstd/arithmetic_types.hpp>
-		#include <mstd/math_functions.hpp>
+	#pragma region VEC_MACROS
+	// generates mutable and const accessor of the component with given index (if vector has it)
+	#define _MSTD_VEC_COMPONENT(name, idx)                                                                                    \
+		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > (idx) && std::is_same_v<Type, value_type>))                          \
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T& name() noexcept _MSTD_REQUIRES(N > (idx)) { return _values[idx]; }             \
+		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > (idx) && std::is_same_v<Type, value_type>))                          \
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 const T& name() const noexcept _MSTD_REQUIRES(N > (idx)) { return _values[idx]; }
+
+	// generates compound (vec @= vec, vec @= scalar) and binary (vec @ vec, vec @ scalar) operators
+	#define _MSTD_VEC_OPERATOR(op, compound_op)                                                              \
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator compound_op(const vec& other) noexcept {           \
+				for (size_t i = 0; i != N; ++i) { _values[i] compound_op other._values[i]; }                 \
+			return *this;                                                                                    \
+		}                                                                                                    \
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator compound_op(const T& other) noexcept {             \
+				for (size_t i = 0; i != N; ++i) { _values[i] compound_op other; }                            \
+			return *this;                                                                                    \
+		}                                                                                                    \
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator op(const vec& other) const noexcept { \
+			return vec(*this) compound_op other;                                                             \
+		}                                                                                                    \
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator op(const T& other) const noexcept {   \
+			return vec(*this) compound_op other;                                                             \
+		}
+
+	// generates element-wise operation with in-place (name) and copying (copy_name) version
+	#define _MSTD_VEC_ELEMENT_WISE(name, copy_name, params, args, expr)                \
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& name params noexcept {                \
+				for (size_t i = 0; i != N; ++i) { _values[i] = static_cast<T>(expr); } \
+			return *this;                                                              \
+		}                                                                              \
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec copy_name params const noexcept {      \
+			vec res = *this;                                                           \
+			return res.name args;                                                      \
+		}
+	#pragma endregion
 
 namespace mstd {
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<size_t N, arithmetic T>
 	requires (N > 0)
-		#else
+	#else
 	template<size_t N, class T, std::enable_if_t<(N > 0 && std::is_arithmetic_v<T>), bool> >
-		#endif
+	#endif
 	class vec {
 	public:
-		static _MSTD_CONSTEXPR20 const size_t size = N;
-		using value_type						   = T;
+		static constexpr size_t size = N;
+		using value_type			 = T;
 
 	private:
 		T _values[N] = {};
 
-		#pragma region PRIVATE_METHODS
-		#if _MSTD_HAS_CXX20
-		template<arithmetic... Ts, size_t... Idxs>
-		#else
-		template<class... Ts, size_t... Idxs>
-		#endif
-		_MSTD_CONSTEXPR20 void _set_values(const std::index_sequence<Idxs...>&, const Ts&... values) {
-			((_values[Idxs] = static_cast<T>(values)), ...);
-		}
-
-		_MSTD_CONSTEXPR20 void _fill_values(const T& value) { std::fill_n(&_values[0], N, value); }
-
-		_MSTD_CONSTEXPR20 void _fill_values_from(size_t firstIdx, const T& value) {
-				if (firstIdx >= N) { return; }
-			std::fill_n(&_values[0] + firstIdx, N - firstIdx, value);
-		}
-
-		#if _MSTD_HAS_CXX20
-		template<arithmetic OT>
-		#else
-		template<class OT>
-		#endif
-		_MSTD_CONSTEXPR20 void _copy_values_from(const OT*& values, const size_t& size) {
-				if _MSTD_CONSTEXPR17 (std::is_same_v<OT, T>) { std::memcpy(&_values[0], values, std::min(N, size) * sizeof(T)); }
-				else {
-						for (size_t i = 0; i != std::min(N, size); ++i) { _values[i] = static_cast<T>(values[i]); }
-				}
-		}
-
-		#if _MSTD_HAS_CXX20
-		template<size_t TN, arithmetic OT>
-		#else
-		template<size_t TN, class OT>
-		#endif
-		_MSTD_CONSTEXPR20 void _copy_values_from(const OT (&values)[TN]) {
-				if _MSTD_CONSTEXPR17 (std::is_same_v<T, OT>) {
-					std::memcpy(&_values[0], &values[0], std::min(N, TN) * sizeof(T));
-				}
-				else {
-						for (size_t i = 0; i != std::min(N, TN); ++i) { _values[i] = static_cast<T>(values[i]); }
-				}
-		}
-
-		#if _MSTD_HAS_CXX20
-		template<size_t ON, arithmetic OT>
-		requires (ON > 0)
-		#else
 		template<size_t ON, class OT>
-		#endif
-		_MSTD_CONSTEXPR20 void _copy_values_from(const vec<ON, OT>& other) {
-				if _MSTD_CONSTEXPR17 (std::is_same_v<OT, T>) {
-					std::memcpy(&_values[0], static_cast<const T*>(other), std::min(N, ON) * sizeof(T));
-				}
-				else {
-						for (size_t i = 0; i != std::min(N, ON); ++i) { _values[i] = static_cast<T>(other[i]); }
-				}
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 void _copy_values_from(const OT* values) noexcept {
+				for (size_t i = 0; i != (ON < N ? ON : N); ++i) { _values[i] = static_cast<T>(values[i]); }
 		}
-
-		#pragma endregion // PRIVATE_METHODS
 
 	public:
-		#pragma region CONSTRUCTORS
+	#pragma region CONSTRUCTORS
+		// vecN() - zero vector
+		constexpr vec() noexcept = default;
 
-		// vecN()
-		_MSTD_CONSTEXPR20 vec() { _fill_values(T(0)); }
-
-			// vecN(x, y, ...)
-		#if _MSTD_HAS_CXX20
+		// vecN(x, y, ...) - not given values are zero
+	#if _MSTD_HAS_CXX20
 		template<arithmetic... Ts>
 		requires (sizeof...(Ts) > 0 && sizeof...(Ts) <= N)
-		#else
-		template<class... Ts,
-		  std::enable_if_t<(sizeof...(Ts) > 0 && sizeof...(Ts) <= N && are_all_v<std::is_arithmetic, Ts...>), bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec(const Ts&... values) {
-			_set_values<Ts...>(std::index_sequence_for<Ts...>(), values...);
-			_fill_values_from(sizeof...(Ts), 0);
+	#else
+		template<class... Ts, std::enable_if_t<(sizeof...(Ts) > 0 && sizeof...(Ts) <= N && are_arithmetic_v<Ts...>), bool> = true>
+	#endif
+		_MSTD_HOST_DEVICE constexpr vec(const Ts&... values) noexcept : _values { static_cast<T>(values)... } {
 		}
 
-			// vecN(vec, z, ...)
-		#if _MSTD_HAS_CXX20
+		// vecN(vecM, z, ...)
+	#if _MSTD_HAS_CXX20
 		template<size_t ON, arithmetic OT, arithmetic... Ts>
-		requires (sizeof...(Ts) > 0 && sizeof...(Ts) <= N - ON && ON < N)
-		#else
+		requires (ON < N && sizeof...(Ts) > 0 && sizeof...(Ts) <= N - ON)
+	#else
 		template<size_t ON, class OT, class... Ts,
-		  std::enable_if_t<(sizeof...(Ts) > 0 && sizeof...(Ts) <= N - ON && ON < N && are_all_v<std::is_arithmetic, OT, Ts...>),
-			bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec(const vec<ON, OT>& other, const Ts&... values) {
-			_copy_values_from(other);
-			_set_values<Ts...>(make_index_sequence_for_from<ON, Ts...>(), values...);
-			_fill_values_from(sizeof...(Ts) + ON, 0);
+		  std::enable_if_t<(ON < N && sizeof...(Ts) > 0 && sizeof...(Ts) <= N - ON && are_arithmetic_v<OT, Ts...>), bool> = true>
+	#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const vec<ON, OT>& other, const Ts&... values) noexcept {
+			_copy_values_from<ON>(other.data());
+			size_t i = ON;
+			((_values[i++] = static_cast<T>(values)), ...);
 		}
 
-			// vecN({ 1, 2 })
-		#if _MSTD_HAS_CXX20
+		// vecN({ 1, 2 })
+	#if _MSTD_HAS_CXX20
 		template<size_t TN, arithmetic OT>
-		#else
+	#else
 		template<size_t TN, class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec(const OT (&values)[TN]) {
-			_copy_values_from(values);
-			_fill_values_from(TN, 0);
+	#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const OT (&values)[TN]) noexcept {
+			_copy_values_from<TN>(values);
 		}
 
-			// vecN(&table)
-		#if _MSTD_HAS_CXX20
+		// vecN(&table, size)
+	#if _MSTD_HAS_CXX20
 		template<arithmetic OT>
-		#else
+	#else
 		template<class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec(const OT* values, const size_t& size) {
-			_copy_values_from(values, size);
-			_fill_values_from(size, 0);
+	#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const OT* values, const size_t count) noexcept {
+				for (size_t i = 0; i != (count < N ? count : N); ++i) { _values[i] = static_cast<T>(values[i]); }
 		}
 
-			// vecN(vecON)
-		#if _MSTD_HAS_CXX20
+		// vecN(vecM) - not copied values are zero
+	#if _MSTD_HAS_CXX20
 		template<size_t ON, arithmetic OT>
-		#else
-		template<size_t ON, class OT>
-		#endif
-		_MSTD_CONSTEXPR20 vec(const vec<ON, OT>& other) {
-			_copy_values_from(other);
-			_fill_values_from(ON, 0);
+		requires (ON != N || !std::is_same_v<OT, T>)
+	#else
+		template<size_t ON, class OT, std::enable_if_t<(ON != N || !std::is_same_v<OT, T>), bool> = true>
+	#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const vec<ON, OT>& other) noexcept {
+			_copy_values_from<ON>(other.data());
 		}
 
-		#pragma region VECTOR_3_CONSTRUCTORS
-		#if _MSTD_HAS_CXX20
+		// vec3(a, b) - cross product of a and b
+	#if _MSTD_HAS_CXX20
 		template<arithmetic AT, arithmetic BT, size_t ON>
-		requires (ON == 3)
-		#else
-		template<class AT, class BT, size_t ON, std::enable_if_t<(ON == 3), bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec(const vec<ON, AT>& otherA, const vec<ON, BT>& otherB) : vec(otherA.cross(otherB)) {
+		requires (ON == 3 && N == 3)
+	#else
+		template<class AT, class BT, size_t ON, std::enable_if_t<(ON == 3 && N == 3), bool> = true>
+	#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const vec<ON, AT>& otherA, const vec<ON, BT>& otherB) noexcept
+			: vec(vec<3, T>(otherA).cross(vec<3, T>(otherB))) {
 		}
 
-		#pragma endregion // VECTOR_3_CONSTRUCTORS
-		#pragma endregion // CONSTRUCTORS
+	#pragma endregion // CONSTRUCTORS
 
-		#pragma region DESTRUCTOR
-		_MSTD_CONSTEXPR20 ~vec() = default;
-		#pragma endregion // DESTRUCTOR
+	#pragma region PREDEFINED
 
-		#pragma region ASSIGN
-		#if _MSTD_HAS_CXX20
-		template<size_t TN, arithmetic OT>
-		#else
-		template<size_t TN, class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec<N, T>& operator=(const OT (&values)[TN]) {
-			_copy_values_from(values);
-			_fill_values_from(TN, 0);
-			return *this;
-		}
-		#if _MSTD_HAS_CXX20
-		template<size_t ON, arithmetic OT>
-		#else
-		template<size_t ON, class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 vec<N, T>& operator=(const vec<ON, OT>& other) {
-			_copy_values_from(other);
-			_fill_values_from(ON, 0);
-			return *this;
-		}
+		[[nodiscard]] _MSTD_HOST_DEVICE static constexpr vec zero() noexcept { return vec(); }
 
-		#pragma endregion // ASSIGN
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 vec one() noexcept { return fill(T(1)); }
 
-		#pragma region PREDEFINED
-
-		static _MSTD_CONSTEXPR20 vec<N, T> zero() { return vec<N, T>(); }
-
-		static _MSTD_CONSTEXPR20 vec<N, T> one() { return fill(static_cast<T>(1)); }
-
-		static _MSTD_CONSTEXPR20 vec<N, T> fill(const T& value) {
-			vec<N, T> res;
-			res._fill_values(value);
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 vec fill(const T& value) noexcept {
+			vec res;
+				for (size_t i = 0; i != N; ++i) { res._values[i] = value; }
 			return res;
 		}
 
-		#pragma endregion // PREDEFINED
+	#pragma endregion // PREDEFINED
 
-		#pragma region PREDEFINED_CHECKS
+	#pragma region PREDEFINED_CHECKS
 
-		_MSTD_CONSTEXPR20 bool is_zero() const { return is_filled_with(static_cast<T>(0)); }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool is_zero() const noexcept { return is_filled_with(T(0)); }
 
-		_MSTD_CONSTEXPR20 bool is_one() const { return is_filled_with(static_cast<T>(1)); }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool is_one() const noexcept { return is_filled_with(T(1)); }
 
-		_MSTD_CONSTEXPR20 bool is_filled_with(const T& value) const {
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool is_filled_with(const T& value) const noexcept {
 				for (size_t i = 0; i != N; ++i) {
 						if (_values[i] != value) { return false; }
 				}
 			return true;
 		}
 
-		_MSTD_CONSTEXPR20 bool is_normalized() const { return length() == static_cast<T>(1); }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool is_normalized() const noexcept { return is_equal(length(), T(1)); }
 
-		#pragma endregion // PREDEFINED_CHECKS
+	#pragma endregion // PREDEFINED_CHECKS
 
-		#pragma region VECTOR_GETTERS
+	#pragma region VECTOR_GETTERS
+		_MSTD_VEC_COMPONENT(x, 0)
+		_MSTD_VEC_COMPONENT(r, 0)
+		_MSTD_VEC_COMPONENT(y, 1)
+		_MSTD_VEC_COMPONENT(g, 1)
+		_MSTD_VEC_COMPONENT(z, 2)
+		_MSTD_VEC_COMPONENT(b, 2)
+		_MSTD_VEC_COMPONENT(w, 3)
+		_MSTD_VEC_COMPONENT(a, 3)
 
-		_MSTD_CONSTEXPR20 T& x() { return _values[0]; }
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T* data() noexcept { return _values; }
 
-		_MSTD_CONSTEXPR20 T x() const { return _values[0]; }
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const T* data() const noexcept { return _values; }
 
-		_MSTD_CONSTEXPR20 T& r() { return _values[0]; }
+	#pragma endregion // VECTOR_GETTERS
 
-		_MSTD_CONSTEXPR20 T r() const { return _values[0]; }
+	#pragma region VECTOR_OPERATIONS
 
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 1 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T& y() _MSTD_REQUIRES(N > 1) { return _values[1]; }
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 1 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T y() const _MSTD_REQUIRES(N > 1) { return _values[1]; }
-
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 1 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T& g() _MSTD_REQUIRES(N > 1) { return _values[1]; }
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 1 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T g() const _MSTD_REQUIRES(N > 1) { return _values[1]; }
-
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 2 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T& z() _MSTD_REQUIRES(N > 2) { return _values[2]; }
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 2 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T z() const _MSTD_REQUIRES(N > 2) { return _values[2]; }
-
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 2 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T& b() _MSTD_REQUIRES(N > 2) { return _values[2]; }
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 2 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T b() const _MSTD_REQUIRES(N > 2) { return _values[2]; }
-
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 3 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T& w() _MSTD_REQUIRES(N > 3) { return _values[3]; }
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 3 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T w() const _MSTD_REQUIRES(N > 3) { return _values[3]; }
-
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 3 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T& a() _MSTD_REQUIRES(N > 3) { return _values[3]; }
-		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N > 3 && std::is_same_v<Type, value_type>))
-
-		_MSTD_CONSTEXPR20 T a() const _MSTD_REQUIRES(N > 3) { return _values[3]; }
-
-		#pragma endregion // VECTOR_GETTERS
-
-		#pragma region VECTOR_OPERATIONS
-
-		_MSTD_CONSTEXPR20 T length() const {
-			T value = static_cast<T>(0);
-				for (size_t i = 0; i != N; ++i) { value += _values[i] * _values[i]; }
-			return static_cast<T>(std::sqrt(value));
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T length() const noexcept {
+			return static_cast<T>(std::sqrt(dot(*this)));
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T>& normalize() {
-			T len = length();
-				if (len == static_cast<T>(0)) { return *this; }
-			*this /= len;
-			return *this;
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& normalize() noexcept {
+			const T len = length();
+			return len == T(0) ? *this : (*this /= len);
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> normalized() const {
-			vec<N, T> res = *this;
-			return res.normalize();
-		}
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec normalized() const noexcept { return vec(*this).normalize(); }
 
-		_MSTD_CONSTEXPR20 T dot(const vec<N, T>& other) const {
-			T res = static_cast<T>(0);
-				for (size_t i = 0; i != N; ++i) { res += _values[i] * other[i]; }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T dot(const vec& other) const noexcept {
+			T res = T(0);
+				for (size_t i = 0; i != N; ++i) { res += _values[i] * other._values[i]; }
 			return res;
 		}
 
-		_MSTD_CONSTEXPR20 T angle_between(const vec<N, T>& other) const {
-			T thisLen = length();
-				if (thisLen == static_cast<T>(0)) { return static_cast<T>(0); }
-
-			T otherLen = other.length();
-				if (otherLen == static_cast<T>(0)) { return static_cast<T>(0); }
-
-			return static_cast<T>(std::acos(dot(other) / (thisLen * otherLen)));
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T angle_between(const vec& other) const noexcept {
+			const T lengths = length() * other.length();
+				if (lengths == T(0)) { return T(0); }
+			return static_cast<T>(std::acos(utils::clamp(dot(other) / lengths, T(-1), T(1))));
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T>& reflect(const vec<N, T>& normal) noexcept {
-			_MSTD_CONSTEXPR17 const float two = 2.0f;
-			*this -= two * this->dot(normal) * normal;
-			return *this;
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& reflect(const vec& normal) noexcept {
+			return *this -= normal * (T(2) * dot(normal));
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> reflected(const vec<N, T>& normal) const noexcept {
-			vec<N, T> res = *this;
-			return res.reflect(normal);
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec reflected(const vec& normal) const noexcept {
+			return vec(*this).reflect(normal);
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T>& refract(const vec<N, T>& normal, const T& eta) {
-			*this = this->refracted(normal, eta);
-			return *this;
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& refract(const vec& normal, const T& eta) noexcept {
+			return *this = refracted(normal, eta);
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> refracted(const vec<N, T>& normal, const T& eta) const {
-			float cosTheta		   = std::min((-(*this)).dot(normal), 1.0f);
-			vec<N, T> rOutPerp	   = eta * (*this + (cosTheta * normal));
-			float length		   = rOutPerp.length();
-			vec<N, T> rOutParallel = -std::sqrt(std::abs(1.0f - (length * length))) * normal;
-			return rOutPerp + rOutParallel;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec refracted(const vec& normal, const T& eta) const noexcept {
+			const T cosTheta   = utils::min((-*this).dot(normal), T(1));
+			const vec rOutPerp = (*this + normal * cosTheta) * eta;
+			const T perpLen	   = rOutPerp.length();
+			return rOutPerp - normal * static_cast<T>(std::sqrt(std::abs(T(1) - (perpLen * perpLen))));
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T>& saturate() noexcept {
-				for (size_t i = 0; i != N; ++i) { _values[i] = ::mstd::saturate(_values[i]); }
-			return *this;
-		}
+		// clang-format off
+		_MSTD_VEC_ELEMENT_WISE(saturate, saturated, (), (), ::mstd::saturate(_values[i]))
+		_MSTD_VEC_ELEMENT_WISE(fract, fracted, (), (), ::mstd::fract(_values[i]))
+		_MSTD_VEC_ELEMENT_WISE(mod, modded, (const T& divisor), (divisor), _mod(_values[i], divisor))
+		_MSTD_VEC_ELEMENT_WISE(mod, modded, (const vec& other), (other), _mod(_values[i], other._values[i]))
+		_MSTD_VEC_ELEMENT_WISE(pow, powed, (const T& exponent), (exponent), std::pow(_values[i], exponent))
+		_MSTD_VEC_ELEMENT_WISE(pow, powed, (const vec& other), (other), std::pow(_values[i], other._values[i]))
+		_MSTD_VEC_ELEMENT_WISE(clamp, clamped, (const T& minVal, const T& maxVal), (minVal, maxVal),
+			utils::clamp(_values[i], minVal, maxVal))
+		_MSTD_VEC_ELEMENT_WISE(clamp, clamped, (const vec& minVal, const vec& maxVal), (minVal, maxVal),
+			utils::clamp(_values[i], minVal._values[i], maxVal._values[i]))
+		_MSTD_VEC_ELEMENT_WISE(step, stepped, (const T& edge), (edge), ::mstd::step(edge, _values[i]))
+		_MSTD_VEC_ELEMENT_WISE(step, stepped, (const vec& edge), (edge), ::mstd::step(edge._values[i], _values[i]))
+		// clang-format on
 
-		_MSTD_CONSTEXPR20 vec<N, T> saturated() const noexcept {
-			vec<N, T> res = *this;
-			return res.saturate();
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& fract() noexcept {
-				for (size_t i = 0; i != N; ++i) { _values[i] = ::mstd::fract(_values[i]); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> fracted() const noexcept {
-			vec<N, T> res = *this;
-			return res.fract();
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& mod(const T& y) {
-				for (size_t i = 0; i != N; ++i) { _values[i] -= y * std::floor(_values[i] / y); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> modded(const T& y) const {
-			vec<N, T> res = *this;
-			return res.mod(y);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& mod(const vec<N, T>& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] -= other[i] * std::floor(_values[i] / other[i]); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> modded(const vec<N, T>& other) const {
-			vec<N, T> res = *this;
-			return res.mod(other);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& pow(const T& y) {
-				for (size_t i = 0; i != N; ++i) { _values[i] = std::pow(_values[i], y); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> powed(const T& y) const {
-			vec<N, T> res = *this;
-			return res.pow(y);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& pow(const vec<N, T>& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] = std::pow(_values[i], other[i]); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> powed(const vec<N, T>& other) const {
-			vec<N, T> res = *this;
-			return res.pow(other);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& clamp(const T& minVal, const T& maxVal) {
-				for (size_t i = 0; i != N; ++i) { _values[i] = std::clamp(_values[i], minVal, maxVal); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> clampped(const T& minVal, const T& maxVal) const {
-			vec<N, T> res = *this;
-			return res.clamp(minVal, maxVal);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& clamp(const vec<N, T>& minVal, const vec<N, T>& maxVal) {
-				for (size_t i = 0; i != N; ++i) { _values[i] = std::clamp(_values[i], minVal[i], maxVal[i]); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> clampped(const vec<N, T>& minVal, const vec<N, T>& maxVal) const {
-			vec<N, T> res = *this;
-			return res.clamp(minVal, maxVal);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& step(const T& edge) noexcept {
-				for (size_t i = 0; i != N; ++i) { _values[i] = ::mstd::step(edge, _values[i]); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& step(const vec<N, T>& edge) noexcept {
-				for (size_t i = 0; i != N; ++i) { _values[i] = ::mstd::step(edge[i], _values[i]); }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> stepped(const T& edge) const noexcept {
-			vec<N, T> res = *this;
-			return res.step(edge);
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> stepped(const vec<N, T>& edge) const noexcept {
-			vec<N, T> res = *this;
-			return res.step(edge);
-		}
-
-		#pragma region VECTOR_3_OPERATIONS
+	#pragma region VECTOR_3_OPERATIONS
 		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N == 3 && std::is_same_v<Type, value_type>))
 
-		_MSTD_CONSTEXPR20 vec<N, T> cross(const vec<N, T>& other) const _MSTD_REQUIRES(N == 3) {
-			return vec<N, T>((_values[1] * other[2]) - (_values[2] * other[1]), (_values[2] * other[0]) - (_values[0] * other[2]),
-			  (_values[0] * other[1]) - (_values[1] * other[0]));
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec cross(const vec& other) const noexcept _MSTD_REQUIRES(N == 3) {
+			return vec((_values[1] * other._values[2]) - (_values[2] * other._values[1]),
+			  (_values[2] * other._values[0]) - (_values[0] * other._values[2]),
+			  (_values[0] * other._values[1]) - (_values[1] * other._values[0]));
 		}
 
 		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N == 3 && std::is_same_v<Type, value_type>))
 
-		_MSTD_CONSTEXPR20 vec<N, T>& rotate(const vec<N, T>& axis, const T& radians) _MSTD_REQUIRES(N == 3) {
-			const quat<T> p(T(0), *this);
-
-			vec<N, T> normAxis = axis;
-				if (!normAxis.is_zero()) { normAxis.normalize(); }
-
-			const quat<T>& q	   = quat<T>::rotation(normAxis, radians);
-
-			const quat<T>& inversQ = q.inverted();
-
-			*this				   = (q * p * inversQ).v;
-			return *this;
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& rotate(const vec& axis, const T& radians) noexcept _MSTD_REQUIRES(N == 3) {
+			const quat<T> q = quat<T>::rotation(axis, radians);
+			return *this	= (q * quat<T>(T(0), *this) * q.inverted()).v;
 		}
+
 		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (N == 3 && std::is_same_v<Type, value_type>))
 
-		_MSTD_CONSTEXPR20 vec<N, T> rotated(const vec<N, T>& axis, const T& radians) _MSTD_REQUIRES(N == 3) {
-			vec<N, T> res = *this;
-			return res.rotate(axis, radians);
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec rotated(const vec& axis,
+		  const T& radians) const noexcept _MSTD_REQUIRES(N == 3) {
+			return vec(*this).rotate(axis, radians);
 		}
 
-		#pragma endregion // VECTOR_3_OPERATIONS
-		#pragma endregion // VECTOR_OPERTATIONS
+	#pragma endregion // VECTOR_3_OPERATIONS
+	#pragma endregion // VECTOR_OPERATIONS
 
-		#pragma region OPERATORS
+	#pragma region OPERATORS
+		_MSTD_VEC_OPERATOR(+, +=)
+		_MSTD_VEC_OPERATOR(-, -=)
+		_MSTD_VEC_OPERATOR(*, *=)
 
-		_MSTD_CONSTEXPR20 vec<N, T>& operator+=(const vec<N, T>& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] += other[i]; }
+		// division by zero vector/scalar leaves vector unchanged
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator/=(const vec& other) noexcept {
+				if (other.is_zero()) { return *this; }
+				for (size_t i = 0; i != N; ++i) { _values[i] /= other._values[i]; }
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T>& operator-=(const vec<N, T>& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] -= other[i]; }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator*=(const vec<N, T>& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] *= other[i]; }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator/=(const vec<N, T>& other) {
-				if (other == vec<N, T>::zero()) { return *this; }
-				for (size_t i = 0; i != N; ++i) { _values[i] /= other[i]; }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator+=(const T& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] += other; }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator-=(const T& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] -= other; }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator*=(const T& other) {
-				for (size_t i = 0; i != N; ++i) { _values[i] *= other; }
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator/=(const T& other) {
-				if (other == static_cast<T>(0)) { return *this; }
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator/=(const T& other) noexcept {
+				if (other == T(0)) { return *this; }
 				for (size_t i = 0; i != N; ++i) { _values[i] /= other; }
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator+(const vec<N, T>& other) const {
-			vec<N, T> res = *this;
-			res += other;
-			return res;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator/(const vec& other) const noexcept {
+			return vec(*this) /= other;
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator-(const vec<N, T>& other) const {
-			vec<N, T> res = *this;
-			res -= other;
-			return res;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator/(const T& other) const noexcept {
+			return vec(*this) /= other;
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator*(const vec<N, T>& other) const {
-			vec<N, T> res = *this;
-			res *= other;
-			return res;
+		[[nodiscard]] friend _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator*(const T& other, const vec& vector) noexcept {
+			return vector * other;
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator/(const vec<N, T>& other) const {
-			vec<N, T> res = *this;
-			res /= other;
-			return res;
-		}
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator+() const noexcept { return *this; }
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator+(const T& other) const {
-			vec<N, T> res = *this;
-			res += other;
-			return res;
-		}
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator-() const noexcept { return *this * T(-1); }
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator-(const T& other) const {
-			vec<N, T> res = *this;
-			res -= other;
-			return res;
-		}
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator++() noexcept { return *this += T(1); }
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator*(const T& other) const {
-			vec<N, T> res = *this;
-			res *= other;
-			return res;
-		}
-
-		friend _MSTD_CONSTEXPR20 vec<N, T> operator*(const T& other, const vec<N, T>& vector) { return vector * other; }
-
-		_MSTD_CONSTEXPR20 vec<N, T> operator/(const T& other) const {
-			vec<N, T> res = *this;
-			res /= other;
-			return res;
-		}
-
-		_MSTD_CONSTEXPR20 vec<N, T> operator+() const { return vec<N, T>(*this); }
-
-		_MSTD_CONSTEXPR20 vec<N, T> operator-() const { return *this * -1; }
-
-		_MSTD_CONSTEXPR20 vec<N, T>& operator++() { return *this += vec<N, T>::one(); }
-
-		_MSTD_CONSTEXPR20 vec<N, T> operator++(int) {
-			vec<N, T> old = *this;
-			operator++();
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator++(int) noexcept {
+			const vec old = *this;
+			*this += T(1);
 			return old;
 		}
 
-		_MSTD_CONSTEXPR20 vec<N, T>& operator--() { return *this -= vec<N, T>::one(); }
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator--() noexcept { return *this -= T(1); }
 
-		_MSTD_CONSTEXPR20 vec<N, T> operator--(int) {
-			vec<N, T> old = *this;
-			operator--();
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec operator--(int) noexcept {
+			const vec old = *this;
+			*this -= T(1);
 			return old;
 		}
 
 		template<size_t ON>
-		_MSTD_CONSTEXPR20 bool operator==(const vec<ON, T>& other) const {
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool operator==(const vec<ON, T>& other) const noexcept {
 				if constexpr (N != ON) { return false; }
-				else { return std::memcmp(_values, static_cast<const T*>(other), N * sizeof(T)) == 0; }
+				else {
+						for (size_t i = 0; i != N; ++i) {
+								if (_values[i] != other[i]) { return false; }
+						}
+					return true;
+				}
 		}
 
 		template<size_t ON>
-		_MSTD_CONSTEXPR20 bool operator!=(const vec<ON, T>& other) const {
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool operator!=(const vec<ON, T>& other) const noexcept {
 			return !(*this == other);
 		}
 
-		_MSTD_CONSTEXPR20 operator const T*() const { return _values; }
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr operator const T*() const noexcept { return _values; }
 
-		_MSTD_CONSTEXPR20 T& operator[](const size_t& idx) { return _values[idx]; }
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T& operator[](const size_t idx) noexcept { return _values[idx]; }
 
-		_MSTD_CONSTEXPR20 T operator[](const size_t& idx) const { return _values[idx]; }
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const T& operator[](const size_t idx) const noexcept { return _values[idx]; }
 
-		friend std::ostream& operator<<(std::ostream& str, const vec<N, T>& vector) {
+		friend std::ostream& operator<<(std::ostream& str, const vec& vector) {
 			str << "[";
-				for (size_t i = 0; i != N; ++i) {
-					str << std::to_string(vector[i]);
-						if (i != N - 1) { str << ", "; }
-				}
+				for (size_t i = 0; i != N; ++i) { str << (i == 0 ? "" : ", ") << std::to_string(vector[i]); }
 			return str << "]";
 		}
 
-		#pragma endregion // OPERATORS
+	#pragma endregion // OPERATORS
+
+	private:
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR23 T _mod(const T& value, const T& divisor) noexcept {
+				if constexpr (std::is_floating_point_v<T>) { return value - (divisor * std::floor(value / divisor)); }
+				else { return value % divisor; }
+		}
 	};
 
-		#pragma region EXTRA_OPERATORS
+	#undef _MSTD_VEC_COMPONENT
+	#undef _MSTD_VEC_OPERATOR
+	#undef _MSTD_VEC_ELEMENT_WISE
+
+	#pragma region EXTRA_OPERATORS
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 T length(const vec<N, T>& a) noexcept {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T length(const vec<N, T>& a) noexcept {
 		return a.length();
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> normalize(const vec<N, T>& a) noexcept {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> normalize(const vec<N, T>& a) noexcept {
 		return a.normalized();
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> max(const vec<N, T>& a, const vec<N, T>& b) noexcept {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> max(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		vec<N, T> res;
-			for (size_t i = 0; i != N; ++i) { res[i] = std::max(a[i], b[i]); }
+			for (size_t i = 0; i != N; ++i) { res[i] = utils::max(a[i], b[i]); }
 		return res;
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> min(const vec<N, T>& a, const vec<N, T>& b) noexcept {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> min(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		vec<N, T> res;
-			for (size_t i = 0; i != N; ++i) { res[i] = std::min(a[i], b[i]); }
+			for (size_t i = 0; i != N; ++i) { res[i] = utils::min(a[i], b[i]); }
 		return res;
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 T dot(const vec<N, T>& a, const vec<N, T>& b) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T dot(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		return a.dot(b);
 	}
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<class T, size_t N>
 	requires (N == 3)
-		#else
+	#else
 	template<class T, size_t N, std::enable_if_t<(N == 3), bool> = true>
-		#endif
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> cross(const vec<N, T>& a, const vec<N, T>& b) {
+	#endif
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> cross(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		return a.cross(b);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 T angle_between(const vec<N, T>& a, const vec<N, T>& b) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T angle_between(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		return a.angle_between(b);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> reflect(const vec<N, T>& dir, const vec<N, T>& normal) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> reflect(const vec<N, T>& dir, const vec<N, T>& normal) noexcept {
 		return dir.reflected(normal);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> refract(const vec<N, T>& dir, const vec<N, T>& normal, const T& eta) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> refract(const vec<N, T>& dir, const vec<N, T>& normal,
+	  const T& eta) noexcept {
 		return dir.refracted(normal, eta);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> saturate(const vec<N, T>& a) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> saturate(const vec<N, T>& a) noexcept {
 		return a.saturated();
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> fract(const vec<N, T>& a) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> fract(const vec<N, T>& a) noexcept {
 		return a.fracted();
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> mod(const vec<N, T>& a, const T& y) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> mod(const vec<N, T>& a, const T& y) noexcept {
 		return a.modded(y);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> mod(const vec<N, T>& a, const vec<N, T>& b) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> mod(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		return a.modded(b);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> pow(const vec<N, T>& a, const T& y) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> pow(const vec<N, T>& a, const T& y) noexcept {
 		return a.powed(y);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> pow(const vec<N, T>& a, const vec<N, T>& b) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> pow(const vec<N, T>& a, const vec<N, T>& b) noexcept {
 		return a.powed(b);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> clamp(const vec<N, T>& a, const T& minVal, const T& maxVal) {
-		return a.clampped(minVal, maxVal);
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> clamp(const vec<N, T>& a, const T& minVal,
+	  const T& maxVal) noexcept {
+		return a.clamped(minVal, maxVal);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> clamp(const vec<N, T>& a, const vec<N, T>& minVal, const vec<N, T>& maxVal) {
-		return a.clampped(minVal, maxVal);
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> clamp(const vec<N, T>& a, const vec<N, T>& minVal,
+	  const vec<N, T>& maxVal) noexcept {
+		return a.clamped(minVal, maxVal);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> step(const T& edge, const vec<N, T>& a) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> step(const T& edge, const vec<N, T>& a) noexcept {
 		return a.stepped(edge);
 	}
 
 	template<class T, size_t N>
-	_MSTD_INLINE17 _MSTD_CONSTEXPR20 vec<N, T> step(const vec<N, T>& edge, const vec<N, T>& a) {
+	[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec<N, T> step(const vec<N, T>& edge, const vec<N, T>& a) noexcept {
 		return a.stepped(edge);
 	}
 
-		#pragma endregion // EXTRA_OPERATORS
+	#pragma endregion // EXTRA_OPERATORS
 } // namespace mstd
 
-		#include <mstd/quat.hpp>
-	#endif
+	#include <mstd/quat.hpp>
 #endif

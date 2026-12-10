@@ -13,18 +13,14 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
+	#include <mstd/containers_libs.hpp>
 
-		#include <mstd/containers_libs.hpp>
-
-		#include <mstd/management_utils.hpp>
+	#include <mstd/management_utils.hpp>
 
 namespace mstd {
-		#pragma region IS_ITERATOR
+	#pragma region IS_ITERATOR
 
-	template<class T, class = void>
+	template<class, class = void>
 	struct is_iterator : std::false_type {};
 
 	template<class T>
@@ -33,14 +29,14 @@ namespace mstd {
 	template<class T>
 	inline _MSTD_CONSTEXPR17 bool is_iterator_v = is_iterator<T>::value;
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<class T> concept iterator = is_iterator_v<T>;
-		#endif
-		#pragma endregion
+	#endif
+	#pragma endregion
 
-		#pragma region IS_ITERATOR_OF
+	#pragma region IS_ITERATOR_OF
 
-	template<class Iter, class T, class = void>
+	template<class, class, class = void>
 	struct is_iterator_of : std::false_type {};
 
 	template<class Iter, class T>
@@ -53,12 +49,12 @@ namespace mstd {
 	template<class Iter, class T>
 	inline _MSTD_CONSTEXPR17 bool is_iterator_of_v = is_iterator_of<Iter, T>::value;
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<class Iter, class T> concept iterator_of = is_iterator_of_v<Iter, T>;
-		#endif
-		#pragma endregion
+	#endif
+	#pragma endregion
 
-		#pragma region IS_SAME_WITHOUT_CVREF
+	#pragma region IS_SAME_WITHOUT_CVREF
 
 	template<class T, class U>
 	struct is_same_without_cvref : std::is_same<remove_cvref_t<T>, remove_cvref_t<U> > {};
@@ -69,12 +65,11 @@ namespace mstd {
 	template<class T, class U>
 	inline _MSTD_CONSTEXPR17 bool is_same_without_cvref_v = is_same_without_cvref<T, U>::value;
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<class T, class U> concept same_without_cvref_as = mstd::is_same_without_cvref_v<T, U>;
-		#endif
-		#pragma endregion
+	#endif
+	#pragma endregion
 
 } // namespace mstd
 
-	#endif
 #endif

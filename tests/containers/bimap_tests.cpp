@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/bimap.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	class BimapTest : public ::testing::Test {
@@ -106,7 +106,7 @@ namespace mstd::test {
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonCopyableValue> {
+struct std::hash<mstd::test::NonCopyableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonCopyableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -162,7 +162,7 @@ namespace mstd::test {
 
 		// CONTAINS
 		{
-			auto test = NonCopyableValue(1);
+			auto test	= NonCopyableValue(1);
 			std::ignore = valueContainer.contains(NonCopyableValue(2));
 			std::ignore = valueContainer.contains(test);
 			std::ignore = valueContainer.contains(std::move(test));
@@ -170,7 +170,7 @@ namespace mstd::test {
 
 		// FIND
 		{
-			auto test = NonCopyableValue(1);
+			auto test	= NonCopyableValue(1);
 			std::ignore = valueContainer.find(NonCopyableValue(2));
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));
@@ -195,7 +195,7 @@ namespace mstd::test {
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonMovableValue> {
+struct std::hash<mstd::test::NonMovableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonMovableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -212,8 +212,8 @@ namespace mstd::test {
 			valueContainer.emplace(NonMovableValue(2), test); // is not movable
 			valueContainer.emplace(NonMovableValue(2), std::move(test));
 			valueContainer.emplace(test, NonMovableValue(1)); // is not movable
-			valueContainer.emplace(test, test); // is not movable
-			valueContainer.emplace(test, std::move(test)); // is not movable
+			valueContainer.emplace(test, test);				  // is not movable
+			valueContainer.emplace(test, std::move(test));	  // is not movable
 			valueContainer.emplace(std::move(test), NonMovableValue(1));
 			valueContainer.emplace(std::move(test), test); // is not movable
 			valueContainer.emplace(std::move(test), std::move(test));
@@ -243,7 +243,7 @@ namespace mstd::test {
 
 		// CONTAINS
 		{
-			auto test = NonMovableValue(1);
+			auto test	= NonMovableValue(1);
 			std::ignore = valueContainer.contains(NonMovableValue(2));
 			std::ignore = valueContainer.contains(test);
 			std::ignore = valueContainer.contains(std::move(test));
@@ -259,10 +259,53 @@ namespace mstd::test {
 
 		// FIND
 		{
-			auto test = NonMovableValue(1);
+			auto test	= NonMovableValue(1);
 			std::ignore = valueContainer.find(NonMovableValue(2));
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));
 		}
+	}
+
+	TEST_F(BimapTest, InsertReplacesPairsWithSameKeyAndSameValue) {
+		bm.insert({ "A", 1 });
+		bm.insert({ "B", 2 });
+		bm.insert({ "C", 3 });
+
+		// conflicts with ("A", 1) by key and with ("C", 3) by value
+		EXPECT_EQ(bm.insert({ "A", 3 }), 3);
+		EXPECT_EQ(bm.size(), 2);
+		EXPECT_EQ(bm.at("A"), 3);
+		EXPECT_EQ(bm.at_value(3), "A");
+		EXPECT_EQ(bm.at("B"), 2);
+		EXPECT_FALSE(bm.contains("C"));
+		EXPECT_FALSE(bm.contains_value(1));
+
+		// indexes are still consistent
+			for (const auto& [key, value] : bm) {
+				EXPECT_EQ(bm.at(key), value);
+				EXPECT_EQ(bm.at_value(value), key);
+			}
+	}
+
+	TEST_F(BimapTest, SubscriptAndOrderedBimap) {
+		EXPECT_EQ(bm["new"], 0); // default constructed value is inserted
+		EXPECT_TRUE(bm.contains_value(0));
+		static_assert(std::is_same_v<decltype(bm["new"]), const int&>, "values have to be read-only");
+
+		mstd::ordered_bimap<int, std::string> ordered {
+			{ 3, "c" },
+			{ 1, "a" }
+		};
+		EXPECT_EQ(ordered.begin()->first, 3);
+		EXPECT_EQ(ordered.at_value("a"), 1);
+
+		mstd::bimap<int, int> tree {
+			{ 1, 10 },
+			   { 2, 20 }
+		};
+		tree.erase_value(10);
+		EXPECT_FALSE(tree.contains(1));
+		EXPECT_EQ(tree.find(2)->second, 20);
+		EXPECT_EQ(tree.find_value(30), tree.end());
 	}
 } // namespace mstd::test

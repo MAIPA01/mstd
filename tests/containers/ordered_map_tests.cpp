@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/ordered_map.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	class OrderedMapTest : public ::testing::Test {
@@ -138,7 +138,7 @@ namespace mstd::test {
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonCopyableValue> {
+struct std::hash<mstd::test::NonCopyableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonCopyableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -222,7 +222,7 @@ namespace mstd::test {
 
 		// CONTAINS
 		{
-			auto test = NonCopyableValue(1);
+			auto test	= NonCopyableValue(1);
 			std::ignore = valueContainer.contains(NonCopyableValue(2));
 			std::ignore = valueContainer.contains(test);
 			std::ignore = valueContainer.contains(std::move(test));
@@ -230,7 +230,7 @@ namespace mstd::test {
 
 		// FIND
 		{
-			auto test = NonCopyableValue(1);
+			auto test	= NonCopyableValue(1);
 			std::ignore = valueContainer.find(NonCopyableValue(2));
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));
@@ -255,7 +255,7 @@ namespace mstd::test {
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonMovableValue> {
+struct std::hash<mstd::test::NonMovableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonMovableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -331,7 +331,7 @@ namespace mstd::test {
 
 		// CONTAINS
 		{
-			auto test = NonMovableValue(1);
+			auto test	= NonMovableValue(1);
 			std::ignore = valueContainer.contains(NonMovableValue(2));
 			std::ignore = valueContainer.contains(test);
 			std::ignore = valueContainer.contains(std::move(test));
@@ -347,7 +347,7 @@ namespace mstd::test {
 
 		// FIND
 		{
-			auto test = NonMovableValue(1);
+			auto test	= NonMovableValue(1);
 			std::ignore = valueContainer.find(NonMovableValue(2));
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));

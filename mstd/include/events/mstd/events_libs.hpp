@@ -13,14 +13,7 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <functional>
-		#include <map>
-		#include <queue>
-		#include <unordered_map>
-
-	#endif
+	#include <cstddef>
+	#include <utility>
+	#include <vector>
 #endif

@@ -13,11 +13,7 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/containers_utils.hpp>
+	#include <mstd/containers_utils.hpp>
 
 namespace mstd {
 	template<class T>
@@ -26,7 +22,7 @@ namespace mstd {
 	template<class Key, class T>
 	class ordered_map;
 
-	template<class Key, class T, template<class, class, class...> class Map = std::map>
+	template<class Key, class T, template<class...> class Map = std::map>
 	class bimap;
 
 	template<class Key, class T>
@@ -38,5 +34,4 @@ namespace mstd {
 	template<class T>
 	class stable_vector;
 } // namespace mstd
-	#endif
 #endif

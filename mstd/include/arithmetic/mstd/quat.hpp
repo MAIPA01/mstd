@@ -16,299 +16,236 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/vec.hpp>
+	#include <mstd/vec.hpp>
 
 namespace mstd {
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<arithmetic T>
-		#else
+	#else
 	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool> >
-		#endif
+	#endif
 	class quat {
 	public:
 		using value_type = T;
 		using vec_type	 = vec<3, T>;
 
-		T s;
+		T s				 = T(0);
 		vec_type v;
 
-		#pragma region CONSTRUCTORS
+	#pragma region CONSTRUCTORS
+		constexpr quat() noexcept = default;
 
-		_MSTD_CONSTEXPR20 quat() : s(0), v() {}
+		_MSTD_HOST_DEVICE constexpr quat(const T& scalarPart, const vec_type& vectorPart) noexcept
+			: s(scalarPart), v(vectorPart) {}
 
-		_MSTD_CONSTEXPR20 quat(const T& scalar, const vec_type& vector) : s(scalar), v(vector) {}
+		_MSTD_HOST_DEVICE constexpr quat(const T& scalarPart, const T& x, const T& y, const T& z) noexcept
+			: s(scalarPart), v(x, y, z) {}
 
-		_MSTD_CONSTEXPR20 quat(const T& scalar, const T& x, const T& y, const T& z) : s(scalar), v(x, y, z) {}
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<arithmetic OT>
-		#else
-		template<class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 quat(const quat<OT>& other) : s(other.s), v(other.v) {
+		requires (!std::is_same_v<OT, T>)
+	#else
+		template<class OT, std::enable_if_t<(std::is_arithmetic_v<OT> && !std::is_same_v<OT, T>), bool> = true>
+	#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat(const quat<OT>& other) noexcept : s(static_cast<T>(other.s)), v(other.v) {
 		}
 
-		#pragma endregion // CONSTRUCTORS
+	#pragma endregion // CONSTRUCTORS
 
-		#pragma region DESTRUCTOR
-		_MSTD_CONSTEXPR20 ~quat() = default;
-		#pragma endregion // DESTRUCTOR
+	#pragma region PREDEFINED_QUATERNIONS
 
-		#pragma region ASSIGN
-		#if _MSTD_HAS_CXX20
-		template<arithmetic OT>
-		#else
-		template<class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
-		#endif
-		_MSTD_CONSTEXPR20 quat<T>& operator=(const quat<OT>& other) {
-			s = static_cast<T>(other.s);
-			v = other.v;
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 quat rotation(const vec_type& axis, const T& radians) noexcept {
+			const T halfAngle = radians / T(2);
+			quat q(static_cast<T>(std::cos(halfAngle)), axis.normalized() * static_cast<T>(std::sin(halfAngle)));
+			return q.magnitude() != T(0) ? q.normalize() : q;
+		}
+
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 quat from_euler_angles(const vec_type& eulerAngles) noexcept {
+			return from_radians(vec_type(deg_to_rad(eulerAngles[0]), deg_to_rad(eulerAngles[1]), deg_to_rad(eulerAngles[2])));
+		}
+
+		// ZYX convention
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 quat from_radians(const vec_type& radians) noexcept {
+			quat q = rotation(vec_type(T(0), T(0), T(1)), radians[2]) * rotation(vec_type(T(0), T(1), T(0)), radians[1]) *
+					 rotation(vec_type(T(1), T(0), T(0)), radians[0]);
+			return q.magnitude() != T(0) ? q.normalize() : q;
+		}
+
+	#pragma endregion // PREDEFINED_QUATERNIONS
+
+	#pragma region QUATERNION_OPERATIONS
+
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T magnitude() const noexcept {
+			return static_cast<T>(std::sqrt(scalar(*this)));
+		}
+
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& normalize() noexcept { return *this /= magnitude(); }
+
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat normalized() const noexcept { return quat(*this).normalize(); }
+
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& conjugate() noexcept {
+			v *= T(-1);
 			return *this;
 		}
 
-		#pragma endregion // ASSIGN
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat conjugated() const noexcept { return quat(*this).conjugate(); }
 
-		#pragma region PREDEFINED_QUATERNIONS
+		// q^-1 = conjugate(q) / |q|^2
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& invert() noexcept { return conjugate() /= scalar(*this); }
 
-		static _MSTD_CONSTEXPR20 quat<T> rotation(const vec_type& axis, const T& radians) {
-			_MSTD_CONSTEXPR17 const double half = 0.5;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat inverted() const noexcept { return quat(*this).invert(); }
 
-			quat<T> q;
-				if (!axis.is_zero()) {
-					q = quat<T>(static_cast<T>(std::cos(radians * half)),
-					  axis.normalized() * static_cast<T>(std::sin(radians * half)));
-				}
-				else { q = quat<T>(static_cast<T>(std::cos(radians * half)), axis); }
-				if (q.magnitude() != static_cast<T>(0)) { q.normalize(); }
-			return q;
-		}
-
-		static _MSTD_CONSTEXPR20 quat<T> from_euler_angels(const vec_type& eulerAngels) {
-			return from_radians({ deg_to_rad(eulerAngels[0]), deg_to_rad(eulerAngels[1]), deg_to_rad(eulerAngels[2]) });
-		}
-
-		static _MSTD_CONSTEXPR20 quat<T> from_radians(const vec_type& radians) {
-			quat<T> qx = rotation(vec_type(static_cast<T>(1), static_cast<T>(0), static_cast<T>(0)), radians[0]);
-			quat<T> qy = rotation(vec_type(static_cast<T>(0), static_cast<T>(1), static_cast<T>(0)), radians[1]);
-			quat<T> qz = rotation(vec_type(static_cast<T>(0), static_cast<T>(0), static_cast<T>(1)), radians[2]);
-
-			// ZYX convention
-			quat<T> q  = qz * qy * qx;
-				if (q.magnitude() != static_cast<T>(0)) { q.normalize(); }
-			return q;
-		}
-
-		#pragma endregion // PREDEFINED_QUATERNIONS
-
-		#pragma region QUATERNION_OPERATIONS
-
-		_MSTD_CONSTEXPR20 T magnitude() const { return std::sqrt((s * s) + v.dot(v)); }
-
-		_MSTD_CONSTEXPR20 quat<T>& normalize() {
-			T m = magnitude();
-			*this /= m;
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 quat<T> normalized() const {
-			quat<T> res = *this;
-			return res.normalize();
-		}
-
-		_MSTD_CONSTEXPR20 quat<T>& conjugate() {
-			v *= -1;
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 quat<T> conjugated() const {
-			quat<T> res = *this;
-			return res.conjugate();
-		}
-
-		_MSTD_CONSTEXPR20 quat<T>& invert() {
-			T magnitudes = magnitude();
-			magnitudes *= magnitudes;
-			magnitudes = static_cast<T>(1.0 / magnitudes);
-
-			conjugate();
-
-			s *= magnitudes;
-			v *= magnitudes;
-
-			return *this;
-		}
-
-		_MSTD_CONSTEXPR20 quat<T> inverted() const {
-			quat<T> res = *this;
-			return res.invert();
-		}
-
-		_MSTD_CONSTEXPR20 vec_type to_radians() const {
-			_MSTD_CONSTEXPR17 const double two	= 2.0;
-			_MSTD_CONSTEXPR17 const double half = 0.5;
-
-			vec_type res;
-			quat<T> q = *this;
-
-				if (q.magnitude() != static_cast<T>(0)) { q.normalize(); }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec_type to_radians() const noexcept {
+			const quat q	 = magnitude() != T(0) ? normalized() : *this;
 
 			// roll (x-axis rotation)
-			T sinxCosp = static_cast<T>(two * ((q.s * q.v[0]) + (q.v[1] * q.v[2])));
-			T cosxCosp = static_cast<T>(1.0 - (two * ((q.v[0] * q.v[0]) + (q.v[1] * q.v[1]))));
-			res[0]	   = static_cast<T>(std::atan2(sinxCosp, cosxCosp));
+			const T sinxCosp = T(2) * ((q.s * q.v[0]) + (q.v[1] * q.v[2]));
+			const T cosxCosp = T(1) - (T(2) * ((q.v[0] * q.v[0]) + (q.v[1] * q.v[1])));
 
 			// pitch (y-axis rotation)
-			T siny	   = static_cast<T>(std::sqrt(1.0 + (two * ((q.s * q.v[1]) - (q.v[0] * q.v[2])))));
-			T cosy	   = static_cast<T>(std::sqrt(1.0 - (two * ((q.s * q.v[1]) - (q.v[0] * q.v[2])))));
-			res[1]	   = static_cast<T>((two * std::atan2(siny, cosy)) - (M_PI * half));
+			const T sinp	 = T(2) * ((q.s * q.v[1]) - (q.v[0] * q.v[2]));
 
 			// yaw (z-axis rotation)
-			T sinzCosp = static_cast<T>(two * ((q.s * q.v[2]) + (q.v[0] * q.v[1])));
-			T coszCosp = static_cast<T>(1.0 - (two * ((q.v[1] * q.v[1]) + (q.v[2] * q.v[2]))));
-			res[2]	   = static_cast<T>(std::atan2(sinzCosp, coszCosp));
+			const T sinzCosp = T(2) * ((q.s * q.v[2]) + (q.v[0] * q.v[1]));
+			const T coszCosp = T(1) - (T(2) * ((q.v[1] * q.v[1]) + (q.v[2] * q.v[2])));
 
-			return res;
+			return vec_type(static_cast<T>(std::atan2(sinxCosp, cosxCosp)),
+			  static_cast<T>((T(2) * std::atan2(std::sqrt(T(1) + sinp), std::sqrt(T(1) - sinp))) - (pi_v<T> / T(2))),
+			  static_cast<T>(std::atan2(sinzCosp, coszCosp)));
 		}
 
-		_MSTD_CONSTEXPR20 vec_type to_euler_angles() const {
-			vec_type res = to_radians();
-			res[0]		 = rad_to_deg(res[0]);
-			res[1]		 = rad_to_deg(res[1]);
-			res[2]		 = rad_to_deg(res[2]);
-			return res;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec_type to_euler_angles() const noexcept {
+			const vec_type res = to_radians();
+			return vec_type(rad_to_deg(res[0]), rad_to_deg(res[1]), rad_to_deg(res[2]));
 		}
 
-		_MSTD_CONSTEXPR20 T scalar(const quat<T>& other) { return (s * other.s) + v.dot(other.v); }
+		// dot product of quaternions
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T scalar(const quat& other) const noexcept {
+			return (s * other.s) + v.dot(other.v);
+		}
 
-		#pragma endregion // QUATERNION_OPERATIONS
+	#pragma endregion // QUATERNION_OPERATIONS
 
-		#pragma region OPERATORS
+	#pragma region OPERATORS
 
-		_MSTD_CONSTEXPR20 quat<T>& operator+=(const quat<T>& other) {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator+=(const quat& other) noexcept {
 			s += other.s;
 			v += other.v;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T>& operator-=(const quat<T>& other) {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator-=(const quat& other) noexcept {
 			s -= other.s;
 			v -= other.v;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T>& operator*=(const quat<T>& other) {
-			T t = s;
-			s	= (s * other.s) - v.dot(other.v);
-			v	= (other.v * t) + (v * other.s) + v.cross(other.v);
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator*=(const quat& other) noexcept {
+			const T scalarPart = (s * other.s) - v.dot(other.v);
+			v				   = (other.v * s) + (v * other.s) + v.cross(other.v);
+			s				   = scalarPart;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T>& operator*=(const vec_type& other) {
-			quat<T> p(static_cast<T>(0), other);
-			*this = p;
-			return *this;
+		// vector is treated as pure quaternion (0, vector)
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator*=(const vec_type& other) noexcept {
+			return *this *= quat(T(0), other);
 		}
 
-		_MSTD_CONSTEXPR20 quat<T>& operator*=(const T& other) {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator*=(const T& other) noexcept {
 			s *= other;
 			v *= other;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T>& operator/=(const quat<T>& other) {
-			*this *= other.inverted();
-			return *this;
-		}
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator/=(const quat& other) noexcept { return *this *= other.inverted(); }
 
-		_MSTD_CONSTEXPR20 quat<T>& operator/=(const T& other) {
-				if (other == static_cast<T>(0)) { return *this; }
+		// division by zero leaves quaternion unchanged
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator/=(const T& other) noexcept {
+				if (other == T(0)) { return *this; }
 			s /= other;
 			v /= other;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator+(const quat<T>& other) const {
-			quat<T> res = *this;
-			return res += other;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator+(const quat& other) const noexcept {
+			return quat(*this) += other;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator-(const quat<T>& other) const {
-			quat<T> res = *this;
-			return res -= other;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator-(const quat& other) const noexcept {
+			return quat(*this) -= other;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator*(const quat<T>& other) const {
-			quat<T> res = *this;
-			return res *= other;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator*(const quat& other) const noexcept {
+			return quat(*this) *= other;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator*(const vec_type& other) const {
-			quat<T> res = *this;
-			return res *= other;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator*(const vec_type& other) const noexcept {
+			return quat(*this) *= other;
 		}
 
-		friend _MSTD_CONSTEXPR20 quat<T> operator*(const vec_type& other, const quat<T>& quaternion) {
+		[[nodiscard]] friend _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator*(const vec_type& other,
+		  const quat& quaternion) noexcept {
+			return quat(T(0), other) * quaternion;
+		}
+
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator*(const T& other) const noexcept {
+			return quat(*this) *= other;
+		}
+
+		[[nodiscard]] friend _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator*(const T& other, const quat& quaternion) noexcept {
 			return quaternion * other;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator*(const T& other) const {
-			quat<T> res = *this;
-			return res *= other;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator/(const quat& other) const noexcept {
+			return quat(*this) /= other;
 		}
 
-		friend _MSTD_CONSTEXPR20 quat<T> operator*(const T& other, const quat<T>& quaternion) { return quaternion * other; }
-
-		_MSTD_CONSTEXPR20 quat<T> operator/(const quat<T>& other) const {
-			quat<T> res = *this;
-			return res /= other;
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator/(const T& other) const noexcept {
+			return quat(*this) /= other;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator/(const T& other) const {
-			quat<T> res = *this;
-			return res /= other;
-		}
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator-() const noexcept { return *this * T(-1); }
 
-		_MSTD_CONSTEXPR20 quat<T> operator-() const { return *this * -1; }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator+() const noexcept { return *this; }
 
-		_MSTD_CONSTEXPR20 quat<T> operator+() const { return quat<T>(*this); }
-
-		_MSTD_CONSTEXPR20 quat<T>& operator--() {
-			s -= 1;
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator--() noexcept {
+			s -= T(1);
 			--v;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator--(int) {
-			quat<T> old = *this;
-			operator--();
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator--(int) noexcept {
+			const quat old = *this;
+			--*this;
 			return old;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T>& operator++() {
-			s += 1;
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator++() noexcept {
+			s += T(1);
 			++v;
 			return *this;
 		}
 
-		_MSTD_CONSTEXPR20 quat<T> operator++(int) {
-			quat<T> old = *this;
-			operator++();
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat operator++(int) noexcept {
+			const quat old = *this;
+			++*this;
 			return old;
 		}
 
-		_MSTD_CONSTEXPR20 bool operator==(const quat<T>& other) const { return s == other.s && v == other.v; }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool operator==(const quat& other) const noexcept {
+			return s == other.s && v == other.v;
+		}
 
-		_MSTD_CONSTEXPR20 bool operator!=(const quat<T>& other) const { return s != other.s || v != other.v; }
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 bool operator!=(const quat& other) const noexcept {
+			return !(*this == other);
+		}
 
-		friend std::ostream& operator<<(std::ostream& str, const quat<T>& quaternion) {
+		friend std::ostream& operator<<(std::ostream& str, const quat& quaternion) {
 			return str << "(" << std::to_string(quaternion.s) << ", " << quaternion.v << ")";
 		}
 
-		#pragma endregion // OPERATORS
+	#pragma endregion // OPERATORS
 	};
 } // namespace mstd
-	#endif
 #endif

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/assert.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	struct TestLogger {
@@ -69,5 +69,25 @@ namespace mstd::test {
 		MSTD_LOG_ASSERT_BASE(i == 42, logger);
 
 		EXPECT_EQ(call_count, 0);
+	}
+
+	TEST_F(AssertTest, MessageContainsFileNameAndLine) {
+		std::string captured;
+		auto logger = [&](const std::string_view msg) { captured = msg; };
+
+		MSTD_LOG_ASSERT_BASE(false, logger, "value: {}, text: {}", 42, "abc");
+
+		EXPECT_NE(captured.find("assert_tests.cpp"), std::string::npos);
+		EXPECT_EQ(captured.find('/'), std::string::npos); // only file name, without directories
+		EXPECT_NE(captured.find("message: value: 42, text: abc"), std::string::npos);
+	}
+
+	TEST(MainTest, VersionMacros) {
+		EXPECT_STREQ(MSTD_VERSION_STRING, "2.0.0");
+		static_assert(MSTD_VERSION_INT == 20'000);
+		static_assert(MSTD_VERSION_MAJOR == 2);
+#if __cplusplus >= 202'002l || (defined(_MSVC_LANG) && _MSVC_LANG >= 202'002l)
+		static_assert(_MSTD_HAS_CXX20);
+#endif
 	}
 } // namespace mstd::test

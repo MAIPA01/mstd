@@ -13,15 +13,11 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/functions_types.hpp>
+	#include <mstd/functions_types.hpp>
 
 namespace mstd {
 	// Checking If functions are same
-	template<class Fa, class Fb, class = void>
+	template<class, class, class = void>
 	struct is_same_function : std::false_type {};
 
 	template<class F>
@@ -32,11 +28,10 @@ namespace mstd {
 		: std::is_same<as_std_function_t<Fa>, as_std_function_t<Fb> > {};
 
 	template<class Fa, class Fb>
-	_MSTD_CONSTEXPR17 bool is_same_function_v = is_same_function<Fa, Fb>::value;
+	inline constexpr bool is_same_function_v = is_same_function<Fa, Fb>::value;
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 	template<class Fa, class Fb> concept same_function_as = is_same_function_v<Fa, Fb>;
-		#endif
-} // namespace mstd
 	#endif
+} // namespace mstd
 #endif

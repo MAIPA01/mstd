@@ -1,57 +1,47 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
-
 find_dependency(fmt)
 
-if(fmt_FOUND AND NOT TARGET @PROJECT_NAMESPACE@fmt_imported)
-    add_library(@PROJECT_NAMESPACE@fmt_imported INTERFACE IMPORTED)
-    target_link_libraries(@PROJECT_NAMESPACE@fmt_imported INTERFACE fmt::fmt)
+if(NOT TARGET mstd::mstd)
+	include(${CMAKE_CURRENT_LIST_DIR}/mstdTargets.cmake)
 endif()
 
-if(NOT TARGET @PROJECT_NAMESPACE@@PROJECT_NAME@)
-    include(${CMAKE_CURRENT_LIST_DIR}/@PROJECT_NAME@Targets.cmake)
-endif()
+# every component is an INTERFACE target which enables one option of mstd (mstd::<COMPONENT>)
+set(_mstd_components NO_ASSERT_ON_RELEASE FOR_EACH_MACROS ENUMS_MACROS CLONE_FUNC_MACROS EXTRA_MACROS)
+set(_mstd_NO_ASSERT_ON_RELEASE_define MSTD_DISABLE_ASSERT_ON_RELEASE)
 
-set(@PROJECT_NAME@_components CXX20 NO_ASSERT_ON_RELEASE FOR_EACH_MACROS ENUMS_MACROS CLONE_FUNC_MACROS EXTRA_MACROS)
+foreach(_comp ${mstd_FIND_COMPONENTS})
+	if(_comp STREQUAL "modules")
+		if(NOT TARGET mstd::modules)
+			set(mstd_FOUND FALSE)
+			set(mstd_NOT_FOUND_MESSAGE "mstd was installed without modules (MSTD_BUILD_MODULES)")
+		else()
+			set(mstd_modules_FOUND TRUE)
+		endif()
+		continue()
+	elseif(NOT _comp IN_LIST _mstd_components)
+		set(mstd_FOUND FALSE)
+		set(mstd_NOT_FOUND_MESSAGE "Unsupported component: ${_comp}")
+		break()
+	endif()
 
-foreach(comp ${@PROJECT_NAME@_FIND_COMPONENTS})
-    if (NOT comp IN_LIST @PROJECT_NAME@_components)
-        set(@PROJECT_NAME@_NOT_FOUND_MESSAGE "Unsupported components: ${comp}")
-        set(@PROJECT_NAME@_FOUND FALSE)
-        break()
-    endif()
+	set(mstd_${_comp}_FOUND TRUE)
+	if(NOT TARGET mstd::${_comp})
+		add_library(mstd::${_comp} INTERFACE IMPORTED)
+		if(DEFINED _mstd_${_comp}_define)
+			set_target_properties(mstd::${_comp} PROPERTIES INTERFACE_COMPILE_DEFINITIONS ${_mstd_${_comp}_define})
+		else()
+			set_target_properties(mstd::${_comp} PROPERTIES INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_${_comp})
+		endif()
 
-    set(comp_target "@PROJECT_NAMESPACE@${comp}")
-
-    if (NOT TARGET ${comp_target})
-        add_library(${comp_target} INTERFACE IMPORTED)
-
-        if (comp STREQUAL "CXX20")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_CXX20
-                INTERFACE_COMPILE_FEATURES cxx_std_20
-            )
-        elseif(comp STREQUAL "NO_ASSERT_ON_RELEASE")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS MSTD_DISABLE_ASSERT_ON_RELEASE
-            )
-        elseif(comp STREQUAL "FOR_EACH_MACROS")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_FOR_EACH_MACROS
-            )
-        elseif(comp STREQUAL "ENUMS_MACROS")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_ENUMS_MACROS
-            )
-        elseif(comp STREQUAL "CLONE_FUNC_MACROS")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_CLONE_FUNC_MACROS
-            )
-        elseif(comp STREQUAL "EXTRA_MACROS")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_EXTRA_MACROS
-            )
-        endif()
-    endif()
+		# FOR_EACH based macros use __VA_OPT__, which needs the conforming preprocessor in MSVC
+		if(_comp MATCHES "^(FOR_EACH|ENUMS|CLONE_FUNC)_MACROS$")
+			set_target_properties(mstd::${_comp} PROPERTIES
+				INTERFACE_COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>"
+			)
+		endif()
+	endif()
 endforeach()
+
+check_required_components(mstd)

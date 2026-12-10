@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
+#include <mstd/mat.hpp>
 #include <mstd/vec.hpp>
+#include <pch.hpp>
+#include <sstream>
 
 namespace mstd::test {
 	TEST(ARITHMETIC_TESTS_VEC, ALL) {
@@ -155,13 +157,13 @@ namespace mstd::test {
 		ASSERT_FLOAT_EQ(v3.z(), 9.f);
 
 		// clamped value
-		v3 = v3.clampped(2.f, 10.f);
+		v3 = v3.clamped(2.f, 10.f);
 		ASSERT_FLOAT_EQ(v3.x(), 2.f);
 		ASSERT_FLOAT_EQ(v3.y(), 10.f);
 		ASSERT_FLOAT_EQ(v3.z(), 9.f);
 
 		// clamped vec
-		v3 = v3.clampped(mstd::vec3(3.f, 1.f, 10.f), mstd::vec3(4.f, 11.f, 12.f));
+		v3 = v3.clamped(mstd::vec3(3.f, 1.f, 10.f), mstd::vec3(4.f, 11.f, 12.f));
 		ASSERT_FLOAT_EQ(v3.x(), 3.f);
 		ASSERT_FLOAT_EQ(v3.y(), 10.f);
 		ASSERT_FLOAT_EQ(v3.z(), 10.f);
@@ -180,7 +182,7 @@ namespace mstd::test {
 		ASSERT_FLOAT_EQ(v3.z(), 0.f);
 
 		// rotated
-		v3 = v3.rotated(mstd::vec3(1.f, 0.f, 0.f), static_cast<float>(M_PI_2));
+		v3 = v3.rotated(mstd::vec3(1.f, 0.f, 0.f), mstd::pi_v<float> / 2.f);
 		ASSERT_FLOAT_EQ(v3.x(), 1.0000001f);
 		ASSERT_FLOAT_EQ(v3.y(), 0.f);
 		ASSERT_FLOAT_EQ(v3.z(), 0.f);
@@ -273,5 +275,96 @@ namespace mstd::test {
 		ASSERT_FLOAT_EQ(v3[0u], -0.5f);
 		ASSERT_FLOAT_EQ(v3[1u], -0.5f);
 		ASSERT_FLOAT_EQ(v3[2u], -0.5f);
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, MEMORY_LAYOUT) {
+		static_assert(sizeof(mstd::vec2) == 2 * sizeof(float));
+		static_assert(sizeof(mstd::dvec3) == 3 * sizeof(double));
+		static_assert(sizeof(mstd::ucvec4) == 4);
+		static_assert(std::is_trivially_copyable_v<mstd::vec4>);
+		static_assert(std::is_standard_layout_v<mstd::vec4>);
+
+		const mstd::vec3 v(1.f, 2.f, 3.f);
+		EXPECT_EQ(v.data(), static_cast<const float*>(v));
+		EXPECT_FLOAT_EQ(v.data()[2], 3.f);
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, CONSTEXPR) {
+		constexpr mstd::ivec3 a(1, 2, 3);
+		constexpr mstd::ivec3 zero;
+		static_assert(a[2] == 3 && zero[0] == 0);
+#if _MSTD_HAS_CXX20
+		static_assert((a + a)[1] == 4);
+		static_assert(a.dot(mstd::ivec3(1, 1, 1)) == 6);
+		static_assert(a.cross(mstd::ivec3(0, 0, 1)) == mstd::ivec3(2, -1, 0));
+		static_assert(mstd::ivec4(a, 4).w() == 4);
+#endif
+		SUCCEED();
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, CONVERSIONS) {
+		const mstd::vec4 big(1.5f, 2.5f, 3.5f, 4.5f);
+		const mstd::ivec2 small(big);
+		EXPECT_EQ(small, mstd::ivec2(1, 2));
+
+		const mstd::dvec4 widened(small);
+		EXPECT_EQ(widened, mstd::dvec4(1.0, 2.0, 0.0, 0.0));
+
+		const int values[] = { 7, 8, 9, 10, 11 };
+		EXPECT_EQ(mstd::ivec3(values), mstd::ivec3(7, 8, 9));
+		EXPECT_EQ(mstd::ivec3(values, 2), mstd::ivec3(7, 8, 0));
+
+		EXPECT_FALSE(mstd::ivec2(1, 2) == mstd::ivec3(1, 2, 0));
+		EXPECT_TRUE(mstd::ivec2(1, 2) != mstd::ivec3(1, 2, 0));
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, INTEGER_OPERATIONS) {
+		mstd::ivec3 v(7, -7, 9);
+		EXPECT_EQ(v.modded(4), mstd::ivec3(3, -3, 1));
+		EXPECT_EQ(v / 2, mstd::ivec3(3, -3, 4));
+		EXPECT_EQ(v / 0, v);			 // division by zero leaves vector unchanged
+		EXPECT_EQ(v / mstd::ivec3(), v); // division by zero vector too
+		EXPECT_EQ(v.clamped(0, 8), mstd::ivec3(7, 0, 8));
+		EXPECT_EQ(2 * v, mstd::ivec3(14, -14, 18));
+		EXPECT_EQ(v++, mstd::ivec3(7, -7, 9));
+		EXPECT_EQ(v--, mstd::ivec3(8, -6, 10));
+		EXPECT_EQ(v, mstd::ivec3(7, -7, 9));
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, FREE_FUNCTIONS) {
+		const mstd::vec3 a(1.f, 0.f, 0.f);
+		const mstd::vec3 b(0.f, 2.f, 0.f);
+		EXPECT_FLOAT_EQ(mstd::length(b), 2.f);
+		EXPECT_EQ(mstd::normalize(b), mstd::vec3(0.f, 1.f, 0.f));
+		EXPECT_EQ(mstd::normalize(mstd::vec3()), mstd::vec3()); // zero vector stays zero
+		EXPECT_FLOAT_EQ(mstd::dot(a, b), 0.f);
+		EXPECT_EQ(mstd::cross(a, b), mstd::vec3(0.f, 0.f, 2.f));
+		EXPECT_FLOAT_EQ(mstd::angle_between(a, b), mstd::pi_v<float> / 2.f);
+		EXPECT_FLOAT_EQ(mstd::angle_between(a, a), 0.f); // acos argument is clamped
+		EXPECT_EQ(mstd::max(a, b), mstd::vec3(1.f, 2.f, 0.f));
+		EXPECT_EQ(mstd::min(a, b), mstd::vec3(0.f, 0.f, 0.f));
+		EXPECT_EQ(mstd::reflect(mstd::vec3(1.f, -1.f, 0.f), mstd::vec3(0.f, 1.f, 0.f)), mstd::vec3(1.f, 1.f, 0.f));
+		EXPECT_EQ(mstd::saturate(mstd::vec2(-1.f, 2.f)), mstd::vec2(0.f, 1.f));
+		EXPECT_EQ(mstd::step(0.5f, mstd::vec2(0.f, 1.f)), mstd::vec2(0.f, 1.f));
+		EXPECT_EQ(mstd::pow(mstd::vec2(2.f, 3.f), 2.f), mstd::vec2(4.f, 9.f));
+		EXPECT_EQ(mstd::clamp(mstd::vec2(-1.f, 2.f), 0.f, 1.f), mstd::vec2(0.f, 1.f));
+		EXPECT_EQ(mstd::mod(mstd::vec2(5.f, -1.f), 3.f), mstd::vec2(2.f, 2.f));
+		EXPECT_EQ(mstd::fract(mstd::vec2(1.25f, -0.25f)), mstd::vec2(0.25f, 0.75f));
+		EXPECT_TRUE(mstd::vec3(0.f, 0.f, 1.f).is_normalized());
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, ROTATION_MATCHES_MATRIX) {
+		const mstd::vec3 axis(1.f, 2.f, 3.f);
+		const mstd::vec3 point(4.f, -5.f, 6.f);
+		const mstd::vec3 rotated  = point.rotated(axis, 0.7f);
+		const mstd::vec4 expected = mstd::mat4::rot(axis, 0.7f) * mstd::vec4(point, 1.f);
+			for (size_t i = 0; i != 3; ++i) { EXPECT_NEAR(rotated[i], expected[i], 1e-4f); }
+		EXPECT_NEAR(rotated.length(), point.length(), 1e-4f);
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, STREAM) {
+		std::ostringstream oss;
+		oss << mstd::ivec3(1, 2, 3);
+		EXPECT_EQ(oss.str(), "[1, 2, 3]");
 	}
 } // namespace mstd::test

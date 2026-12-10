@@ -13,11 +13,7 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/string_libs.hpp>
+	#include <mstd/string_libs.hpp>
 
 namespace mstd::utils {
 	template<class T, class = void>
@@ -56,11 +52,10 @@ namespace mstd::utils {
 	};
 
 	template<class String>
-	_MSTD_CONSTEXPR17 size_t string_size(String&& s) {
+	constexpr size_t string_size(String&& s) {
 		using string_t = std::remove_reference_t<String>;
 		return string_type_info<string_t>::size(s);
 	}
 } // namespace mstd::utils
 
-	#endif
 #endif

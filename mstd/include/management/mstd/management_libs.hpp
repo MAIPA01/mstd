@@ -13,14 +13,15 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <functional>
-		#include <limits>
-		#include <set>
-		#include <type_traits>
-
-	#endif
+	#include <cstddef>
+	#include <cstdint>
+	#include <functional>
+	#include <iterator>
+	#include <limits>
+	#include <set>
+	#include <string>
+	#include <string_view>
+	#include <tuple>
+	#include <type_traits>
+	#include <utility>
 #endif

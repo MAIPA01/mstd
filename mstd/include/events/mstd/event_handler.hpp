@@ -13,13 +13,9 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/events_types.hpp>
-		#include <mstd/functions.hpp>
-		#include <mstd/stable_vector.hpp>
+	#include <mstd/events_types.hpp>
+	#include <mstd/functions.hpp>
+	#include <mstd/stable_vector.hpp>
 
 namespace mstd {
 	template<class... Args>
@@ -52,37 +48,40 @@ namespace mstd {
 
 		_MSTD_CONSTEXPR20 void remove_all_callbacks() { _events.clear(); }
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<class... InvokeArgs>
 		requires (std::is_invocable_v<event_type, InvokeArgs...>)
-		#else
+	#else
 		template<class... InvokeArgs, std::enable_if_t<std::is_invocable_v<event_type, InvokeArgs...>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 void invoke(InvokeArgs&&... args) const {
 				if (_events.empty()) { return; }
 
-			// SAFETY WHEN CALLBACK DELETES ITSELF
-			std::vector<event_action_handler> callbacksToRun;
-			callbacksToRun.reserve(_events.size());
-			callbacksToRun.insert(callbacksToRun.end(), _events.begin(), _events.end());
-
-				for (const auto& callback : callbacksToRun) { callback(std::forward<InvokeArgs>(args)...); }
+			// copy of callbacks makes it safe for callback to remove itself
+			const std::vector<event_action_handler> callbacks(_events.begin(), _events.end());
+				for (size_t i = 0; i + 1 < callbacks.size(); ++i) {
+						// every callback (except the last one) gets its own copy of arguments, so moving them is safe
+						if constexpr ((std::is_copy_constructible_v<remove_cvref_t<Args>> && ...)) {
+							callbacks[i](Args(args)...);
+						}
+						else { callbacks[i](std::forward<InvokeArgs>(args)...); }
+				}
+			callbacks.back()(std::forward<InvokeArgs>(args)...);
 		}
 
 		_MSTD_CONSTEXPR20 id_type operator+=(const event_action_handler& callback) { return add_callback(callback); }
 
 		_MSTD_CONSTEXPR20 bool operator-=(const id_type callbackId) { return remove_callback(callbackId); }
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<class... InvokeArgs>
 		requires (std::is_invocable_v<event_type, InvokeArgs...>)
-		#else
+	#else
 		template<class... InvokeArgs, std::enable_if_t<std::is_invocable_v<event_type, InvokeArgs...>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 void operator()(InvokeArgs&&... args) const {
 			invoke(std::forward<InvokeArgs>(args)...);
 		}
 	};
 } // namespace mstd
-	#endif
 #endif

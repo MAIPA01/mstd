@@ -13,27 +13,32 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
+	#include <cstdio>
+	#include <cstdlib>
+	#include <iostream>
 
-		#include <algorithm>
-		#include <cstdlib>
-		#include <iostream>
-
-		#ifdef _WIN32
-			#define VC_EXTRALEAN
-			#define NOMINMAX
+	#ifdef _WIN32
+		#ifndef WIN32_LEAN_AND_MEAN
 			#define WIN32_LEAN_AND_MEAN
+			#define _MSTD_UNDEF_LEAN_AND_MEAN
+		#endif
+		#ifndef NOMINMAX
+			#define NOMINMAX
+			#define _MSTD_UNDEF_NOMINMAX
+		#endif
 
-			#include <Windows.h>
+		#include <Windows.h>
 
-			#undef VC_EXTRALEAN
-			#undef NOMINMAX
+		#ifdef _MSTD_UNDEF_LEAN_AND_MEAN
 			#undef WIN32_LEAN_AND_MEAN
-		#elif defined(__linux__) || defined(__APPLE__)
-			#include <sys/ioctl.h>
-		#endif // Windows/Linux
-
+			#undef _MSTD_UNDEF_LEAN_AND_MEAN
+		#endif
+		#ifdef _MSTD_UNDEF_NOMINMAX
+			#undef NOMINMAX
+			#undef _MSTD_UNDEF_NOMINMAX
+		#endif
+	#elif defined(__unix__) || defined(__APPLE__)
+		#include <sys/ioctl.h>
+		#include <unistd.h>
 	#endif
 #endif

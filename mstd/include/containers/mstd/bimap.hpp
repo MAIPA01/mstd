@@ -13,15 +13,12 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/assert.hpp>
-		#include <mstd/containers_types.hpp>
+	#include <mstd/assert.hpp>
+	#include <mstd/containers_types.hpp>
+	#include <mstd/ordered_map.hpp>
 
 namespace mstd {
-	template<class Key, class T, template<class, class, class...> class Map>
+	template<class Key, class T, template<class...> class Map>
 	class bimap {
 	public:
 		using key_type		  = remove_cvref_t<Key>;
@@ -57,57 +54,31 @@ namespace mstd {
 		}
 
 		template<class UK, class U>
-		_MSTD_CONSTEXPR20 mapped_type& _emplace(UK&& key, U&& value) {
+		_MSTD_CONSTEXPR20 const mapped_type& _emplace(UK&& key, U&& value) {
 			return _insert(std::make_pair(std::forward<UK>(key), std::forward<U>(value)));
 		}
 
+		// new pair replaces pairs which have the same key or the same value
 		template<class U>
-		_MSTD_CONSTEXPR20 mapped_type& _insert(U&& value) {
-			const key_type key			  = value.first;
-			const mapped_type mappedValue = value.second;
+		_MSTD_CONSTEXPR20 const mapped_type& _insert(U&& value) {
+			const size_type oldSize	 = _data.size();
+			const auto keyIt		 = _map.find(value.first);
+			const auto valueIt		 = _invertedMap.find(value.second);
+			const size_type keyIdx	 = keyIt != _map.end() ? keyIt->second : oldSize;
+			const size_type valueIdx = valueIt != _invertedMap.end() ? valueIt->second : oldSize;
+				if (keyIdx == valueIdx && keyIdx != oldSize) { return _data[keyIdx].second; }
 
-				if (contains(key) && _data[_map.at(key)].second == mappedValue) { return _data[_map.at(key)].second; }
+				// erase bigger index first, so the smaller one stays valid
+				for (const size_type idx : { std::max(keyIdx, valueIdx), std::min(keyIdx, valueIdx) }) {
+						if (idx == oldSize) { continue; }
+					_map.erase(_data[idx].first);
+					_invertedMap.erase(_data[idx].second);
+					_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
+				}
 
-			// add new pair
 			_data.push_back(std::forward<U>(value));
-
-			// get maps iterators
-			size_t minIdx = _data.size() - 1;
-				if (contains(key)) {
-					size_t valueIdx = _map.at(key);
-
-					// set min idx
-					minIdx			= std::min(minIdx, valueIdx);
-
-					// erase inverted map
-					_invertedMap.erase(_data[valueIdx].second);
-
-					// erase data
-					_data.erase(std::next(_data.begin(), valueIdx));
-
-					// erase map
-					_map.erase(key);
-				}
-
-				if (contains_value(mappedValue)) {
-					size_t keyIdx = _invertedMap.at(mappedValue);
-
-					// set min idx
-					minIdx		  = std::min(keyIdx, minIdx);
-
-					// erase map
-					_map.erase(_data[keyIdx].first);
-
-					// erase data
-					_data.erase(std::next(_data.begin(), keyIdx));
-
-					// erase inverted map
-					_invertedMap.erase(mappedValue);
-				}
-
-			_update_indexes(minIdx);
-
-			return _data[_map.at(key)].second;
+			_update_indexes(std::min(std::min(keyIdx, valueIdx), _data.size() - 1));
+			return _data.back().second;
 		}
 
 		template<class UK>
@@ -119,7 +90,7 @@ namespace mstd {
 			const iterator& itr	 = std::next(_data.begin(), elementOffset);
 			mapped_type value	 = itr->second;
 			_data.erase(itr);
-			_map.erase(std::forward<UK>(key));
+			_map.erase(key);
 			_invertedMap.erase(value);
 
 			_update_indexes(elementOffset);
@@ -134,19 +105,10 @@ namespace mstd {
 			const iterator& itr	 = std::next(_data.begin(), elementOffset);
 			key_type key		 = itr->first;
 			_data.erase(itr);
-			_invertedMap.erase(std::forward<U>(value));
+			_invertedMap.erase(value);
 			_map.erase(key);
 
 			_update_indexes(elementOffset);
-		}
-
-		template<class UK>
-		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& _at(UK&& key) {
-				if _MSTD_CONSTEXPR17 (fmt::is_formattable<key_type>::value) {
-					mstd_assert(contains(key), "Key '{}' not found", key);
-				}
-				else { mstd_assert(contains(key), "Key not found"); }
-			return _data.at(_map.at(std::forward<UK>(key))).second;
 		}
 
 		template<class UK>
@@ -155,16 +117,7 @@ namespace mstd {
 					mstd_assert(contains(key), "Key '{}' not found", key);
 				}
 				else { mstd_assert(contains(key), "Key not found"); }
-			return _data.at(_map.at(std::forward<UK>(key))).second;
-		}
-
-		template<class U>
-		[[nodiscard]] _MSTD_CONSTEXPR20 key_type& _at_value(U&& value) {
-				if _MSTD_CONSTEXPR17 (fmt::is_formattable<mapped_type>::value) {
-					mstd_assert(contains_value(value), "Value '{}' not found", value);
-				}
-				else { mstd_assert(contains_value(value), "Value not found"); }
-			return _data.at(_invertedMap.at(std::forward<U>(value))).first;
+			return _data.at(_map.at(key)).second;
 		}
 
 		template<class U>
@@ -173,54 +126,54 @@ namespace mstd {
 					mstd_assert(contains_value(value), "Value '{}' not found", value);
 				}
 				else { mstd_assert(contains_value(value), "Value not found"); }
-			return _data.at(_invertedMap.at(std::forward<U>(value))).first;
+			return _data.at(_invertedMap.at(value)).first;
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool _contains(UK&& key) const {
-		#if _MSTD_HAS_CXX20
-			return _map.contains(std::forward<UK>(key));
-		#else
-			return _map.find(std::forward<UK>(key)) != _map.end();
-		#endif
+	#if _MSTD_HAS_CXX20
+			return _map.contains(key);
+	#else
+			return _map.find(key) != _map.end();
+	#endif
 		}
 
 		template<class U>
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool _contains_value(U&& value) const {
-		#if _MSTD_HAS_CXX20
-			return _invertedMap.contains(std::forward<U>(value));
-		#else
-			return _invertedMap.find(std::forward<U>(value)) != _invertedMap.end();
-		#endif
+	#if _MSTD_HAS_CXX20
+			return _invertedMap.contains(value);
+	#else
+			return _invertedMap.find(value) != _invertedMap.end();
+	#endif
 		}
 
 		template<class UK>
-		[[nodiscard]] _MSTD_CONSTEXPR20 key_type& _at_with_construct(UK&& key) {
+		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& _at_with_construct(UK&& key) {
 				if (!contains(key)) { return _emplace(std::forward<UK>(key), mapped_type()); }
 			return _at(std::forward<UK>(key));
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 iterator _find(UK&& key) {
-			auto it = _map.find(std::forward<UK>(key));
+			auto it = _map.find(key);
 			return it != _map.end() ? std::next(_data.begin(), it->second) : _data.end();
 		}
 
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator _find(UK&& key) const {
-			auto it = _map.find(std::forward<UK>(key));
+			auto it = _map.find(key);
 			return it != _map.end() ? std::next(_data.cbegin(), it->second) : _data.cend();
 		}
 
 		template<class U>
 		[[nodiscard]] _MSTD_CONSTEXPR20 iterator _find_value(U&& value) {
-			auto it = _invertedMap.find(std::forward<U>(value));
+			auto it = _invertedMap.find(value);
 			return it != _invertedMap.end() ? std::next(_data.begin(), it->second) : _data.end();
 		}
 
 		template<class U>
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator _find_value(U&& value) const {
-			auto it = _invertedMap.find(std::forward<U>(value));
+			auto it = _invertedMap.find(value);
 			return it != _invertedMap.end() ? std::next(_data.cbegin(), it->second) : _data.cend();
 		}
 
@@ -232,11 +185,11 @@ namespace mstd {
 		_MSTD_CONSTEXPR20 bimap(const bimap& other)		= default;
 		_MSTD_CONSTEXPR20 bimap(bimap&& other) noexcept = default;
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 bimap(Iter begin, Iter end) {
 			insert(begin, end);
 		}
@@ -246,21 +199,23 @@ namespace mstd {
 		_MSTD_CONSTEXPR20 bimap& operator=(const bimap& other)	   = default;
 		_MSTD_CONSTEXPR20 bimap& operator=(bimap&& other) noexcept = default;
 
-		_MSTD_CONSTEXPR20 mapped_type& emplace(const key_type& key, const mapped_type& value) { return _emplace(key, value); }
+		_MSTD_CONSTEXPR20 const mapped_type& emplace(const key_type& key, const mapped_type& value) {
+			return _emplace(key, value);
+		}
 
-		_MSTD_CONSTEXPR20 mapped_type& emplace(key_type&& key, mapped_type&& value) {
+		_MSTD_CONSTEXPR20 const mapped_type& emplace(key_type&& key, mapped_type&& value) {
 			return _emplace(std::move(key), std::move(value));
 		}
 
-		_MSTD_CONSTEXPR20 mapped_type& insert(const value_type& value) { return _insert(value); }
+		_MSTD_CONSTEXPR20 const mapped_type& insert(const value_type& value) { return _insert(value); }
 
-		_MSTD_CONSTEXPR20 mapped_type& insert(value_type&& value) { return _insert(std::move(value)); }
+		_MSTD_CONSTEXPR20 const mapped_type& insert(value_type&& value) { return _insert(std::move(value)); }
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 void insert(Iter begin, Iter end) {
 				for (Iter iter = begin; iter != end; ++iter) { insert(*iter); }
 		}
@@ -273,17 +228,9 @@ namespace mstd {
 
 		_MSTD_CONSTEXPR20 void erase_value(mapped_type&& value) { _erase_value(std::move(value)); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& at(const key_type& key) { return _at(key); }
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& at(key_type&& key) { return _at(std::move(key)); }
-
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const key_type& key) const { return _at(key); }
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(key_type&& key) const { return _at(std::move(key)); }
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 key_type& at_value(const mapped_type& value) { return _at_value(value); }
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 key_type& at_value(mapped_type&& value) { return _at_value(std::move(value)); }
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const key_type& at_value(const mapped_type& value) const { return _at_value(value); }
 
@@ -353,12 +300,13 @@ namespace mstd {
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator crend() const { return _data.crend(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& operator[](const key_type& key) {
+		// values are read-only (changing them would break the inverted map), use insert to change them
+		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) {
 				if _MSTD_CONSTEXPR17 (std::is_default_constructible_v<mapped_type>) { return _at_with_construct(key); }
 				else { return _at(key); }
 		}
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& operator[](key_type&& key) {
+		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](key_type&& key) {
 				if _MSTD_CONSTEXPR17 (std::is_default_constructible_v<mapped_type>) { return _at_with_construct(std::move(key)); }
 				else { return _at(std::move(key)); }
 		}
@@ -375,5 +323,4 @@ namespace mstd {
 	};
 } // namespace mstd
 
-	#endif
 #endif

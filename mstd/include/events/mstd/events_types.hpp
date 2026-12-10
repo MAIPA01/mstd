@@ -13,11 +13,7 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/events_utils.hpp>
+	#include <mstd/events_utils.hpp>
 
 namespace mstd {
 	template<class... Args>
@@ -25,5 +21,4 @@ namespace mstd {
 	using method_event_handler = event_handler<>;
 } // namespace mstd
 
-	#endif
 #endif

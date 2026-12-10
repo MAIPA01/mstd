@@ -13,11 +13,6 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
+	#include <mstd/string_utils.hpp>
 
-		#include <mstd/string_utils.hpp>
-
-	#endif
 #endif

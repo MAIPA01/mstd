@@ -13,27 +13,15 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
+	#include <mstd/assert_base.hpp>
+
+	#pragma region MSTD_ASSERT
+	#if defined(_DEBUG) || !defined(MSTD_DISABLE_ASSERT_ON_RELEASE)
+		// NOLINTNEXTLINE
+		#define mstd_assert(expression, ...) MSTD_STOP_ASSERT_BASE(expression, [](const std::string_view) -> void {}, __VA_ARGS__)
 	#else
-
-		#include <mstd/assert_base.hpp>
-
-		#pragma region MSTD_ASSERT
-		#if _DEBUG
-			// NOLINTNEXTLINE
-			#define mstd_assert(expression, ...)                                                                     \
-				MSTD_STOP_ASSERT_BASE(expression, [](const std::string_view&) -> void {} __VA_OPT__(, ) __VA_ARGS__)
-		#elif !defined(MSTD_DISABLE_ASSERT_ON_RELEASE)
-			// NOLINTNEXTLINE
-			#define mstd_assert(expression, ...)                                                                     \
-				MSTD_STOP_ASSERT_BASE(expression, [](const std::string_view&) -> void {} __VA_OPT__(, ) __VA_ARGS__)
-		#else
-			// NOLINTNEXTLINE
-			#define mstd_assert(expression, ...)                                                                      \
-				MSTD_EMPTY_ASSERT_BASE(expression, [](const std::string_view&) -> void {} __VA_OPT__(, ) __VA_ARGS__)
-		#endif
-		#pragma endregion
-
+		// NOLINTNEXTLINE
+		#define mstd_assert(expression, ...) MSTD_EMPTY_ASSERT_BASE(expression, , __VA_ARGS__)
 	#endif
+	#pragma endregion
 #endif

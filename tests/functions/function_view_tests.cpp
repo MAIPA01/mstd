@@ -183,4 +183,17 @@ namespace mstd::tests {
 			ASSERT_EQ(m.saved_func(1), 1);
 		}
 	}
+
+	TEST(FunctionViewTest, IsSmallAndTriviallyCopyable) {
+		// storage for (member) function pointer + object pointer + invoker, no virtual table
+		static_assert(sizeof(mstd::function_view<void()>) == 5 * sizeof(void*));
+		static_assert(std::is_trivially_copy_constructible_v<mstd::function_view<int(int)>>);
+
+		const auto twice						 = [](const int value) { return value * 2; };
+		const mstd::function_view<int(int)> view = twice;
+		const auto copy							 = view;
+		EXPECT_EQ(copy(21), 42);
+		EXPECT_TRUE(copy == view);
+		EXPECT_FALSE(mstd::function_view<int(int)>() == view);
+	}
 } // namespace mstd::tests

@@ -13,12 +13,8 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <mstd/assert.hpp>
-		#include <mstd/containers_types.hpp>
+	#include <mstd/assert.hpp>
+	#include <mstd/containers_types.hpp>
 
 namespace mstd {
 	template<class T>
@@ -101,15 +97,23 @@ namespace mstd {
 		}
 
 		_MSTD_CONSTEXPR20 iterator _erase(const std::vector<size_t>& indexes) {
-			iterator iter = end();
+			auto iter = end();
 				for (const auto& idx : indexes) { iter = erase(idx); }
 			return iter;
 		}
 
-		template<class U>
-		_MSTD_CONSTEXPR20 void _resize(const size_type count, U&& value) {
-			_append_indexes(count - size());
-			_data.resize(count, std::forward<U>(value));
+		// ids >= count are erased, every id < count has value after resize
+		template<class... V>
+		_MSTD_CONSTEXPR20 void _resize(const size_type count, const V&... value) {
+				for (size_type id = size(); id > count; --id) {
+						if (has_value(id - 1)) { erase(id - 1); }
+				}
+				if (count > size()) { _append_indexes(count - size()); }
+			_data.resize(count, value...);
+		}
+
+		_MSTD_CONSTEXPR20 void _reserve_free_slots(const size_type count) {
+				if (count > empty_slots()) { _append_indexes(count - empty_slots()); }
 		}
 
 	public:
@@ -122,15 +126,13 @@ namespace mstd {
 
 		_MSTD_CONSTEXPR20 stable_vector(const size_type count, const value_type& value) { resize(count, value); }
 
-		_MSTD_CONSTEXPR20 stable_vector(const size_type count, value_type&& value) { resize(count, std::move(value)); }
-
 		_MSTD_CONSTEXPR20 stable_vector(std::initializer_list<value_type> init) : _data(init) { _append_indexes(_data.size()); }
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 stable_vector(Iter begin, Iter end) : _data(begin, end) {
 			_append_indexes(_data.size());
 		}
@@ -140,33 +142,32 @@ namespace mstd {
 		_MSTD_CONSTEXPR20 stable_vector& operator=(const stable_vector&)	 = default;
 		_MSTD_CONSTEXPR20 stable_vector& operator=(stable_vector&&) noexcept = default;
 
-		#pragma region INSERT_ON_FREE_SPOT
+	#pragma region INSERT_ON_FREE_SPOT
 
 		_MSTD_CONSTEXPR20 iterator insert(const value_type& value) { return _insert<const value_type&>(value); }
 
 		_MSTD_CONSTEXPR20 iterator insert(value_type&& value) { return _insert(std::move(value)); }
 
 		_MSTD_CONSTEXPR20 iterator insert(const value_type& value, const size_type count) {
-			_append_indexes(count - (size() - _data.size()));
+			_reserve_free_slots(count);
 			return _data.insert(_data.cend(), count, value);
 		}
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 iterator insert(Iter first, Iter last) {
-			size_type count = std::distance(first, last);
-			_append_indexes(count - (size() - _data.size()));
+			_reserve_free_slots(static_cast<size_type>(std::distance(first, last)));
 			return _data.insert(_data.cend(), first, last);
 		}
 
 		_MSTD_CONSTEXPR20 iterator insert(std::initializer_list<value_type> init) { return insert(init.begin(), init.end()); }
 
-		#pragma endregion INSERT_ON_FREE_SPOT
+	#pragma endregion INSERT_ON_FREE_SPOT
 
-		#pragma region INSERT_AT_IDX
+	#pragma region INSERT_AT_IDX
 
 		_MSTD_CONSTEXPR20 iterator insert_at(const size_type id, const value_type& value) { return _insert_at(id, value); }
 
@@ -178,11 +179,11 @@ namespace mstd {
 			return iter;
 		}
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
-		#else
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 iterator insert_at(size_type id, Iter first, Iter last) {
 			iterator iter = end();
 				for (Iter it = first; it != last; ++it, ++id) { iter = insert_at(id, *it); }
@@ -193,23 +194,23 @@ namespace mstd {
 			return insert_at(id, init.begin(), init.end());
 		}
 
-		#pragma endregion INSERT_AT_IDX
+	#pragma endregion INSERT_AT_IDX
 
-		#pragma region INSERT_AT_ITER
+	#pragma region INSERT_AT_ITER
 
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, const value_type& value) { return _insert_at(pos, value); }
 
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, value_type&& value) { return _insert_at(pos, std::move(value)); }
 
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, const value_type& value, const size_type count) {
-			return _insert_at(_toId[std::distance(_data.cbegin(), pos)], value, count);
+			return insert_at(get_id(pos), value, count);
 		}
 
-		#if _MSTD_HAS_CXX20
-		template<mstd::iterator_of<value_type> Iter>
-		#else
+	#if _MSTD_HAS_CXX20
+		template<iterator_of<value_type> Iter>
+	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, Iter first, Iter last) {
 			return insert_at(_toId[std::distance(_data.cbegin(), pos)], first, last);
 		}
@@ -218,54 +219,54 @@ namespace mstd {
 			return insert_at(pos, init.begin(), init.end());
 		}
 
-		#pragma endregion INSERT_AT_ITER
+	#pragma endregion INSERT_AT_ITER
 
-		#pragma region EMPLACE_ON_FREE_SPOT
+	#pragma region EMPLACE_ON_FREE_SPOT
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<class... Args>
-		#else
+	#else
 		template<class... Args, std::enable_if_t<std::is_constructible_v<value_type, Args...>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 iterator emplace(Args&&... args) _MSTD_REQUIRES((std::constructible_from<value_type, Args...>)) {
 			return insert(value_type(std::forward<Args>(args)...));
 		}
 
-		#pragma endregion
+	#pragma endregion
 
-		#pragma region EMPLACE_AT_IDX
+	#pragma region EMPLACE_AT_IDX
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<class... Args>
-		#else
+	#else
 		template<class... Args, std::enable_if_t<std::is_constructible_v<value_type, Args...>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 iterator emplace_at(const size_type id,
 		  Args&&... args) _MSTD_REQUIRES((std::constructible_from<value_type, Args...>)) {
 			return insert_at(id, value_type(std::forward<Args>(args)...));
 		}
 
-		#pragma endregion
+	#pragma endregion
 
-		#pragma region EMPLACE_AT_ITER
+	#pragma region EMPLACE_AT_ITER
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<class... Args>
-		#else
+	#else
 		template<class... Args, std::enable_if_t<std::is_constructible_v<value_type, Args...>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 iterator emplace_at(const_iterator pos,
 		  Args&&... args) _MSTD_REQUIRES((std::constructible_from<value_type, Args...>)) {
 			return insert_at(pos, value_type(std::forward<Args>(args)...));
 		}
 
-		#pragma endregion
+	#pragma endregion
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		template<class... Args>
-		#else
+	#else
 		template<class... Args, std::enable_if_t<std::is_constructible_v<value_type, Args...>, bool> = true>
-		#endif
+	#endif
 		_MSTD_CONSTEXPR20 value_type& emplace_back(
 		  Args&&... args
 		) _MSTD_REQUIRES((std::constructible_from<value_type, Args...>)) {
@@ -340,7 +341,7 @@ namespace mstd {
 			std::vector<size_t> idsToErase = {};
 			idsToErase.reserve(std::distance(first, last));
 
-				for (iterator it = first; it != last; ++it) { idsToErase.push_back(get_id(it)); }
+				for (auto it = first; it != last; ++it) { idsToErase.push_back(get_id(it)); }
 
 			return _erase(idsToErase);
 		}
@@ -354,20 +355,15 @@ namespace mstd {
 			return _erase(idsToErase);
 		}
 
-		_MSTD_CONSTEXPR20 void reserve(const size_type capacity) {
-			_toData.reserve(capacity);
-			_toId.reserve(capacity);
-			_data.reserve(capacity);
+		_MSTD_CONSTEXPR20 void reserve(const size_type newCapacity) {
+			_toData.reserve(newCapacity);
+			_toId.reserve(newCapacity);
+			_data.reserve(newCapacity);
 		}
 
-		_MSTD_CONSTEXPR20 void resize(const size_type count) {
-			_append_indexes(count - size());
-			_data.resize(count);
-		}
+		_MSTD_CONSTEXPR20 void resize(const size_type count) { _resize(count); }
 
 		_MSTD_CONSTEXPR20 void resize(const size_type count, const value_type& value) { _resize(count, value); }
-
-		_MSTD_CONSTEXPR20 void resize(const size_type count, value_type&& value) { _resize(count, std::move(value)); }
 
 		_MSTD_CONSTEXPR20 void swap(stable_vector& other) noexcept {
 			_data.swap(other._data);
@@ -523,7 +519,7 @@ namespace mstd {
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator!=(const stable_vector& other) const { return !(*this == other); }
 
-		#if _MSTD_HAS_CXX20
+	#if _MSTD_HAS_CXX20
 		[[nodiscard]] constexpr auto operator<=>(const stable_vector& other) const {
 				if (auto cmp = _data <=> other._data; cmp != 0) { return cmp; }
 
@@ -531,7 +527,7 @@ namespace mstd {
 
 			return _toData <=> other._toData;
 		}
-		#else
+	#else
 		[[nodiscard]] bool operator<(const stable_vector& other) const {
 				if (_data < other._data) { return true; }
 				if (other._data < _data) { return false; }
@@ -547,9 +543,8 @@ namespace mstd {
 		[[nodiscard]] bool operator>(const stable_vector& other) const { return other < *this; }
 
 		[[nodiscard]] bool operator>=(const stable_vector& other) const { return !(*this < other); }
-		#endif
+	#endif
 	};
 } // namespace mstd
 
-	#endif
 #endif

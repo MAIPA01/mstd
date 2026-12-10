@@ -13,23 +13,19 @@
 
 	#include <mstd/config.hpp>
 
-	#if !_MSTD_HAS_CXX17
-_MSTD_WARNING("this is only available for c++17 and greater!");
-	#else
-
-		#include <limits>
-		#include <type_traits>
-		#define _USE_MATH_DEFINES
-		#include <math.h>
-		#include <algorithm>
-		#include <cmath>
-		#include <cstring>
-		#include <iomanip>
-		#include <iostream>
-		#include <sstream>
-		#include <string>
-		#if _MSTD_HAS_CXX20
-			#include <bit>
-		#endif
+	#include <algorithm>
+	#include <cmath>
+	#include <cstddef>
+	#include <cstdint>
+	#include <cstring>
+	#include <iomanip>
+	#include <limits>
+	#include <ostream>
+	#include <sstream>
+	#include <string>
+	#include <type_traits>
+	#include <utility>
+	#if _MSTD_HAS_CXX20
+		#include <bit>
 	#endif
 #endif
