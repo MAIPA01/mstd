@@ -1,10 +1,23 @@
 # mstd - Maipa's Standard Library
 
+[![CI](https://github.com/MAIPA01/mstd/actions/workflows/ci.yml/badge.svg)](https://github.com/MAIPA01/mstd/actions/workflows/ci.yml)
+[![Documentation](https://github.com/MAIPA01/mstd/actions/workflows/docs.yml/badge.svg)](https://maipa01.github.io/mstd/)
+[![Coverage](https://img.shields.io/endpoint?url=https://maipa01.github.io/mstd/coverage/badge.json)](https://maipa01.github.io/mstd/coverage/)
+[![Version](https://img.shields.io/github/v/tag/MAIPA01/mstd?sort=semver&label=version)](https://github.com/MAIPA01/mstd/tags)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause%20%2B%20attribution-blue)](LICENSE)
+![C++](https://img.shields.io/badge/C%2B%2B-17%20%7C%2020%20%7C%2023-00599C?logo=cplusplus)
+![Modules](https://img.shields.io/badge/C%2B%2B20%20modules-import%20mstd-00599C)
+![CMake](https://img.shields.io/badge/CMake-3.23%2B-064F8C?logo=cmake)
+![Header only](https://img.shields.io/badge/header--only-yes-success)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
+![Compilers](https://img.shields.io/badge/compilers-GCC%20%7C%20Clang%20%7C%20Apple%20Clang%20%7C%20MSVC%20%7C%20clang--cl-lightgrey)
+![GPU](https://img.shields.io/badge/GPU-CUDA%20%7C%20HIP-76B900?logo=nvidia)
+
 ## About
 
 **mstd** (Maipa's Standard Library) is an extension of the C++ standard library, providing additional utility functions,
 new data types, and helpful templates for type comparisons. It aims to enhance the standard functionality with useful
-features while maintaining compatibility with modern C++. [DOCS](https://maipa01.github.io/mstd/ "Documentation")
+features while maintaining compatibility with modern C++. [Documentation](https://maipa01.github.io/mstd/ "Documentation"), [coverage report](https://maipa01.github.io/mstd/coverage/ "Coverage")
 
 ## Requirements
 
@@ -31,9 +44,15 @@ You can enable option using `#define option_name` or use cmake `set(option_name 
 | `MSTD_ENABLE_ENUMS_MACROS`       | enables ENUM macros                                          |   OFF   |
 | `MSTD_ENABLE_CLONE_FUNC_MACROS`  | enables CLONE_FUNC macros                                    |   OFF   |
 | `MSTD_ENABLE_EXTRA_MACROS`       | enables external macros                                      |   OFF   |
+| `MSTD_ENABLE_ALIGNED_TYPES`      | aligns vec/mat/quat whose size is a multiple of 16 bytes     |   OFF   |
 
-FOR_EACH, ENUM and CLONE_FUNC macros use `__VA_OPT__`, so MSVC needs `/Zc:preprocessor` (it is added automatically
-by CMake targets of these options).
+FOR_EACH, ENUM and CLONE_FUNC macros need the conforming preprocessor in MSVC (`/Zc:preprocessor`, it is added
+automatically by CMake targets of these options).
+
+`MSTD_ENABLE_ALIGNED_TYPES` aligns `vec`, `mat` columns and `quat` with size multiple of 16 bytes (`vec4`, `ivec4`,
+`dvec2`, `mat4`, `fquat`, ...) to 16 bytes, so they can be loaded with one 128-bit instruction (SIMD, `mstd::ldg` in
+CUDA/HIP). Sizes do not change (`vec3` stays 12 bytes). It changes the ABI: every translation unit (and every library
+using mstd types in its interface) has to be compiled with the same setting.
 
 ### External libraries options
 
@@ -52,7 +71,11 @@ These options are used while testing or changing code in project
 | `MSTD_BUILD_TESTS`         | Build mstd tests                                                             | `${PROJECT_IS_TOP_LEVEL}` |
 | `MSTD_BUILD_MODULES`       | Build C++20 modules (`import mstd;`)                                         |            OFF            |
 | `MSTD_BUILD_CUDA_TESTS`    | Build tests of vec/mat/quat in CUDA kernels (requires CUDA toolkit)          |            OFF            |
+| `MSTD_BUILD_HIP_TESTS`     | Build the same kernel tests with HIP (requires ROCm)                         |            OFF            |
 | `MSTD_BUILD_COVERAGE`      | Add `coverage_report_mstd-tests` target (clang only)                         |            OFF            |
+| `MSTD_BUILD_FUZZERS`       | Build libFuzzer targets `fuzz_strtonum`, `fuzz_containers` (clang only)      |            OFF            |
+| `MSTD_BUILD_BENCHMARKS`    | Build `mstd-benchmarks` (Google Benchmark, build in Release)                 |            OFF            |
+| `MSTD_ENABLE_SANITIZERS`   | Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang) |            OFF            |
 | `MSTD_BUILD_DOCUMENTATION` | Add `mstd_docs` target (doxygen), output: `<build>/docs/html`                |            OFF            |
 | `MSTD_ENABLE_CLANG_TIDY`   | Run clang-tidy while building tests                                          |            OFF            |
 | `MSTD_ENABLE_CLANG_FORMAT` | Add `mstd_format` and `mstd_format_check` targets                            | `${PROJECT_IS_TOP_LEVEL}` |
@@ -87,17 +110,18 @@ You can also include components `find_package(mstd COMPONENTS comp)`. They work 
 
 | Component Name       | Option                           | Target Name                |
 |:---------------------|:---------------------------------|:---------------------------|
-| NO_ASSERT_ON_RELEASE | `MSTD_DISABLE_ASSERT_ON_RELEASE` | mstd::NO_ASSERT_ON_RELEASE |
-| FOR_EACH_MACROS      | `MSTD_ENABLE_FOR_EACH_MACROS`    | mstd::FOR_EACH_MACROS      |
-| ENUMS_MACROS         | `MSTD_ENABLE_ENUMS_MACROS`       | mstd::ENUMS_MACROS         |
-| CLONE_FUNC_MACROS    | `MSTD_ENABLE_CLONE_FUNC_MACROS`  | mstd::CLONE_FUNC_MACROS    |
-| EXTRA_MACROS         | `MSTD_ENABLE_EXTRA_MACROS`       | mstd::EXTRA_MACROS         |
+| no_assert_on_release | `MSTD_DISABLE_ASSERT_ON_RELEASE` | mstd::no_assert_on_release |
+| for_each_macros      | `MSTD_ENABLE_FOR_EACH_MACROS`    | mstd::for_each_macros      |
+| enums_macros         | `MSTD_ENABLE_ENUMS_MACROS`       | mstd::enums_macros         |
+| clone_func_macros    | `MSTD_ENABLE_CLONE_FUNC_MACROS`  | mstd::clone_func_macros    |
+| extra_macros         | `MSTD_ENABLE_EXTRA_MACROS`       | mstd::extra_macros         |
+| aligned_types        | `MSTD_ENABLE_ALIGNED_TYPES`      | mstd::aligned_types        |
 | modules              | `MSTD_BUILD_MODULES`             | mstd::modules              |
 
 ## C++ modules
 
 With `MSTD_BUILD_MODULES=ON` (C++20, CMake 3.28+, Ninja or Visual Studio generator) mstd provides module interface units
-(`mstd/modules/*.mpp`). Link `mstd::modules` and import the whole library or only its parts:
+(`mstd/include/<part>/<part>.mpp`, `mstd/include/main/mstd.mpp`). Link `mstd::modules` and import the whole library or only its parts:
 
 ```cpp
 import mstd;            // everything
@@ -109,7 +133,7 @@ Available modules: `mstd.arithmetic`, `mstd.containers`, `mstd.events`, `mstd.fu
 their headers (`<mstd/assert.hpp>`, `<mstd/macros.hpp>`) to use them. Module files are generated from the headers by
 `tools/modules/generate_modules.py`.
 
-## CUDA
+## CUDA / HIP
 
 `vec`, `mat`, `quat` and math functions (`math_functions.hpp`, `overflow_operations.hpp`, `bit_operations.hpp`) are
 marked `__host__ __device__` when compiled with nvcc (or clang CUDA / HIP), so they can be used in kernels and copied
@@ -123,6 +147,18 @@ __global__ void transform(const mstd::mat4 matrix, mstd::vec4* points, int count
 }
 ```
 
+In device code (CUDA and HIP) mstd uses hardware instructions where they keep the results accurate enough:
+
+- `normalize()` of `vec`/`quat` multiplies by `rsqrtf`/`rsqrt` instead of dividing by `sqrt`,
+- rotations (`mat::rot_x/rot_y/rot_z/rot`, `quat::rotation`) compute sine and cosine at once with `sincosf`/`sincos`,
+- `saturate(float)` uses `__saturatef`,
+- `mstd::ldg(ptr)` loads scalars, enums, `vec`, `mat` and `quat` through the read-only data cache (`__ldg`),
+  on host it is a plain load. With `MSTD_ENABLE_ALIGNED_TYPES` 16-byte types are loaded with 128-bit loads.
+
+Approximate intrinsics (`__powf`, `__fdividef`, `__sinf`, `__expf`, ...) are not used, because their error is much
+larger and they give wrong results for big arguments. Enable them for the whole program with `--use_fast_math` (nvcc) or
+`-ffast-math` (HIP / clang) if your code can accept it.
+
 ## Features
 
 - **Extended String Manipulation**: Additional functions for modifying and handling strings.
@@ -131,7 +167,8 @@ __global__ void transform(const mstd::mat4 matrix, mstd::vec4* points, int count
     - `ordered_map`: A map that preserves the insertion order, similar to `vector`.
     - `ordered_set`: A set that maintains insertion order, like `vector`.
     - `stable_vector`: A vector with stable indexes
-- **Math**: `vec`, `mat` (column-major) and `quat` with transformations, projections and view matrices (also in CUDA kernels)
+- **Math**: `vec`, `mat` (column-major) and `quat` with transformations, projections and view matrices (also in CUDA kernels),
+  `std::hash` and `fmt::formatter` (`fmt::format("{:.2f}", v)` formats every component) for all of them
 - **Safe Arithmetic Operations**: Functions for performing arithmetic with overflow detection:
     - `add_overflow`
     - `sub_overflow`
@@ -153,58 +190,50 @@ functions and features within the library.
 
 ### Available Macros:
 
-- **MSTD_ENABLE_FOR_EACH_MACROS**: This macro enables access to the `DO_FOR_EACH` macro, which allows you to iterate over
-  multiple elements and apply a function to each element.
+The macros are standard C++17 (no `__VA_OPT__`, clean with `-Wpedantic`) and accept up to 128 elements. MSVC needs the
+conforming preprocessor (`/Zc:preprocessor`, added automatically by the CMake targets).
 
-  Example usage:
+- **MSTD_ENABLE_FOR_EACH_MACROS**: `DO_FOR_EACH(func, ...)`, `DO_FOR_EACH_WITH_CONST(func, const_value, ...)`,
+  `LIST_DO_FOR_EACH(func, ...)` (comma separated) and tuple helpers (`MAKE_TUPLE`, `BREAK_TUPLE`, `APPEND_TUPLE_FRONT`,
+  `APPEND_TUPLE_BACK`, `POP_TUPLE_FRONT`).
+
   ```cpp
-  #define MSTD_ENABLE_FOR_EACH_MACROS
-  #include <mstd/mstd.hpp>
-
   #define TO_STR(x) #x
-  // Example of DO_FOR_EACH with TO_STR macro
-  DO_FOR_EACH(TO_STR, 1, 2, 3); // Outputs: "1" "2" "3"
+  DO_FOR_EACH(TO_STR, 1, 2, 3)                   // "1" "2" "3"
+  int values[] = { LIST_DO_FOR_EACH(TWICE, 1, 2) }; // { TWICE(1), TWICE(2) }
   ```
 
-- **MSTD_ENABLE_ENUMS_MACROS**: This macro enables access to the `ENUM` macro, which allows you to define enums or enum classes
-  along with helper functions such as `to_string()` and `size<Enum>()`.
+- **MSTD_ENABLE_ENUMS_MACROS**: `ENUM`, `ENUM_CLASS`, `ENUM_BASE`, `ENUM_CLASS_BASE` and their `_STRING`, `_VALUE` and
+  `_VALUE_STRING` variants define an enum with `to_string()`, `operator<<`, `from_string<Enum>()` and `size<Enum>()`.
 
-  Example usage:
   ```cpp
-  #define MSTD_ENABLE_ENUMS_MACROS
-  #include <mstd/mstd.hpp>
+  ENUM_CLASS(Color, (Red), (Green), (Blue))
+  ENUM_CLASS_BASE_VALUE_STRING(HttpCode, int, (Ok, 200, "OK"), (NotFound, 404, "Not Found"))
 
-  // Defining an enum using ENUM macro
-  ENUM(Color, Red, Green, Blue);
-
-  // Accessing helper functions generated by ENUM macro
-  std::cout << to_string(Color::Red) << std::endl; // Outputs: Red
-  std::cout << size<Color>() << std::endl; // Outputs: 3 (the number of elements in the enum)
+  to_string(Color::Red);              // "Red"
+  size<Color>();                      // 3
+  from_string<HttpCode>("Not Found"); // HttpCode::NotFound
   ```
 
-- **MSTD_ENABLE_CLONE_FUNC_MACROS**: This macro enables access to macros that help you define basic cloning functions like
-  `Clone()` and `CloneTo()` for your custom classes. Specifically, it uses the `CloneFuncInClassDefinition` macro to
-  automatically generate the `Clone()` function that returns a pointer to a cloned object.
+- **MSTD_ENABLE_CLONE_FUNC_MACROS**: macros defining `Clone()` and `CloneTo()` of polymorphic classes.
 
-  Example usage:
   ```cpp
-  #define MSTD_ENABLE_CLONE_FUNC_MACROS
-  #include <mstd/mstd.hpp>
-
-  // Example of a class with Clone() function returning a pointer using CloneFuncInClassDefinition macro
-  class MyClass {
+  class Weapon {
   public:
-      int value;
-      MyClass(int val) : value(val) {}
-
-      // Using CloneFuncInClassDefinition to define Clone() method
-      CloneFuncInClassDefinition(MyClass, value)
+      std::string name;
+      int damage = 0;
+      virtual ~Weapon() = default;
+      DECLARE_CLONE_FUNC_WITH_DEFINITION(Weapon, name, damage)
   };
 
-  MyClass original(10);
-  MyClass* copy = original.Clone(); // Creates a deep copy of original and returns a pointer
-  std::cout << "Cloned value: " << copy->value << std::endl; // Outputs: Cloned value: 10
+  class Staff : public Weapon {
+  public:
+      int* mana = nullptr;
+      DECLARE_CLONE_BASE_FUNC_WITH_DEFINITION_ADVANCED(Staff, Weapon, POINTER_DEEP_CLONE(mana, int))
+  };
   ```
+
+- **MSTD_ENABLE_EXTRA_MACROS**: `VAR_TO_STRING(var)`.
 
 To enable these macros, define them before including `mstd.hpp`:
 
@@ -307,12 +336,21 @@ cmake --build --preset linux-clang-debug-cpp23
 ctest --preset linux-clang-debug-cpp23
 ```
 
-- **Formatting**: `cmake --build <build> --target mstd_format` (check only: `mstd_format_check`), clang-format 22.
-- **Static analysis**: `-DMSTD_ENABLE_CLANG_TIDY=ON` (preset `linux-clang-tidy`), configuration in `.clang-tidy`.
-- **Coverage**: `-DMSTD_BUILD_COVERAGE=ON` and target `coverage_report_mstd-tests` (preset `linux-clang-coverage`).
+- **Formatting**: `cmake --build <build> --target mstd_format` (check only: `mstd_format_check`), clang-format 23.
+- **Static analysis**: `-DMSTD_ENABLE_CLANG_TIDY=ON` (preset `linux-clang-tidy`), configuration in `.clang-tidy` (clang-tidy 23).
+- **Coverage**: `-DMSTD_BUILD_COVERAGE=ON` and target `coverage_report_mstd-tests` (preset `linux-clang-coverage`), the
+  report of `main` is published with the documentation ([coverage](https://maipa01.github.io/mstd/coverage/)).
 - **Installation test**: `./install_test.sh` (`install_test.bat` on Windows) installs mstd and builds tests against it.
+- **Sanitizers**: `-DMSTD_ENABLE_SANITIZERS=ON` builds the tests with ASan and UBSan.
+- **Fuzzing**: `-DMSTD_BUILD_FUZZERS=ON` (clang), then e.g. `<build>/tests/fuzz_containers -max_total_time=60`. Fuzz
+  targets compare number parsing with `std::from_chars` and containers with simple reference models.
+- **Benchmarks**: `-DMSTD_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`, then `<build>/benchmarks/mstd-benchmarks`
+  (`function_view` vs `std::function`, ordered/bi maps and `stable_vector` vs standard containers).
+- **Release**: push a tag `vX.Y.Z` (the same version as in `CMakeLists.txt`, `config.hpp` and `CHANGELOG.md`), GitHub
+  Actions checks the versions and publishes a release with the changelog section and `.zip`/`.tar.gz` packages.
 - **Documentation**: built by GitHub Actions and published to [GitHub Pages](https://maipa01.github.io/mstd/) on every
-  push to `main` (it is not stored in the repository). Locally: `-DMSTD_BUILD_DOCUMENTATION=ON` and target `mstd_docs`,
+  push to `main` (it is not stored in the repository). Topics (groups) follow the folders and headers:
+  `mstd` → `arithmetic` → `vec`, `mat`, ... In the repository settings set *Pages → Source* to *GitHub Actions*. Locally: `-DMSTD_BUILD_DOCUMENTATION=ON` and target `mstd_docs`,
   or `doxygen Doxyfile` (output: `build/docs/html`).
 
 Changes between versions are listed in [CHANGELOG](./CHANGELOG.md "Changelog").

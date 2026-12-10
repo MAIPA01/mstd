@@ -13,6 +13,7 @@ file(GLOB_RECURSE MSTD_FORMAT_FILES CONFIGURE_DEPENDS
 	${PROJECT_SOURCE_DIR}/tests/*.hpp
 	${PROJECT_SOURCE_DIR}/tests/*.cpp
 	${PROJECT_SOURCE_DIR}/tests/*.cu
+	${PROJECT_SOURCE_DIR}/benchmarks/*.cpp
 )
 
 add_custom_target(mstd_format

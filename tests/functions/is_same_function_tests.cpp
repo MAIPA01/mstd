@@ -9,20 +9,26 @@ namespace mstd::test {
 
 	void func_v_i(int) {}
 
-	struct Member {
-		void method() {}
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		struct Member {
+			void method() {}
 
-		void const_method() const {}
+			void const_method() const {}
 
-		const int& get_val(float) const {
-			static int i = 0;
-			return i;
-		}
-	};
+			const int& get_val(float) const {
+				static int i = 0;
+				return i;
+			}
+		};
+	} // namespace
 
-	struct Functor {
-		void operator()(int) {}
-	};
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		struct Functor {
+			void operator()(int) {}
+		};
+	} // namespace
 
 	static_assert(is_same_function_v<void (*)(), void (*)()> == true);
 	static_assert(is_same_function_v<std::function<void()>, std::function<void()>> == true);
@@ -42,7 +48,7 @@ namespace mstd::test {
 	static_assert(is_same_function_v<decltype(&Member::const_method), Functor> == false);
 
 	TEST(FUNCTIONS_IsSameFunctionTest, SameSignaturesDifferentCallables) {
-		auto lambda		  = []() { return 1; };
+		auto lambda		  = [] { return 1; };
 		using LambdaType  = decltype(lambda);
 		using FuncPtrType = int (*)();
 		using StdFuncType = std::function<int()>;
@@ -53,7 +59,7 @@ namespace mstd::test {
 	}
 
 	TEST(FUNCTIONS_IsSameFunctionTest, DifferentSignatures) {
-		auto lambda_v_v = []() {};
+		auto lambda_v_v = [] {};
 		auto lambda_i_v = [](int) {};
 
 		EXPECT_FALSE((is_same_function_v<decltype(lambda_v_v), decltype(lambda_i_v)>));
@@ -61,7 +67,7 @@ namespace mstd::test {
 	}
 
 	TEST(FUNCTIONS_IsSameFunctionTest, HandleNoexcept) {
-		auto normal_func   = []() {};
+		auto normal_func   = [] {};
 		auto noexcept_func = []() noexcept {};
 
 		EXPECT_TRUE((is_same_function_v<decltype(normal_func), decltype(noexcept_func)>));

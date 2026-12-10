@@ -7,9 +7,9 @@ if(NOT TARGET mstd::mstd)
 	include(${CMAKE_CURRENT_LIST_DIR}/mstdTargets.cmake)
 endif()
 
-# every component is an INTERFACE target which enables one option of mstd (mstd::<COMPONENT>)
-set(_mstd_components NO_ASSERT_ON_RELEASE FOR_EACH_MACROS ENUMS_MACROS CLONE_FUNC_MACROS EXTRA_MACROS)
-set(_mstd_NO_ASSERT_ON_RELEASE_define MSTD_DISABLE_ASSERT_ON_RELEASE)
+# every component is an INTERFACE target which enables one option of mstd (mstd::<component>)
+set(_mstd_components no_assert_on_release for_each_macros enums_macros clone_func_macros extra_macros aligned_types)
+set(_mstd_no_assert_on_release_define MSTD_DISABLE_ASSERT_ON_RELEASE)
 
 foreach(_comp ${mstd_FIND_COMPONENTS})
 	if(_comp STREQUAL "modules")
@@ -32,11 +32,12 @@ foreach(_comp ${mstd_FIND_COMPONENTS})
 		if(DEFINED _mstd_${_comp}_define)
 			set_target_properties(mstd::${_comp} PROPERTIES INTERFACE_COMPILE_DEFINITIONS ${_mstd_${_comp}_define})
 		else()
-			set_target_properties(mstd::${_comp} PROPERTIES INTERFACE_COMPILE_DEFINITIONS MSTD_ENABLE_${_comp})
+			string(TOUPPER "MSTD_ENABLE_${_comp}" _mstd_define)
+			set_target_properties(mstd::${_comp} PROPERTIES INTERFACE_COMPILE_DEFINITIONS ${_mstd_define})
 		endif()
 
-		# FOR_EACH based macros use __VA_OPT__, which needs the conforming preprocessor in MSVC
-		if(_comp MATCHES "^(FOR_EACH|ENUMS|CLONE_FUNC)_MACROS$")
+		# FOR_EACH based macros need the conforming preprocessor in MSVC
+		if(_comp MATCHES "^(for_each|enums|clone_func)_macros$")
 			set_target_properties(mstd::${_comp} PROPERTIES
 				INTERFACE_COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>"
 			)

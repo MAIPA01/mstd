@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <fmt/format.h>
+#include <functional>
 #include <string>
 
 import mstd;
@@ -16,12 +18,16 @@ namespace mstd::test {
 
 		uint8_t out = 0;
 		EXPECT_TRUE(add_overflow(uint8_t(200), uint8_t(100), out));
+
+		// specializations of std::hash and fmt::formatter are reachable through the module
+		EXPECT_EQ(std::hash<ivec2>()(ivec2(1, 2)), std::hash<ivec2>()(ivec2(1, 2)));
+		EXPECT_EQ(fmt::format("{}", ivec2(1, 2)), "[1, 2]");
 	}
 
 	TEST(MODULES_TESTS, CONTAINERS_AND_STRINGS) {
 		ordered_map<std::string, int> map {
 			{ "b", 2 },
-			{ "a", 1 }
+			   { "a", 1 }
 		};
 		EXPECT_EQ(map.begin()->first, "b");
 

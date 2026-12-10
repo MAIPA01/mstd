@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CLANG_TOOLS_VERSION: "22.1.8"
+  CLANG_FORMAT_VERSION: "23.1.5"
+  CLANG_TIDY_VERSION: "23.1.6"
 
 jobs:
   format:
@@ -19,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: pip install clang-format==${{ env.CLANG_TOOLS_VERSION }}
+      - run: pip install clang-format==${{ env.CLANG_FORMAT_VERSION }}
       - run: clang-format --dry-run --Werror $(git ls-files '*.hpp' '*.cpp' '*.mpp' '*.cu')
 
   build:
@@ -96,11 +97,81 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-tidy==${{ env.CLANG_TOOLS_VERSION }}
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-tidy==${{ env.CLANG_TIDY_VERSION }}
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
           -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_CLANG_TIDY=ON
       - run: cmake --build build
+
+  sanitizers:
+    name: sanitizers (${{ matrix.cxx }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++-14, clang++-18]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14 libclang-rt-18-dev
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_SANITIZERS=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libclang-rt-18-dev
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_FUZZERS=ON
+      - run: cmake --build build --target fuzz_strtonum fuzz_containers
+      - name: Fuzz (2 minutes per target)
+        working-directory: build/tests
+        run: |
+          ./fuzz_strtonum -max_total_time=120 -print_final_stats=1
+          ./fuzz_containers -max_total_time=120 -print_final_stats=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: build/tests/crash-*
+
+  aligned:
+    name: aligned types (${{ matrix.cxx }} c++${{ matrix.std }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cxx: g++-14, std: 17 }
+          - { cxx: clang++-18, std: 23 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DCMAKE_CXX_STANDARD=${{ matrix.std }} -DMSTD_ENABLE_ALIGNED_TYPES=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  benchmarks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_TESTS=OFF -DMSTD_BUILD_BENCHMARKS=ON
+      - run: cmake --build build --target mstd-benchmarks
+      # shared runners are noisy, results are only for orientation (compare locally for real numbers)
+      - run: ./build/benchmarks/mstd-benchmarks --benchmark_min_time=0.05s --benchmark_out=benchmarks.json --benchmark_out_format=json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: benchmarks.json
 
   coverage:
     runs-on: ubuntu-24.04
@@ -128,4 +199,18 @@ jobs:
           -DMSTD_BUILD_CUDA_TESTS=ON -DCMAKE_CUDA_ARCHITECTURES="70;80;90"
       - run: cmake --build build
       # GitHub runners have no GPU, so kernel tests are skipped, but the code is compiled for host and device
+      - run: ctest --test-dir build --output-on-failure
+
+  hip:
+    name: HIP (ROCm)
+    runs-on: ubuntu-24.04
+    container: rocm/dev-ubuntu-24.04:7.1.1
+    steps:
+      - run: apt-get update && apt-get install -y git cmake ninja-build g++
+      - uses: actions/checkout@v4
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20
+          -DMSTD_BUILD_HIP_TESTS=ON -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++
+          -DCMAKE_HIP_ARCHITECTURES="gfx90a;gfx1100"
+      - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure

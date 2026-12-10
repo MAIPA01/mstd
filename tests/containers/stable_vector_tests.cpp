@@ -355,16 +355,19 @@ namespace mstd::test {
 		EXPECT_EQ(container.active_slots(), 1);
 	}
 
-	class NonCopyableValue {
-	public:
-		NonCopyableValue()									 = default;
-		NonCopyableValue(const NonCopyableValue&)			 = delete;
-		NonCopyableValue(NonCopyableValue&&)				 = default;
-		~NonCopyableValue()									 = default;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonCopyableValue {
+		public:
+			NonCopyableValue()									 = default;
+			NonCopyableValue(const NonCopyableValue&)			 = delete;
+			NonCopyableValue(NonCopyableValue&&)				 = default;
+			~NonCopyableValue()									 = default;
 
-		NonCopyableValue& operator=(const NonCopyableValue&) = delete;
-		NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
-	};
+			NonCopyableValue& operator=(const NonCopyableValue&) = delete;
+			NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
+		};
+	} // namespace
 
 	TEST_F(StableVectorTest, NonCopyableValue) {
 		mstd::stable_vector<NonCopyableValue> valueContainer;
@@ -437,16 +440,19 @@ namespace mstd::test {
 		}
 	}
 
-	class NonMovableValue {
-	public:
-		NonMovableValue()								   = default;
-		NonMovableValue(const NonMovableValue&)			   = default;
-		NonMovableValue(NonMovableValue&&)				   = delete;
-		~NonMovableValue()								   = default;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonMovableValue {
+		public:
+			NonMovableValue()								   = default;
+			NonMovableValue(const NonMovableValue&)			   = default;
+			NonMovableValue(NonMovableValue&&)				   = delete;
+			~NonMovableValue()								   = default;
 
-		NonMovableValue& operator=(const NonMovableValue&) = default;
-		NonMovableValue& operator=(NonMovableValue&&)	   = delete;
-	};
+			NonMovableValue& operator=(const NonMovableValue&) = default;
+			NonMovableValue& operator=(NonMovableValue&&)	   = delete;
+		};
+	} // namespace
 
 	TEST_F(StableVectorTest, NonMovableValue) {
 		mstd::stable_vector<NonMovableValue> valueContainer;
@@ -706,5 +712,22 @@ namespace mstd::test {
 		EXPECT_EQ(container[0], 8);
 		EXPECT_EQ(container[1], 8);
 		EXPECT_EQ(container[2], 3);
+	}
+
+	// regression: insert_at on a free id when other ids are already moved corrupted the id table
+	TEST(StableVectorRegressionTest, InsertAtFreeIdsAndErase) {
+		stable_vector<int> vector;
+		vector.insert_at(10, 1);
+		vector.insert_at(0, 2);
+		vector.insert_at(5, 3);
+		vector.erase(0);
+		ASSERT_EQ(vector.size(), 11);
+		EXPECT_TRUE(vector.has_value(10) && vector.has_value(5) && !vector.has_value(0));
+		EXPECT_EQ(vector.at(10), 1);
+		EXPECT_EQ(vector.at(5), 3);
+		vector.erase(10);
+		EXPECT_EQ(vector.size(), 6); // free ids at the end are removed
+		EXPECT_EQ(vector.at(5), 3);
+		EXPECT_EQ(vector.get_id(vector.begin()), 5);
 	}
 } // namespace mstd::test

@@ -18,6 +18,11 @@ the same major version - `SameMajorVersion`).
 - `mat::view` / `mat::look_at` return the correct right-handed view matrix (translation uses dot products and
   `look_at` normalizes the right vector).
 - `mat::rot(axis, angle)` returns the standard rotation matrix (the same as `mat::rot(quat::rotation(axis, angle))`).
+- Containers (`ordered_set`, `ordered_map`, `bimap`) have no rvalue overloads of lookup functions (`contains`, `find`,
+  `at`, `erase`, const `operator[]`), the `const&` overloads accept temporaries. `bimap::find` and `find_value` return
+  `const_iterator` (as before, `iterator` was already read-only).
+- `function_view::invoke` and `operator()` take the arguments of the signature (like `std::function_ref`), so lvalues
+  can be passed to by-value parameters.
 - `bimap` values are read-only (`at`, `at_value`, `operator[]`, `insert`, `emplace` return const references), changing
   them would break the inverted map; use `insert` to change a value.
 - `strtonum`/`strtounum` (and `strxtonum`, `strctonum`, `strbtonum`) check the value range of the result type instead of
@@ -27,6 +32,12 @@ the same major version - `SameMajorVersion`).
 - `mat` printed by `operator<<` uses ASCII brackets instead of code page 437 characters.
 - `MSTD_VERSION_INT` is `major * 10000 + minor * 100 + patch`.
 - CMake package files are installed to `<prefix>/lib/cmake/mstd` (found on all platforms by `find_package`).
+- CMake components are snake_case: `no_assert_on_release`, `for_each_macros`, `enums_macros`, `clone_func_macros`,
+  `extra_macros` (targets `mstd::<component>`), `modules`.
+- Macros use argument counting instead of `__VA_OPT__` (ISO C++17, `-Wpedantic` clean, up to 128 elements);
+  `DO_FOR_EACH(func, ...)`, `DECLARE_CLONE_FUNC_WITH_DEFINITION(...)` and other clone macros accept an empty field
+  list; MSVC needs `/Zc:preprocessor` (`#error` otherwise).
+- `_MSTD_CONSTEXPR17` and `_MSTD_TYPENAME17` were removed (always `constexpr` / `typename`).
 
 ### Added
 
@@ -36,6 +47,20 @@ the same major version - `SameMajorVersion`).
 - `mstd::pi_v<T>` and `mstd::pi` (`M_PI` from `<math.h>` is not used anymore).
 - `vec::data()`, `mat::data()`, constexpr `vec` (C++17) and most of `vec`/`mat`/`quat` operations (C++20).
 - `mstd::assert_logger` alias.
+- HIP support (`MSTD_BUILD_HIP_TESTS`) and device fast paths: `rsqrtf`/`rsqrt` in `normalize()`, `sincosf`/`sincos` in
+  rotations, `__saturatef` in `saturate(float)`, `mstd::ldg()` read-only cache loads of scalars, enums, `vec`, `mat`
+  and `quat`.
+- Doxygen documentation of every function and type, grouped by folders and headers (`mstd` → `arithmetic` → `vec`...);
+  coverage report and badge published on GitHub Pages together with the documentation.
+- `is_eq_arithmetic_v<A, B>` / `is_neq_arithmetic_v<A, B>` have a default epsilon in C++20 (same usage in every
+  standard).
+- `std::hash` and `fmt::formatter` specializations of `vec`, `mat` and `quat` (format specification is applied to every
+  value, e.g. `fmt::format("{:.2f}", v)`).
+- `MSTD_ENABLE_ALIGNED_TYPES` (CMake option, component `aligned_types`): 16-byte alignment of `vec`/`mat`/`quat` with
+  size multiple of 16 bytes, 128-bit `mstd::ldg` loads in CUDA/HIP.
+- `MSTD_ENABLE_SANITIZERS`, `MSTD_BUILD_FUZZERS` (libFuzzer targets of number parsing and containers) and
+  `MSTD_BUILD_BENCHMARKS` (Google Benchmark); CI jobs for sanitizers, fuzzing, aligned types and benchmarks, release
+  workflow publishing packages for `vX.Y.Z` tags.
 - Tests: memory layout, constexpr, edge sizes (`mat<1, 1>`), projections, CUDA kernels, modules, regressions of fixed
   bugs; GitHub Actions: GCC, Clang, Apple Clang, MSVC, clang-cl × C++17/20/23, modules, CUDA, install, clang-tidy,
   clang-format, coverage and documentation deploy to GitHub Pages.
@@ -63,5 +88,15 @@ the same major version - `SameMajorVersion`).
   the output is not a terminal, `Windows.h` macros defined by the user were undefined.
 - Namespace scope `static` constants were changed to `inline constexpr` (one definition in every translation unit,
   required by modules).
+- `stable_vector::insert_at` on a free id after other inserts corrupted the id table (found by fuzzing), a smaller id
+  than `size()` underflowed the number of new ids.
+- `ordered_set`/`ordered_map`/`bimap` `erase` (and `insert` of an existing element) used a reference to the erased
+  element after it was destroyed, e.g. `map.erase(map.begin()->first)`; existing elements are moved without
+  reallocation now.
+- `function_view` could not be called with lvalue arguments of by-value parameters and could not be created from a
+  function pointer variable.
+- `ordered_map::at` did not compile (missing `<mstd/assert.hpp>` include).
+- `function_traits` of `volatile && noexcept` member function pointers derived from itself (missing traits).
+- `stable_vector::empty_slots()` was `constexpr` in C++17 although it calls non-constexpr functions.
 - `.clang-tidy` was not valid YAML (checks were ignored) and clang-tidy was attached to an INTERFACE target, so it never
   ran.

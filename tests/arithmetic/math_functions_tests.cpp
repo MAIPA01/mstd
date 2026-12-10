@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
-#include <mstd/math_functions.hpp>
+#include <cmath>
+#include <mstd/arithmetic.hpp>
 #include <pch.hpp>
 
 namespace mstd::test {
@@ -52,5 +53,26 @@ namespace mstd::test {
 		EXPECT_FLOAT_EQ(mstd::saturate(-0.5f), 0.f);
 		EXPECT_FLOAT_EQ(mstd::fract(-1.25f), 0.75f);
 		EXPECT_NEAR(mstd::q_rsqrt(4.f), 0.5f, 1e-2f);
+	}
+
+	TEST(ARITHMETIC_TESTS_MATH_FUNCTIONS, DEVICE_HELPERS_ON_HOST) {
+		const auto [sinA, cosA] = utils::sin_cos(0.5f);
+		EXPECT_FLOAT_EQ(sinA, std::sin(0.5f));
+		EXPECT_FLOAT_EQ(cosA, std::cos(0.5f));
+		EXPECT_DOUBLE_EQ(utils::rsqrt(4.0), 0.5);
+
+		enum class flag : unsigned char { off, on };
+		const flag f   = flag::on;
+		const bool b   = true;
+		const double d = 1.5;
+		const vec3 v   = { 1.f, 2.f, 3.f };
+		const mat2 m   = { vec2(1.f, 2.f), vec2(3.f, 4.f) };
+		const fquat q  = { 1.f, 2.f, 3.f, 4.f };
+		EXPECT_EQ(ldg(&f), f);
+		EXPECT_EQ(ldg(&b), b);
+		EXPECT_EQ(ldg(&d), d);
+		EXPECT_EQ(ldg(&v), v);
+		EXPECT_EQ(ldg(&m), m);
+		EXPECT_EQ(ldg(&q), q);
 	}
 } // namespace mstd::test

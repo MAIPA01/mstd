@@ -201,7 +201,7 @@ namespace mstd::test {
 
 		const int table[2][3] = {
 			{ 1, 2, 3 },
-			 { 4, 5, 6 }
+			{ 4, 5, 6 }
 		};
 		const imat2 fromTable(table);
 		EXPECT_EQ(fromTable, imat2(1, 2, 4, 5));

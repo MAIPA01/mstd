@@ -142,6 +142,13 @@
       }
     },
     {
+      "name": "hip",
+      "hidden": true,
+      "cacheVariables": {
+        "MSTD_BUILD_HIP_TESTS": "ON"
+      }
+    },
+    {
       "name": "coverage",
       "hidden": true,
       "cacheVariables": {
@@ -537,6 +544,17 @@
       ]
     },
     {
+      "name": "linux-hip",
+      "displayName": "Linux HIP tests (ROCm)",
+      "inherits": [
+        "linux",
+        "gcc",
+        "cpp20",
+        "release",
+        "hip"
+      ]
+    },
+    {
       "name": "linux-docs",
       "displayName": "Linux documentation",
       "inherits": [
@@ -748,6 +766,10 @@
     {
       "name": "linux-cuda",
       "configurePreset": "linux-cuda"
+    },
+    {
+      "name": "linux-hip",
+      "configurePreset": "linux-hip"
     },
     {
       "name": "linux-docs",
@@ -1020,6 +1042,13 @@
     {
       "name": "linux-cuda",
       "configurePreset": "linux-cuda",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-hip",
+      "configurePreset": "linux-hip",
       "output": {
         "outputOnFailure": true
       }

@@ -196,4 +196,26 @@ namespace mstd::tests {
 		EXPECT_TRUE(copy == view);
 		EXPECT_FALSE(mstd::function_view<int(int)>() == view);
 	}
+
+	// regressions: lvalue arguments, function pointer variables and reference parameters
+	TEST(FunctionViewRegressionTest, ArgumentsAndPointers) {
+		int (*ptr)(int)							 = &free_func;
+		const mstd::function_view<int(int)> view = ptr;
+		int value								 = 4;
+		EXPECT_EQ(view(value), 8);
+		EXPECT_EQ(view.invoke(value), 8);
+
+		mstd::function_view<int(int)> assigned;
+		assigned = ptr;
+		EXPECT_EQ(assigned(3), 6);
+
+		const auto increment						  = [](int& x) { ++x; };
+		const mstd::function_view<void(int&)> refView = increment;
+		refView(value);
+		EXPECT_EQ(value, 5);
+
+		const auto take											  = [](std::string&& str) { return str.size(); };
+		const mstd::function_view<size_t(std::string&&)> moveView = take;
+		EXPECT_EQ(moveView(std::string("abc")), 3);
+	}
 } // namespace mstd::tests

@@ -100,21 +100,24 @@ namespace mstd::test {
 		EXPECT_FALSE(set.contains(1));
 	}
 
-	class NonCopyableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonCopyableValue {
+		public:
+			int value = 0;
 
-		explicit NonCopyableValue(const int val) : value(val) {}
+			explicit NonCopyableValue(const int val) : value(val) {}
 
-		NonCopyableValue(const NonCopyableValue&)			 = delete;
-		NonCopyableValue(NonCopyableValue&&)				 = default;
-		~NonCopyableValue()									 = default;
+			NonCopyableValue(const NonCopyableValue&)			 = delete;
+			NonCopyableValue(NonCopyableValue&&)				 = default;
+			~NonCopyableValue()									 = default;
 
-		NonCopyableValue& operator=(const NonCopyableValue&) = delete;
-		NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
+			NonCopyableValue& operator=(const NonCopyableValue&) = delete;
+			NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
 
-		[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
@@ -201,21 +204,24 @@ namespace mstd::test {
 		}
 	}
 
-	class NonMovableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonMovableValue {
+		public:
+			int value = 0;
 
-		explicit NonMovableValue(const int val) : value(val) {}
+			explicit NonMovableValue(const int val) : value(val) {}
 
-		NonMovableValue(const NonMovableValue&)			   = default;
-		NonMovableValue(NonMovableValue&&)				   = delete;
-		~NonMovableValue()								   = default;
+			NonMovableValue(const NonMovableValue&)			   = default;
+			NonMovableValue(NonMovableValue&&)				   = delete;
+			~NonMovableValue()								   = default;
 
-		NonMovableValue& operator=(const NonMovableValue&) = default;
-		NonMovableValue& operator=(NonMovableValue&&)	   = delete;
+			NonMovableValue& operator=(const NonMovableValue&) = default;
+			NonMovableValue& operator=(NonMovableValue&&)	   = delete;
 
-		[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
@@ -311,5 +317,15 @@ namespace mstd::test {
 		set.emplace_back(4);
 		EXPECT_EQ(set.back(), 4);
 		EXPECT_TRUE(set.contains(4));
+	}
+
+	// erase gets a reference to the erased element itself
+	TEST(OrderedSetRegressionTest, EraseByOwnElementReference) {
+		ordered_set<std::string> set = { "a", "b", "c" };
+		set.erase(set.front());
+		set.erase(set.back());
+		ASSERT_EQ(set.size(), 1);
+		EXPECT_EQ(set.front(), "b");
+		EXPECT_TRUE(set.contains(std::string("b")));
 	}
 } // namespace mstd::test

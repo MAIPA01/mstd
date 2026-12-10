@@ -10,13 +10,10 @@ namespace mstd::test {
 
 		constexpr bool should_be_true = is_eq_arithmetic_v<10.05, 10.0, 0.1>;
 		EXPECT_TRUE(should_be_true);
-#else
-		constexpr bool should_be_false = is_eq_arithmetic_v<10, 9>;
-		EXPECT_FALSE(should_be_false);
-
-		constexpr bool should_be_true = is_eq_arithmetic_v<10, 10>;
-		EXPECT_TRUE(should_be_true);
+		static_assert(is_eq_arithmetic_v<1.0, 1.00001> && is_neq_arithmetic_v<1.0, 1.1>); // default epsilon
 #endif
+		// integers are compared exactly in every standard
+		static_assert(!is_eq_arithmetic_v<10, 9> && is_eq_arithmetic_v<10, 10> && is_neq_arithmetic_v<10, 9>);
 	}
 
 	TEST(TraitsTest, IsInEmptyList) {

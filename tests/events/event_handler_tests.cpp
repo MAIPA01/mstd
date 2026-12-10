@@ -66,7 +66,7 @@ namespace mstd::test {
 
 	TEST(EVENTS_EVENT_HANDLER, REMOVE_AND_CLEAR) {
 		mstd::method_event_handler handler;
-		const auto id = handler += []() {};
+		const auto id = handler += [] {};
 
 		EXPECT_TRUE(handler.remove_callback(id));
 

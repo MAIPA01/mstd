@@ -82,6 +82,14 @@ namespace mstd::test {
 		EXPECT_NE(captured.find("message: value: 42, text: abc"), std::string::npos);
 	}
 
+	TEST(AssertMacroTest, PassingAssertsWithAndWithoutMessage) {
+		const int value = 3;
+		mstd_assert(value == 3);
+		mstd_assert(value == 3, "value: {}", value);
+		mstd_assert(value > 0, "positive");
+		SUCCEED();
+	}
+
 	TEST(MainTest, VersionMacros) {
 		EXPECT_STREQ(MSTD_VERSION_STRING, "2.0.0");
 		static_assert(MSTD_VERSION_INT == 20'000);

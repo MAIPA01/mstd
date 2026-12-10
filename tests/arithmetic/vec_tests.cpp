@@ -284,6 +284,18 @@ namespace mstd::test {
 		static_assert(std::is_trivially_copyable_v<mstd::vec4>);
 		static_assert(std::is_standard_layout_v<mstd::vec4>);
 
+		// alignment never changes sizes, only types with size multiple of 16 bytes get 16 byte alignment
+		static_assert(sizeof(mstd::vec3) == 12 && sizeof(mstd::vec4) == 16 && sizeof(mstd::fquat) == 16);
+		static_assert(sizeof(mstd::mat4) == 64 && sizeof(mstd::dquat) == 32 && sizeof(mstd::mat3) == 36);
+#ifdef MSTD_ENABLE_ALIGNED_TYPES
+		static_assert(alignof(mstd::vec4) == 16 && alignof(mstd::dvec2) == 16 && alignof(mstd::mat4) == 16);
+		static_assert(alignof(mstd::fquat) == 16 && alignof(mstd::dquat) == 16);
+#else
+		static_assert(alignof(mstd::vec4) == alignof(float) && alignof(mstd::mat4) == alignof(float));
+		static_assert(alignof(mstd::fquat) == alignof(float) && alignof(mstd::dvec2) == alignof(double));
+#endif
+		static_assert(alignof(mstd::vec3) == alignof(float) && alignof(mstd::ucvec4) == 1);
+
 		const mstd::vec3 v(1.f, 2.f, 3.f);
 		EXPECT_EQ(v.data(), static_cast<const float*>(v));
 		EXPECT_FLOAT_EQ(v.data()[2], 3.f);

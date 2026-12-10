@@ -14,9 +14,9 @@ namespace mstd::test {
 		bm.insert({ "Three", 3 });
 
 		std::vector<std::pair<std::string, int>> expected = {
-			{ "One",	 1 },
-			  { "Two",   2 },
-			{ "Three", 3 }
+			{ "One",   1 },
+			 { "Two",	2 },
+			  { "Three", 3 }
 		};
 
 		size_t i = 0;
@@ -75,11 +75,11 @@ namespace mstd::test {
 	TEST_F(BimapTest, Equality) {
 		mstd::unordered_bimap<int, int> bm1 = {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 		mstd::unordered_bimap<int, int> bm2 = {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 
 		EXPECT_TRUE(bm1 == bm2);
@@ -88,21 +88,24 @@ namespace mstd::test {
 		EXPECT_NE(bm1, bm2);
 	}
 
-	class NonCopyableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonCopyableValue {
+		public:
+			int value = 0;
 
-		explicit NonCopyableValue(const int val) : value(val) {}
+			explicit NonCopyableValue(const int val) : value(val) {}
 
-		NonCopyableValue(const NonCopyableValue&)			 = delete;
-		NonCopyableValue(NonCopyableValue&&)				 = default;
-		~NonCopyableValue()									 = default;
+			NonCopyableValue(const NonCopyableValue&)			 = delete;
+			NonCopyableValue(NonCopyableValue&&)				 = default;
+			~NonCopyableValue()									 = default;
 
-		NonCopyableValue& operator=(const NonCopyableValue&) = delete;
-		NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
+			NonCopyableValue& operator=(const NonCopyableValue&) = delete;
+			NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
 
-		[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
@@ -177,21 +180,24 @@ namespace mstd::test {
 		}
 	}
 
-	class NonMovableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonMovableValue {
+		public:
+			int value = 0;
 
-		explicit NonMovableValue(const int val) : value(val) {}
+			explicit NonMovableValue(const int val) : value(val) {}
 
-		NonMovableValue(const NonMovableValue&)			   = default;
-		NonMovableValue(NonMovableValue&&)				   = delete;
-		~NonMovableValue()								   = default;
+			NonMovableValue(const NonMovableValue&)			   = default;
+			NonMovableValue(NonMovableValue&&)				   = delete;
+			~NonMovableValue()								   = default;
 
-		NonMovableValue& operator=(const NonMovableValue&) = default;
-		NonMovableValue& operator=(NonMovableValue&&)	   = delete;
+			NonMovableValue& operator=(const NonMovableValue&) = default;
+			NonMovableValue& operator=(NonMovableValue&&)	   = delete;
 
-		[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
@@ -294,18 +300,33 @@ namespace mstd::test {
 
 		mstd::ordered_bimap<int, std::string> ordered {
 			{ 3, "c" },
-			{ 1, "a" }
+			   { 1, "a" }
 		};
 		EXPECT_EQ(ordered.begin()->first, 3);
 		EXPECT_EQ(ordered.at_value("a"), 1);
 
 		mstd::bimap<int, int> tree {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 		tree.erase_value(10);
 		EXPECT_FALSE(tree.contains(1));
 		EXPECT_EQ(tree.find(2)->second, 20);
 		EXPECT_EQ(tree.find_value(30), tree.end());
+	}
+
+	// erase gets a reference to the key/value of the erased pair itself
+	TEST(BimapRegressionTest, EraseByOwnReference) {
+		bimap<std::string, std::string> map = {
+			{ "a", "1" },
+			 { "b", "2" },
+			  { "c", "3" }
+		};
+		map.erase(map.begin()->first);
+		map.erase_value(std::prev(map.end())->second);
+		ASSERT_EQ(map.size(), 1);
+		EXPECT_EQ(map.at("b"), "2");
+		EXPECT_EQ(map.at_value("2"), "b");
+		EXPECT_FALSE(map.contains("a") || map.contains_value("3"));
 	}
 } // namespace mstd::test

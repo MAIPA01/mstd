@@ -15,9 +15,9 @@ namespace mstd::test {
 
 	TEST_F(OrderedMapTest, InitializerListConstructor) {
 		mstd::ordered_map<std::string, int> m = {
-			{ "one",	 1 },
-			  { "two",   2 },
-			{ "three", 3 }
+			{ "one",   1 },
+			 { "two",	2 },
+			  { "three", 3 }
 		};
 		EXPECT_EQ(m.size(), 3);
 		EXPECT_EQ(m["one"], 1);
@@ -38,8 +38,8 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, InsertExistingKeyMovesElement) {
 		map = {
 			{ "A", 1 },
-			{ "B", 2 },
-			{ "C", 3 }
+			   { "B", 2 },
+			  { "C", 3 }
 		};
 
 		map.insert(map.end(), { "A", 10 });
@@ -65,8 +65,8 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, EraseKey) {
 		map = {
 			{ "X", 10 },
-			 { "Y", 20 },
-			  { "Z", 30 }
+			{ "Y", 20 },
+			{ "Z", 30 }
 		};
 		map.erase("Y");
 
@@ -94,15 +94,15 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, EqualityOperator) {
 		mstd::ordered_map<int, int> m1 = {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 		mstd::ordered_map<int, int> m2 = {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 		mstd::ordered_map<int, int> m3 = {
 			{ 2, 20 },
-			   { 1, 10 }
+			  { 1, 10 }
 		};
 
 		EXPECT_EQ(m1, m2);
@@ -112,7 +112,7 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, ClearRemovesAll) {
 		map = {
 			{ "A", 1 },
-			{ "B", 2 }
+			   { "B", 2 }
 		};
 		map.clear();
 		EXPECT_TRUE(map.empty());
@@ -120,21 +120,24 @@ namespace mstd::test {
 		EXPECT_FALSE(map.contains("A"));
 	}
 
-	class NonCopyableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonCopyableValue {
+		public:
+			int value = 0;
 
-		explicit NonCopyableValue(const int val) : value(val) {}
+			explicit NonCopyableValue(const int val) : value(val) {}
 
-		NonCopyableValue(const NonCopyableValue&)			 = delete;
-		NonCopyableValue(NonCopyableValue&&)				 = default;
-		~NonCopyableValue()									 = default;
+			NonCopyableValue(const NonCopyableValue&)			 = delete;
+			NonCopyableValue(NonCopyableValue&&)				 = default;
+			~NonCopyableValue()									 = default;
 
-		NonCopyableValue& operator=(const NonCopyableValue&) = delete;
-		NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
+			NonCopyableValue& operator=(const NonCopyableValue&) = delete;
+			NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
 
-		[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
@@ -237,21 +240,24 @@ namespace mstd::test {
 		}
 	}
 
-	class NonMovableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonMovableValue {
+		public:
+			int value = 0;
 
-		explicit NonMovableValue(const int val) : value(val) {}
+			explicit NonMovableValue(const int val) : value(val) {}
 
-		NonMovableValue(const NonMovableValue&)			   = default;
-		NonMovableValue(NonMovableValue&&)				   = delete;
-		~NonMovableValue()								   = default;
+			NonMovableValue(const NonMovableValue&)			   = default;
+			NonMovableValue(NonMovableValue&&)				   = delete;
+			~NonMovableValue()								   = default;
 
-		NonMovableValue& operator=(const NonMovableValue&) = default;
-		NonMovableValue& operator=(NonMovableValue&&)	   = delete;
+			NonMovableValue& operator=(const NonMovableValue&) = default;
+			NonMovableValue& operator=(NonMovableValue&&)	   = delete;
 
-		[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
@@ -352,5 +358,19 @@ namespace mstd::test {
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));
 		}
+	}
+
+	// erase gets a reference to the key of the erased pair itself
+	TEST(OrderedMapRegressionTest, EraseByOwnKeyReference) {
+		ordered_map<std::string, int> map = {
+			{ "a", 1 },
+			   { "b", 2 },
+			  { "c", 3 }
+		};
+		map.erase(map.begin()->first);
+		map.erase(std::prev(map.end())->first);
+		ASSERT_EQ(map.size(), 1);
+		EXPECT_EQ(map.at("b"), 2);
+		EXPECT_EQ(std::as_const(map)["b"], 2);
 	}
 } // namespace mstd::test

@@ -4,9 +4,9 @@
 
 enum class TestEnum : uint8_t {
 	None = 0,
-	Bit1 = 1 << 0, // 1
-	Bit2 = 1 << 1, // 2
-	Bit3 = 1 << 2, // 4
+	Bit1 = 1u << 0u, // 1
+	Bit2 = 1u << 1u, // 2
+	Bit3 = 1u << 2u, // 4
 	All	 = 0xFF
 };
 
@@ -93,7 +93,7 @@ TEST_F(FlagsTest, BitwiseNotWithLimits) {
 	const auto inverted = ~val;			 // 1111 1110 (254)
 
 	EXPECT_EQ(inverted.value(), 0xFE);
-	EXPECT_EQ(inverted.value(), std::numeric_limits<uint8_t>::max() ^ 0x01);
+	EXPECT_EQ(inverted.value(), static_cast<unsigned>(std::numeric_limits<uint8_t>::max()) ^ 0x01u);
 }
 
 TEST(FlagsGlobalTest, FriendOperatorOrBetweenEnums) {
