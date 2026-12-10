@@ -16,6 +16,7 @@
 	#include <fmt/base.h>
 	#include <algorithm>
 	#include <cstddef>
+	#include <functional>
 	#include <initializer_list>
 	#include <iterator>
 	#include <map>

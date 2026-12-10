@@ -31,7 +31,7 @@ namespace mstd {
 	 * @tparam Map map template used for both directions (std::map, std::unordered_map, ordered_map, ...)
 	 */
 	template<class Key, class T, template<class...> class Map>
-	class bimap {
+	class base_bimap {
 	public:
 		/// @brief Type of keys.
 		using key_type		  = remove_cvref_t<Key>;
@@ -68,6 +68,28 @@ namespace mstd {
 		/// @{
 		using _map_type			 = Map<key_type, size_type>;
 		using _inverted_map_type = Map<mapped_type, size_type>;
+
+		/// @brief True if K can be used for key lookup: key_type, a type convertible to it or, if Map has transparent
+		/// lookup (e.g. std::map with std::less<>), any comparable type.
+		template<class K>
+		static constexpr bool _is_key_v =
+		  std::is_same_v<K, key_type> || std::is_convertible_v<const K&, key_type> || has_transparent_lookup_v<_map_type>;
+
+		/// @brief Same as _is_key_v for values.
+		template<class V>
+		static constexpr bool _is_value_v = std::is_same_v<V, mapped_type> || std::is_convertible_v<const V&, mapped_type> ||
+											has_transparent_lookup_v<_inverted_map_type>;
+
+		/// @brief Index of the pair of the key in map (keys or values) or size() if it is missing.
+		template<class M, class K>
+		[[nodiscard]] _MSTD_CONSTEXPR20 size_type _index_of(const M& map, const K& key) const {
+				if constexpr (has_transparent_lookup_v<M> || std::is_same_v<K, typename M::key_type>) {
+					const auto it = map.find(key);
+					return it != map.end() ? it->second : _data.size();
+				}
+				else { return _index_of(map, typename M::key_type(key)); }
+		}
+
 		/// @}
 
 		/// @brief Pairs in insertion order.
@@ -191,34 +213,41 @@ namespace mstd {
 				for (Iter iter = begin; iter != end; ++iter) { insert(*iter); }
 		}
 
-		/// @brief Removes the pair of the key if present.
-		_MSTD_CONSTEXPR20 void erase(const key_type& key) {
-			const auto it = _map.find(key);
-				if (it == _map.end()) { return; }
-			_erase_at(it->second);
+		/// @brief Removes the pair of the key if present (K: key_type, a type convertible to it or any comparable type
+		/// if Map has transparent lookup).
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		_MSTD_CONSTEXPR20 void erase(const K& key) {
+			const size_type idx = _index_of(_map, key);
+				if (idx != size()) { _erase_at(idx); }
 		}
 
-		/// @brief Removes the pair of the value if present.
-		_MSTD_CONSTEXPR20 void erase_value(const mapped_type& value) {
-			const auto it = _invertedMap.find(value);
-				if (it == _invertedMap.end()) { return; }
-			_erase_at(it->second);
+		/// @brief Removes the pair of the value if present (V: like K in erase()).
+		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
+
+		_MSTD_CONSTEXPR20 void erase_value(const V& value) {
+			const size_type idx = _index_of(_invertedMap, value);
+				if (idx != size()) { _erase_at(idx); }
 		}
 
-		/// @brief Value of the key (asserts that it exists).
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const key_type& key) const {
-				if constexpr (fmt::is_formattable<key_type>::value) { mstd_assert(contains(key), "Key '{}' not found", key); }
-				else { mstd_assert(contains(key), "Key not found"); }
-			return _data[_map.at(key)].second;
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing (K: see erase()).
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const K& key) const {
+			const size_type idx = _index_of(_map, key);
+				if constexpr (fmt::is_formattable<K>::value) { mstd_assert(idx != size(), "Key '{}' not found", key); }
+				else { mstd_assert(idx != size(), "Key not found"); }
+			return _data.at(idx).second;
 		}
 
-		/// @brief Key of the value (asserts that it exists).
-		[[nodiscard]] _MSTD_CONSTEXPR20 const key_type& at_value(const mapped_type& value) const {
-				if constexpr (fmt::is_formattable<mapped_type>::value) {
-					mstd_assert(contains_value(value), "Value '{}' not found", value);
-				}
-				else { mstd_assert(contains_value(value), "Value not found"); }
-			return _data[_invertedMap.at(value)].first;
+		/// @brief Key of the value, asserts (and throws std::out_of_range) if it is missing (V: see erase_value()).
+		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const key_type& at_value(const V& value) const {
+			const size_type idx = _index_of(_invertedMap, value);
+				if constexpr (fmt::is_formattable<V>::value) { mstd_assert(idx != size(), "Value '{}' not found", value); }
+				else { mstd_assert(idx != size(), "Value not found"); }
+			return _data.at(idx).first;
 		}
 
 		/// @brief Number of pairs.
@@ -227,24 +256,30 @@ namespace mstd {
 		/// @brief Checks if the map is empty.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool empty() const { return _data.empty(); }
 
-		/// @brief Checks if the key is in the map.
-		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const key_type& key) const { return find(key) != cend(); }
+		/// @brief Checks if the key is in the map (K: see erase()).
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
-		/// @brief Checks if the value is in the map.
-		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains_value(const mapped_type& value) const {
-			return find_value(value) != cend();
+		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const K& key) const { return _index_of(_map, key) != size(); }
+
+		/// @brief Checks if the value is in the map (V: see erase_value()).
+		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains_value(const V& value) const {
+			return _index_of(_invertedMap, value) != size();
 		}
 
-		/// @brief Iterator to the pair of the key or end().
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const key_type& key) const {
-			const auto it = _map.find(key);
-			return it != _map.end() ? std::next(_data.cbegin(), it->second) : _data.cend();
+		/// @brief Iterator to the pair of the key or end() (K: see erase()).
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const K& key) const {
+			return std::next(_data.cbegin(), static_cast<difference_type>(_index_of(_map, key)));
 		}
 
-		/// @brief Iterator to the pair of the value or end().
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find_value(const mapped_type& value) const {
-			const auto it = _invertedMap.find(value);
-			return it != _invertedMap.end() ? std::next(_data.cbegin(), it->second) : _data.cend();
+		/// @brief Iterator to the pair of the value or end() (V: see erase_value()).
+		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find_value(const V& value) const {
+			return std::next(_data.cbegin(), static_cast<difference_type>(_index_of(_invertedMap, value)));
 		}
 
 		/// @brief Removes all pairs.
@@ -299,7 +334,7 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Value of the key (asserts that it exists).
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing.
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.
@@ -309,6 +344,23 @@ namespace mstd {
 
 		/// @brief Negation of operator==.
 		_MSTD_CONSTEXPR20 bool operator!=(const bimap& other) const { return !(*this == other); }
+
+	#if _MSTD_HAS_CXX20
+		/// @brief Lexicographical comparison of pairs in insertion order.
+		[[nodiscard]] constexpr auto operator<=>(const bimap& other) const { return _data <=> other._data; }
+	#else
+		/// @brief Lexicographical comparison of pairs in insertion order.
+		/// @{
+		[[nodiscard]] bool operator<(const bimap& other) const { return _data < other._data; }
+
+		[[nodiscard]] bool operator<=(const bimap& other) const { return !(other < *this); }
+
+		[[nodiscard]] bool operator>(const bimap& other) const { return other < *this; }
+
+		[[nodiscard]] bool operator>=(const bimap& other) const { return !(*this < other); }
+
+			/// @}
+	#endif
 	};
 } // namespace mstd
 

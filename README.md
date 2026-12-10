@@ -121,7 +121,7 @@ You can also include components `find_package(mstd COMPONENTS comp)`. They work 
 ## C++ modules
 
 With `MSTD_BUILD_MODULES=ON` (C++20, CMake 3.28+, Ninja or Visual Studio generator) mstd provides module interface units
-(`mstd/include/<part>/<part>.mpp`, `mstd/include/main/mstd.mpp`). Link `mstd::modules` and import the whole library or only its parts:
+(`src/include/<part>/<part>.mpp`, `src/include/main/mstd.mpp`). Link `mstd::modules` and import the whole library or only its parts:
 
 ```cpp
 import mstd;            // everything
@@ -166,8 +166,12 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 - **New Data Structures**:
     - `ordered_map`: A map that preserves the insertion order, similar to `vector`.
     - `ordered_set`: A set that maintains insertion order, like `vector`.
+    - `bimap`: A map with lookup by key and by value.
+    - heterogeneous lookup: `ordered_map<std::string, int, mstd::string_hash, std::equal_to<>>` finds a
+      `std::string_view` without a temporary `std::string` (C++20, or C++17 with `bimap` over `std::map<K, V, std::less<>>`)
     - `stable_vector`: A vector with stable indexes
 - **Math**: `vec`, `mat` (column-major) and `quat` with transformations, projections and view matrices (also in CUDA kernels),
+  swizzling (`v.swizzle<'z', 'y', 'x'>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))`),
   `std::hash` and `fmt::formatter` (`fmt::format("{:.2f}", v)` formats every component) for all of them
 - **Safe Arithmetic Operations**: Functions for performing arithmetic with overflow detection:
     - `add_overflow`

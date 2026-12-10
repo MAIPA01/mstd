@@ -29,5 +29,5 @@ export namespace mstd {
 	  mstd::is_unsigned_integral, mstd::is_unsigned_integral_v, mstd::is_value_in_v, mstd::log_assert_handler,
 	  mstd::make_index_sequence_for_from, mstd::make_index_sequence_from, mstd::make_index_sequence_from_to, mstd::operator|,
 	  mstd::remove_cvref_t, mstd::shift_index_sequence, mstd::signed_arithmetic, mstd::signed_integral, mstd::stop_assert_handler,
-	  mstd::types_holder, mstd::unique_types, mstd::unsigned_arithmetic, mstd::unsigned_integral;
+	  mstd::string_hash, mstd::types_holder, mstd::unique_types, mstd::unsigned_arithmetic, mstd::unsigned_integral;
 } // namespace mstd

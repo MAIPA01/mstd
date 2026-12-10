@@ -1028,7 +1028,7 @@ WARN_LOGFILE           =
 
 INPUT                  = README.md \
                          CHANGELOG.md \
-                         mstd/include
+                         src/include
 
 # This tag can be used to specify the character encoding of the source files
 # that Doxygen parses. Internally Doxygen uses the UTF-8 encoding. Doxygen uses

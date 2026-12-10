@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <mstd/hash.hpp>
 #include <mstd/ordered_set.hpp>
 #include <pch.hpp>
 
@@ -327,5 +328,28 @@ namespace mstd::test {
 		ASSERT_EQ(set.size(), 1);
 		EXPECT_EQ(set.front(), "b");
 		EXPECT_TRUE(set.contains(std::string("b")));
+	}
+
+#if _MSTD_HAS_GENERIC_UNORDERED_LOOKUP
+	TEST(OrderedSetHeterogeneousTest, StringViewLookup) {
+		ordered_set<std::string, string_hash, std::equal_to<>> set = { "a", "b" };
+		EXPECT_TRUE(set.contains(std::string_view("a")));
+		EXPECT_EQ(*set.find(std::string_view("b")), "b");
+		set.erase(std::string_view("a"));
+		EXPECT_EQ(set.size(), 1);
+		EXPECT_FALSE(set.contains(std::string_view("a")));
+	}
+#endif
+
+	// comparison is lexicographical in insertion order, like std::vector
+	TEST(OrderedSetComparisonTest, Lexicographical) {
+		const ordered_set<int> a = { 1, 2 }, b = { 1, 3 }, c = { 2, 1 }, d = { 1, 2, 0 };
+		EXPECT_TRUE(a < b);
+		EXPECT_TRUE(b < c);
+		EXPECT_TRUE(a < d);
+		EXPECT_TRUE(c > a);
+		EXPECT_TRUE(a <= a);
+		EXPECT_TRUE(a >= a);
+		EXPECT_FALSE(a < a);
 	}
 } // namespace mstd::test

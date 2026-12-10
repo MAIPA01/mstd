@@ -18,10 +18,24 @@
 /**
  * @defgroup mstd_management_hash hash
  * @ingroup mstd_management
- * @brief Hash combining (<mstd/hash.hpp>).
+ * @brief Hash combining and transparent string hash (<mstd/hash.hpp>).
  * @{
  */
 namespace mstd {
+	/**
+	 * @brief Transparent hash of strings for heterogeneous lookup.
+	 *
+	 * std::string, std::string_view and C strings get the same hash, so containers using string_hash and std::equal_to<>
+	 * find std::string keys by std::string_view or "literal" without creating a temporary std::string.
+	 */
+	struct string_hash {
+		/// @brief Marks the hash as transparent.
+		using is_transparent = void;
+
+		/// @brief Hash of the string.
+		[[nodiscard]] size_t operator()(const std::string_view str) const noexcept { return std::hash<std::string_view>()(str); }
+	};
+
 	/// @brief Mixes hashes of the values into hashValue (boost::hash_combine formula).
 	template<class T, class... Ts>
 	void hash_append(size_t& hashValue, const T& value, const Ts&... values) {

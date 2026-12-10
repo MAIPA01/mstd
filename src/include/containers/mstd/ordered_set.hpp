@@ -25,25 +25,57 @@ namespace mstd {
 	/**
 	 * @brief Set of unique values which keeps the insertion order (vector + hash map of indexes).
 	 * @tparam T type of values (hashable)
+	 * @tparam Hash hash of values, transparent for heterogeneous lookup (see string_hash)
+	 * @tparam KeyEqual equality of values, transparent for heterogeneous lookup (std::equal_to<>)
 	 */
-	template<class T>
+	template<class T, class Hash, class KeyEqual, template<class> class Allocator>
 	class ordered_set {
 	public:
 		/// @brief Type of values.
-		using value_type			 = remove_cvref_t<T>;
+		using value_type	 = remove_cvref_t<T>;
+		/// @brief Hash of values.
+		using hasher		 = Hash;
+		/// @brief Equality of values.
+		using key_equal		 = KeyEqual;
+
+	private:
+		using _vector_type = std::vector<value_type, Allocator<value_type>>;
+
+		using _size_type = typename _vector_type::size_type;
+
+		/// @brief Map of indexes.
+		using _map_type	   = std::unordered_map<value_type, _size_type, Hash, KeyEqual, Allocator<std::pair<const value_type, _size_type>>>;
+
+	public:
 		/// @brief Iterators over values in insertion order.
 		/// @{
-		using iterator				 = typename std::vector<value_type>::iterator;
-		using const_iterator		 = typename std::vector<value_type>::const_iterator;
-		using reverse_iterator		 = typename std::vector<value_type>::reverse_iterator;
-		using const_reverse_iterator = typename std::vector<value_type>::const_reverse_iterator;
+		using iterator				 = typename _vector_type::iterator;
+		using const_iterator		 = typename _vector_type::const_iterator;
+		using reverse_iterator		 = typename _vector_type::reverse_iterator;
+		using const_reverse_iterator = typename _vector_type::const_reverse_iterator;
 		/// @}
 
 	private:
 		/// @brief Values in insertion order.
-		std::vector<value_type> _orderedElements;
+		_vector_type _orderedElements;
 		/// @brief Index of every value.
-		std::unordered_map<value_type, size_t> _elementsMap;
+		_map_type _elementsMap;
+
+		/// @brief True if K can be used in lookup functions: value_type, a type convertible to it or, with transparent
+		/// Hash and KeyEqual (see string_hash), any comparable type.
+		template<class K>
+		static constexpr bool _is_key_v =
+		  std::is_same_v<K, value_type> || std::is_convertible_v<const K&, value_type> || has_transparent_lookup_v<_map_type>;
+
+		/// @brief Index of the value or size() if it is not in the set.
+		template<class K>
+		[[nodiscard]] _MSTD_CONSTEXPR20 size_t _index_of(const K& item) const {
+				if constexpr (has_transparent_lookup_v<_map_type> || std::is_same_v<K, value_type>) {
+					const auto it = _elementsMap.find(item);
+					return it != _elementsMap.end() ? it->second : _orderedElements.size();
+				}
+				else { return _index_of(value_type(item)); }
+		}
 
 		/// @brief Recalculates indexes of values from the given position.
 		_MSTD_CONSTEXPR20 void _update_indexes(const size_t from) {
@@ -178,29 +210,36 @@ namespace mstd {
 		/// @brief Appends the values.
 		_MSTD_CONSTEXPR20 void insert_back(std::initializer_list<value_type> init) { insert_back(init.begin(), init.end()); }
 
-		/// @brief Removes the value if present.
-		_MSTD_CONSTEXPR20 void erase(const value_type& item) {
-			const auto it = _elementsMap.find(item);
-				if (it == _elementsMap.end()) { return; }
-			const size_t elementOffset = it->second;
-			_elementsMap.erase(it); // before the vector, item can be a reference to its element
-			_orderedElements.erase(std::next(_orderedElements.begin(), elementOffset));
+		/// @brief Removes the value if present (K: value_type, a type convertible to it or any comparable type with
+		/// transparent Hash and KeyEqual).
+		_MSTD_ENABLE_IF_TEMPLATE(K = value_type, _is_key_v<K>)
+
+		_MSTD_CONSTEXPR20 void erase(const K& item) {
+			const size_t elementOffset = _index_of(item);
+				if (elementOffset == size()) { return; }
+			// before the vector, item can be a reference to its element
+			_elementsMap.erase(_orderedElements[elementOffset]);
+			_orderedElements.erase(std::next(_orderedElements.begin(), static_cast<std::ptrdiff_t>(elementOffset)));
 			_update_indexes(elementOffset);
 		}
 
-		/// @brief Checks if the value is in the set.
-		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const value_type& item) const { return find(item) != cend(); }
+		/// @brief Checks if the value is in the set (K: see erase()).
+		_MSTD_ENABLE_IF_TEMPLATE(K = value_type, _is_key_v<K>)
 
-		/// @brief Iterator to the value or end().
+		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const K& item) const { return _index_of(item) != size(); }
+
+		/// @brief Iterator to the value or end() (K: see erase()).
 		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator find(const value_type& item) {
-			const auto it = _elementsMap.find(item);
-			return it != _elementsMap.end() ? std::next(_orderedElements.begin(), it->second) : _orderedElements.end();
+		_MSTD_ENABLE_IF_TEMPLATE(K = value_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 iterator find(const K& item) {
+			return std::next(_orderedElements.begin(), static_cast<std::ptrdiff_t>(_index_of(item)));
 		}
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const value_type& item) const {
-			const auto it = _elementsMap.find(item);
-			return it != _elementsMap.end() ? std::next(_orderedElements.cbegin(), it->second) : _orderedElements.cend();
+		_MSTD_ENABLE_IF_TEMPLATE(K = value_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const K& item) const {
+			return std::next(_orderedElements.cbegin(), static_cast<std::ptrdiff_t>(_index_of(item)));
 		}
 
 		/// @}
@@ -276,6 +315,25 @@ namespace mstd {
 
 		/// @brief Negation of operator==.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator!=(const ordered_set& other) const { return !(*this == other); }
+
+	#if _MSTD_HAS_CXX20
+		/// @brief Lexicographical comparison of values in insertion order.
+		[[nodiscard]] constexpr auto operator<=>(const ordered_set& other) const {
+			return _orderedElements <=> other._orderedElements;
+		}
+	#else
+		/// @brief Lexicographical comparison of values in insertion order.
+		/// @{
+		[[nodiscard]] bool operator<(const ordered_set& other) const { return _orderedElements < other._orderedElements; }
+
+		[[nodiscard]] bool operator<=(const ordered_set& other) const { return !(other < *this); }
+
+		[[nodiscard]] bool operator>(const ordered_set& other) const { return other < *this; }
+
+		[[nodiscard]] bool operator>=(const ordered_set& other) const { return !(*this < other); }
+
+			/// @}
+	#endif
 
 		/// @brief Value at the index (unchecked).
 		/// @{

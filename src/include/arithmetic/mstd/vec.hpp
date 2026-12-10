@@ -239,6 +239,64 @@ namespace mstd {
 
 	#pragma endregion // VECTOR_GETTERS
 
+	#pragma region SWIZZLE
+	private:
+		/// @brief Index of a swizzle component: x/r = 0, y/g = 1, z/b = 2, w/a = 3 or the index itself.
+		template<auto C>
+		[[nodiscard]] _MSTD_HOST_DEVICE static constexpr size_t _swizzle_index() noexcept {
+				if constexpr (std::is_same_v<decltype(C), char>) {
+					constexpr size_t idx = C == 'x' || C == 'r' ? 0 :
+										   C == 'y' || C == 'g' ? 1 :
+										   C == 'z' || C == 'b' ? 2 :
+										   C == 'w' || C == 'a' ? 3 :
+																  N;
+					static_assert(idx < N, "swizzle component has to be one of x, y, z, w, r, g, b, a and exist in the vector");
+					return idx;
+				}
+				else {
+					static_assert(std::is_integral_v<decltype(C)> && static_cast<size_t>(C) < N, "swizzle index out of range");
+					return static_cast<size_t>(C);
+				}
+		}
+
+		/// @brief Checks if every swizzle component is different.
+		template<auto... Cs>
+		[[nodiscard]] _MSTD_HOST_DEVICE static constexpr bool _unique_swizzle() noexcept {
+			constexpr size_t indexes[] = { _swizzle_index<Cs>()... };
+				for (size_t i = 0; i != sizeof...(Cs); ++i) {
+						for (size_t j = i + 1; j != sizeof...(Cs); ++j) {
+								if (indexes[i] == indexes[j]) { return false; }
+						}
+				}
+			return true;
+		}
+
+	public:
+		/**
+		 * @brief Vector of the selected components, e.g. swizzle<'z', 'y', 'x'>(), swizzle<'r', 'g'>() or swizzle<2, 0>().
+		 * @tparam Cs components: characters x, y, z, w or r, g, b, a, or indexes (can repeat)
+		 */
+		template<auto... Cs>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr vec<sizeof...(Cs), T> swizzle() const noexcept {
+			static_assert(sizeof...(Cs) > 0, "swizzle needs at least one component");
+			return vec<sizeof...(Cs), T>(_values[_swizzle_index<Cs>()]...);
+		}
+
+		/**
+		 * @brief Sets the selected components, e.g. set_swizzle<'x', 'z'>(vec2(1, 2)) sets x = 1 and z = 2.
+		 * @tparam Cs components (see swizzle()), each at most once
+		 */
+		template<auto... Cs>
+		_MSTD_HOST_DEVICE constexpr vec& set_swizzle(const vec<sizeof...(Cs), T>& values) noexcept {
+			static_assert(sizeof...(Cs) > 0, "swizzle needs at least one component");
+			static_assert(_unique_swizzle<Cs...>(), "every swizzle component can be set only once");
+			size_t i = 0;
+			((_values[_swizzle_index<Cs>()] = values[i++]), ...);
+			return *this;
+		}
+
+	#pragma endregion // SWIZZLE
+
 	#pragma region VECTOR_OPERATIONS
 
 		/// @brief Euclidean length.

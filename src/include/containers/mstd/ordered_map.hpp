@@ -27,8 +27,10 @@ namespace mstd {
 	 * @brief Map which keeps the insertion order of keys (vector of pairs + hash map of indexes).
 	 * @tparam Key type of keys (hashable)
 	 * @tparam T type of mapped values
+	 * @tparam Hash hash of keys, transparent for heterogeneous lookup (see string_hash)
+	 * @tparam KeyEqual equality of keys, transparent for heterogeneous lookup (std::equal_to<>)
 	 */
-	template<class Key, class T>
+	template<class Key, class T, class Hash, class KeyEqual, template<class> class Allocator>
 	class ordered_map {
 	public:
 		/// @brief Type of keys.
@@ -37,6 +39,10 @@ namespace mstd {
 		using mapped_type	  = remove_cvref_t<T>;
 		/// @brief Key-value pair.
 		using value_type	  = std::pair<key_type, mapped_type>;
+		/// @brief Hash of keys.
+		using hasher		  = Hash;
+		/// @brief Equality of keys.
+		using key_equal		  = KeyEqual;
 		/// @brief Reference to a pair.
 		/// @{
 		using reference		  = value_type&;
@@ -45,7 +51,7 @@ namespace mstd {
 
 	private:
 		/// @brief Storage of pairs.
-		using _data_type = std::vector<value_type>;
+		using _data_type = std::vector<value_type, Allocator<value_type>>;
 
 	public:
 		/// @brief Size and difference types.
@@ -63,12 +69,28 @@ namespace mstd {
 
 	private:
 		/// @brief Map of indexes.
-		using _map_type = std::unordered_map<key_type, size_type>;
+		using _map_type =
+		  std::unordered_map<key_type, size_type, Hash, KeyEqual, Allocator<std::pair<const key_type, size_type>>>;
 
 		/// @brief Pairs in insertion order.
 		_data_type _orderedElements;
 		/// @brief Index of every key.
 		_map_type _elementsMap;
+
+		/// @brief True if K can be used in lookup functions: key_type, a type convertible to it or, with transparent Hash and KeyEqual (see string_hash), any comparable type.
+		template<class K>
+		static constexpr bool _is_key_v =
+		  std::is_same_v<K, key_type> || std::is_convertible_v<const K&, key_type> || has_transparent_lookup_v<_map_type>;
+
+		/// @brief Index of the pair of the key or size() if it is not in the map.
+		template<class K>
+		[[nodiscard]] _MSTD_CONSTEXPR20 size_type _index_of(const K& key) const {
+				if constexpr (has_transparent_lookup_v<_map_type> || std::is_same_v<K, key_type>) {
+					const auto it = _elementsMap.find(key);
+					return it != _elementsMap.end() ? it->second : _orderedElements.size();
+				}
+				else { return _index_of(key_type(key)); }
+		}
 
 		/// @brief Recalculates indexes of keys from the given position.
 		_MSTD_CONSTEXPR20 void _update_indexes(const size_type from) {
@@ -224,25 +246,32 @@ namespace mstd {
 		/// @brief Inserts the pairs at the end.
 		_MSTD_CONSTEXPR20 void insert_back(std::initializer_list<value_type> init) { insert_back(init.begin(), init.end()); }
 
-		/// @brief Removes the key if present.
-		_MSTD_CONSTEXPR20 void erase(const key_type& key) {
-			const auto it = _elementsMap.find(key);
-				if (it == _elementsMap.end()) { return; }
-			const size_type elementOffset = it->second;
-			_elementsMap.erase(it); // before the vector, key can be a reference to its element
-			_orderedElements.erase(std::next(_orderedElements.begin(), elementOffset));
+		/// @brief Removes the key if present (K: key_type, a type convertible to it or, with transparent Hash and KeyEqual (see string_hash), any comparable type).
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		_MSTD_CONSTEXPR20 void erase(const K& key) {
+			const size_type elementOffset = _index_of(key);
+				if (elementOffset == size()) { return; }
+			// before the vector, key can be a reference to its element
+			_elementsMap.erase(_orderedElements[elementOffset].first);
+			_orderedElements.erase(std::next(_orderedElements.begin(), static_cast<difference_type>(elementOffset)));
 			_update_indexes(elementOffset);
 		}
 
-		/// @brief Value of the key (asserts that it exists).
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing (K: see erase()).
 		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const key_type& key) const {
-				if constexpr (fmt::is_formattable<key_type>::value) { mstd_assert(contains(key), "Key '{}' not found", key); }
-				else { mstd_assert(contains(key), "Key not found"); }
-			return _orderedElements[_elementsMap.at(key)].second;
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const K& key) const {
+			const size_type idx = _index_of(key);
+				if constexpr (fmt::is_formattable<K>::value) { mstd_assert(idx != size(), "Key '{}' not found", key); }
+				else { mstd_assert(idx != size(), "Key not found"); }
+			return _orderedElements.at(idx).second;
 		}
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& at(const key_type& key) {
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& at(const K& key) {
 			return const_cast<mapped_type&>(std::as_const(*this).at(key));
 		}
 
@@ -254,19 +283,23 @@ namespace mstd {
 		/// @brief Checks if the map is empty.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool empty() const { return _elementsMap.empty(); }
 
-		/// @brief Checks if the key is in the map.
-		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const key_type& key) const { return find(key) != cend(); }
+		/// @brief Checks if the key is in the map (K: see erase()).
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
-		/// @brief Iterator to the pair of the key or end().
+		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const K& key) const { return _index_of(key) != size(); }
+
+		/// @brief Iterator to the pair of the key or end() (K: see erase()).
 		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator find(const key_type& key) {
-			const auto it = _elementsMap.find(key);
-			return it != _elementsMap.end() ? std::next(_orderedElements.begin(), it->second) : _orderedElements.end();
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 iterator find(const K& key) {
+			return std::next(_orderedElements.begin(), static_cast<difference_type>(_index_of(key)));
 		}
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const key_type& key) const {
-			const auto it = _elementsMap.find(key);
-			return it != _elementsMap.end() ? std::next(_orderedElements.cbegin(), it->second) : _orderedElements.cend();
+		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
+
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const K& key) const {
+			return std::next(_orderedElements.cbegin(), static_cast<difference_type>(_index_of(key)));
 		}
 
 		/// @}
@@ -319,7 +352,7 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Value of the key (asserts that it exists).
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing.
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.
@@ -329,6 +362,25 @@ namespace mstd {
 
 		/// @brief Negation of operator==.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator!=(const ordered_map& other) const { return !(*this == other); }
+
+	#if _MSTD_HAS_CXX20
+		/// @brief Lexicographical comparison of pairs in insertion order.
+		[[nodiscard]] constexpr auto operator<=>(const ordered_map& other) const {
+			return _orderedElements <=> other._orderedElements;
+		}
+	#else
+		/// @brief Lexicographical comparison of pairs in insertion order.
+		/// @{
+		[[nodiscard]] bool operator<(const ordered_map& other) const { return _orderedElements < other._orderedElements; }
+
+		[[nodiscard]] bool operator<=(const ordered_map& other) const { return !(other < *this); }
+
+		[[nodiscard]] bool operator>(const ordered_map& other) const { return other < *this; }
+
+		[[nodiscard]] bool operator>=(const ordered_map& other) const { return !(*this < other); }
+
+			/// @}
+	#endif
 	};
 } // namespace mstd
 

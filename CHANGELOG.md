@@ -56,6 +56,16 @@ the same major version - `SameMajorVersion`).
   standard).
 - `std::hash` and `fmt::formatter` specializations of `vec`, `mat` and `quat` (format specification is applied to every
   value, e.g. `fmt::format("{:.2f}", v)`).
+- `vec::swizzle<Cs...>()` and `vec::set_swizzle<Cs...>(v)`: components by name (`x y z w` or `r g b a`) or index, e.g.
+  `v.swizzle<'z', 'y', 'x'>()`, `v.swizzle<3, 0>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))` (repeated components are
+  allowed only when reading).
+- Heterogeneous lookup in `ordered_set`, `ordered_map` and `bimap` (`find`, `contains`, `at`, `erase`, `*_value`):
+  with a transparent comparator or hash (`std::less<>`, `mstd::string_hash` + `std::equal_to<>`) e.g. a
+  `std::string_view` is looked up without creating a `std::string`. `ordered_set`/`ordered_map` have `Hash` and
+  `KeyEqual` template parameters (`std::unordered_map` needs C++20 for it, `std::map` with `std::less<>` works in
+  C++17); `bimap` uses its `Map` template (e.g. an alias of `std::map<K, V, std::less<>>`).
+- `operator<=>` (C++20) / `<`, `<=`, `>`, `>=` (C++17) of `ordered_set`, `ordered_map` and `bimap`: lexicographical
+  comparison in insertion order.
 - `MSTD_ENABLE_ALIGNED_TYPES` (CMake option, component `aligned_types`): 16-byte alignment of `vec`/`mat`/`quat` with
   size multiple of 16 bytes, 128-bit `mstd::ldg` loads in CUDA/HIP.
 - `MSTD_ENABLE_SANITIZERS`, `MSTD_BUILD_FUZZERS` (libFuzzer targets of number parsing and containers) and

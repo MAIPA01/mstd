@@ -329,4 +329,45 @@ namespace mstd::test {
 		EXPECT_EQ(map.at_value("2"), "b");
 		EXPECT_FALSE(map.contains("a") || map.contains_value("3"));
 	}
+
+	// bimap forwards the key to its maps, so the lookup is heterogeneous when the Map template is
+	template<class K, class V>
+	using transparent_map = std::map<K, V, std::less<>>;
+
+	TEST(BimapHeterogeneousTest, TransparentMapLookup) {
+		bimap<std::string, std::string, transparent_map> bm;
+		bm.insert({ "one", "jeden" });
+		bm.insert({ "two", "dwa" });
+
+		const std::string_view key = "one", value = "dwa";
+		EXPECT_TRUE(bm.contains(key));
+		EXPECT_EQ(bm.at(key), "jeden");
+		EXPECT_EQ(bm.find(key)->second, "jeden");
+		EXPECT_TRUE(bm.contains_value(value));
+		EXPECT_EQ(bm.at_value(value), "two");
+		EXPECT_EQ(bm.find_value(value)->first, "two");
+		bm.erase(key);
+		bm.erase_value(value);
+		EXPECT_TRUE(bm.empty());
+	}
+
+	TEST(BimapComparisonTest, Lexicographical) {
+		const bimap<int, int> a = {
+			{ 1, 1 },
+			 { 2, 2 }
+		};
+		const bimap<int, int> b = {
+			{ 1, 1 },
+			 { 2, 3 }
+		};
+		const bimap<int, int> c = {
+			{ 2, 2 },
+			 { 1, 1 }
+		};
+		EXPECT_TRUE(a < b);
+		EXPECT_TRUE(b < c);
+		EXPECT_TRUE(c > a);
+		EXPECT_TRUE(a >= a);
+		EXPECT_FALSE(a < a);
+	}
 } // namespace mstd::test

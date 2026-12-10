@@ -8,7 +8,7 @@ function(mstd_enable_clang_tidy TARGET)
 	find_program(MSTD_CLANG_TIDY_EXE NAMES clang-tidy REQUIRED)
 
 	set(MSTD_CLANG_TIDY_COMMAND ${MSTD_CLANG_TIDY_EXE}
-		--header-filter=^${PROJECT_SOURCE_DIR}/mstd/.*
+		--header-filter=^${PROJECT_SOURCE_DIR}/src/.*
 		--quiet
 	)
 

@@ -29,11 +29,12 @@ namespace mstd {
 	 * Values are stored contiguously, erasing moves the last value into the gap and frees its id for later inserts.
 	 * @tparam T type of values
 	 */
-	template<class T>
+	template<class T, template<class> class Allocator>
 	class stable_vector {
 	public:
 		/// @brief Type of values.
 		using value_type	  = remove_cvref_t<T>;
+		using allocator_type  = Allocator<value_type>;
 		/// @brief Reference to a value.
 		/// @{
 		using reference		  = value_type&;
@@ -42,7 +43,7 @@ namespace mstd {
 
 	private:
 		/// @brief Storage of values.
-		using _data_type = std::vector<value_type>;
+		using _data_type = std::vector<value_type, allocator_type>;
 
 	public:
 		/// @brief Size and difference types.
@@ -59,10 +60,12 @@ namespace mstd {
 		/// @}
 
 	private:
+		using _id_allocator_type = Allocator<size_type>;
+
 		/// @brief Id to storage index and storage index to id tables.
 		/// @{
-		using _to_data_type = std::vector<size_type>;
-		using _to_id_type	= std::vector<size_type>;
+		using _to_data_type		 = std::vector<size_type, _id_allocator_type>;
+		using _to_id_type		 = std::vector<size_type, _id_allocator_type>;
 		/// @}
 
 		/// @brief Storage index of every id (>= active_slots() for free ids).

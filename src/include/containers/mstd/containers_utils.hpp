@@ -35,6 +35,46 @@ namespace mstd {
 		}
 	} // namespace utils
 
+	#pragma region HETEROGENEOUS_LOOKUP
+	/// @brief True if T has the is_transparent member type (std::less<>, std::equal_to<>, mstd::string_hash, ...).
+	template<class T, class = void>
+	inline constexpr bool is_transparent_v = false;
+
+	/// @brief Specialization for transparent types.
+	template<class T>
+	inline constexpr bool is_transparent_v<T, std::void_t<typename T::is_transparent>> = true;
+
+	namespace utils {
+		/// @brief True if Map has a transparent comparator (std::map<K, V, std::less<>>, ...).
+		template<class Map, class = void>
+		inline constexpr bool has_transparent_compare_v = false;
+
+		/// @brief Specialization for maps with a comparator.
+		template<class Map>
+		inline constexpr bool has_transparent_compare_v<Map, std::void_t<typename Map::key_compare>> =
+		  is_transparent_v<typename Map::key_compare>;
+
+		/// @brief True if Map has a transparent hasher and key equal and the library supports it (C++20).
+		template<class Map, class = void>
+		inline constexpr bool has_transparent_hash_v = false;
+
+		/// @brief Specialization for maps with a hasher.
+		template<class Map>
+		inline constexpr bool has_transparent_hash_v<Map, std::void_t<typename Map::hasher, typename Map::key_equal>> =
+		  _MSTD_HAS_GENERIC_UNORDERED_LOOKUP && is_transparent_v<typename Map::hasher> &&
+		  is_transparent_v<typename Map::key_equal>;
+	} // namespace utils
+
+	/**
+	 * @brief True if Map can find keys of other types than its key_type (heterogeneous lookup).
+	 *
+	 * Ordered maps need a transparent comparator (std::map<K, V, std::less<>>), hashed maps a transparent hasher and
+	 * key equal (std::unordered_map<K, V, mstd::string_hash, std::equal_to<>>, ordered_map, C++20 library).
+	 */
+	template<class Map>
+	inline constexpr bool has_transparent_lookup_v = utils::has_transparent_compare_v<Map> || utils::has_transparent_hash_v<Map>;
+	#pragma endregion // HETEROGENEOUS_LOOKUP
+
 	#pragma region IS_ITERATOR
 
 	/// @brief Checks if T is an iterator (has std::iterator_traits).
@@ -43,7 +83,7 @@ namespace mstd {
 
 	/// @brief Specialization for iterators.
 	template<class T>
-	struct is_iterator<T, std::void_t<typename std::iterator_traits<T>::iterator_category> > : std::true_type {};
+	struct is_iterator<T, std::void_t<typename std::iterator_traits<T>::iterator_category>> : std::true_type {};
 
 	/// @brief Value of is_iterator.
 	template<class T>
@@ -65,8 +105,8 @@ namespace mstd {
 	template<class Iter, class T>
 	struct is_iterator_of<Iter, T,
 	  std::void_t<std::enable_if_t<is_iterator_v<Iter> &&
-								   (std::is_convertible_v<typename std::iterator_traits<Iter>::value_type, remove_cvref_t<T> > ||
-									 std::is_same_v<typename std::iterator_traits<Iter>::value_type, remove_cvref_t<T> >)> > >
+								   (std::is_convertible_v<typename std::iterator_traits<Iter>::value_type, remove_cvref_t<T>> ||
+									 std::is_same_v<typename std::iterator_traits<Iter>::value_type, remove_cvref_t<T>>)>>>
 		: std::true_type {};
 
 	/// @brief Value of is_iterator_of.
@@ -83,7 +123,7 @@ namespace mstd {
 
 	/// @brief Checks if T and U are the same after removing cv-qualifiers and references.
 	template<class T, class U>
-	struct is_same_without_cvref : std::is_same<remove_cvref_t<T>, remove_cvref_t<U> > {};
+	struct is_same_without_cvref : std::is_same<remove_cvref_t<T>, remove_cvref_t<U>> {};
 
 	/// @brief Specialization for the same types.
 	template<class T>

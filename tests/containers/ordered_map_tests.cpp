@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <mstd/hash.hpp>
 #include <mstd/ordered_map.hpp>
 #include <pch.hpp>
 
@@ -372,5 +373,46 @@ namespace mstd::test {
 		ASSERT_EQ(map.size(), 1);
 		EXPECT_EQ(map.at("b"), 2);
 		EXPECT_EQ(std::as_const(map)["b"], 2);
+	}
+
+#if _MSTD_HAS_GENERIC_UNORDERED_LOOKUP
+	// with a transparent hash the lookup does not create a temporary std::string
+	TEST(OrderedMapHeterogeneousTest, StringViewLookup) {
+		using map_type = ordered_map<std::string, int, string_hash, std::equal_to<>>;
+		static_assert(has_transparent_lookup_v<std::unordered_map<std::string, size_t, string_hash, std::equal_to<>>>);
+
+		map_type map = {
+			{ "a", 1 },
+			   { "b", 2 }
+		};
+		const std::string_view key = "b";
+		EXPECT_TRUE(map.contains(key));
+		EXPECT_EQ(map.at(key), 2);
+		EXPECT_EQ(map.find(key)->second, 2);
+		EXPECT_EQ(std::as_const(map).find(std::string_view("c")), map.cend());
+		map.erase(std::string_view("a"));
+		EXPECT_EQ(map.size(), 1);
+		EXPECT_FALSE(map.contains(std::string_view("a")));
+	}
+#endif
+
+	TEST(OrderedMapComparisonTest, Lexicographical) {
+		const ordered_map<int, int> a = {
+			{ 1, 1 },
+			 { 2, 2 }
+		};
+		const ordered_map<int, int> b = {
+			{ 1, 1 },
+			 { 2, 3 }
+		};
+		const ordered_map<int, int> c = {
+			{ 2, 2 },
+			 { 1, 1 }
+		};
+		EXPECT_TRUE(a < b);
+		EXPECT_TRUE(b < c);
+		EXPECT_TRUE(c > a);
+		EXPECT_TRUE(a <= a);
+		EXPECT_FALSE(a < a);
 	}
 } // namespace mstd::test

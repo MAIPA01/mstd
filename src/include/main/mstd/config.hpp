@@ -99,6 +99,13 @@
 	#else
 		#define _MSTD_HAS_MULTIDIMENSIONAL_SUBSCRIPT 0
 	#endif
+
+	// heterogeneous lookup in std::unordered_map (transparent hash and key equal) is available since C++20
+	#if defined(__cpp_lib_generic_unordered_lookup) && __cpp_lib_generic_unordered_lookup >= 201811L
+		#define _MSTD_HAS_GENERIC_UNORDERED_LOOKUP 1
+	#else
+		#define _MSTD_HAS_GENERIC_UNORDERED_LOOKUP 0
+	#endif
 	// clang-format on
 	#pragma endregion
 

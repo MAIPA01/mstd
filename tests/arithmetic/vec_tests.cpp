@@ -379,4 +379,21 @@ namespace mstd::test {
 		oss << mstd::ivec3(1, 2, 3);
 		EXPECT_EQ(oss.str(), "[1, 2, 3]");
 	}
+
+	TEST(ARITHMETIC_TESTS_VEC, SWIZZLE) {
+		constexpr ivec4 v(1, 2, 3, 4);
+		static_assert(v.swizzle<'w', 'x'>()[0] == 4 && v.swizzle<'w', 'x'>()[1] == 1); // constexpr
+		EXPECT_EQ((v.swizzle<'z', 'y', 'x'>()), ivec3(3, 2, 1));
+		EXPECT_EQ((v.swizzle<'x', 'x', 'y', 'y'>()), ivec4(1, 1, 2, 2));
+		EXPECT_EQ((v.swizzle<'b', 'g', 'r', 'a'>()), ivec4(3, 2, 1, 4));
+		EXPECT_EQ((v.swizzle<3, 0>()), ivec2(4, 1));
+		EXPECT_EQ(v.swizzle<'a'>(), ivec1(4));
+		EXPECT_EQ((vec2(1.f, 2.f).swizzle<'y', 'x', 'y'>()), vec3(2.f, 1.f, 2.f));
+
+		ivec4 w = v;
+		w.set_swizzle<'x', 'w'>(ivec2(9, 8));
+		EXPECT_EQ(w, ivec4(9, 2, 3, 8));
+		EXPECT_EQ(w.set_swizzle<2>(ivec1(7)), ivec4(9, 2, 7, 8));
+		EXPECT_EQ((w.set_swizzle<'b', 'r', 'g'>(ivec3(5, 6, 7))), ivec4(6, 7, 5, 8));
+	}
 } // namespace mstd::test

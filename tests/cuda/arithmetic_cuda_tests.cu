@@ -118,7 +118,8 @@ namespace mstd::test {
 		const fquat rotation = ldg(&in->rotation);
 		const bool enabled	 = ldg(&in->enabled) && ldg(&in->flag) == device_flag::on;
 		out[0] = enabled ? matrix * mat4::rot_x(0.5f) * mat4::rot(vec3(1.f, 2.f, 3.f), 0.25f) * mat4::rot(rotation) : mat4();
-		out[1] = mat4::rot_z(1.f) * mat4::scale(fquat::rotation(vec3(0.f, 0.f, 2.f), 1.f).v.normalized());
+		out[1] =
+		  mat4::rot_z(1.f) * mat4::scale(fquat::rotation(vec3(0.f, 0.f, 2.f), 1.f).v.normalized().swizzle<'z', 'x', 'y'>());
 	}
 
 	TEST(CUDA_TESTS, DEVICE_MATH_AND_LDG) {
@@ -142,7 +143,7 @@ namespace mstd::test {
 
 		const mat4 expected[2] = { input.matrix * mat4::rot_x(0.5f) * mat4::rot(vec3(1.f, 2.f, 3.f), 0.25f) *
 									 mat4::rot(input.rotation),
-			mat4::rot_z(1.f) * mat4::scale(fquat::rotation(vec3(0.f, 0.f, 2.f), 1.f).v.normalized()) };
+			mat4::rot_z(1.f) * mat4::scale(fquat::rotation(vec3(0.f, 0.f, 2.f), 1.f).v.normalized().swizzle<'z', 'x', 'y'>()) };
 			for (size_t m = 0; m != 2; ++m) {
 					for (size_t x = 0; x != 4; ++x) {
 							for (size_t y = 0; y != 4; ++y) { EXPECT_NEAR(results[m][x][y], expected[m][x][y], 1e-4f); }
