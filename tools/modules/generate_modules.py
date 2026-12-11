@@ -63,9 +63,16 @@ def main():
     for part in sorted(names):
         decls = textwrap.fill(', '.join(f'mstd::{n}' for n in sorted(names[part])) + ';', 120,
                               initial_indent='\tusing ', subsequent_indent='\t  ')
+        # std::hash and fmt::formatter specializations are defined in the purview (attached to the global module), in the
+        # global module fragment they are not reachable from importers (GCC discards them)
+        specs = sorted(p.name for p in (INCLUDE / part / 'mstd').glob('*_specializations.hpp'))
+        # "" not <>: Clang warns about <> includes in the purview (-Winclude-angled-in-module-purview)
+        purview = ''.join(f'\t#include "mstd/{spec}"\n' for spec in specs)
+        purview = f'\n// specializations of std and fmt templates for mstd types\nextern "C++" {{\n{purview}}}\n' if specs else ''
         files.append(INCLUDE / part / f'{part}.mpp')
-        files[-1].write_text(f'{HEADER}\nmodule;\n\n#include <mstd/{part}.hpp>\n\n'
-                                              f'export module mstd.{part};\n\nexport namespace mstd {{\n{decls}\n}} // namespace mstd\n')
+        files[-1].write_text(f'{HEADER}\nmodule;\n\n#define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW\n#include <mstd/{part}.hpp>\n'
+                             f'#undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW\n\nexport module mstd.{part};\n\n'
+                             f'export namespace mstd {{\n{decls}\n}} // namespace mstd\n{purview}')
     imports = ''.join(f'export import mstd.{part};\n' for part in sorted(names))
     files.append(INCLUDE / 'main' / 'mstd.mpp')
     files[-1].write_text(f'{HEADER}\nexport module mstd;\n\n{imports}')

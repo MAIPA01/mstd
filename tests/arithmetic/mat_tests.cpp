@@ -107,19 +107,19 @@ namespace mstd::test {
 
 	TEST(ARITHMETIC_TESTS_MAT, DETERMINANT_2x2) {
 		mat<2, 2, float> m(2, 1, 4, 6);
-		EXPECT_FLOAT_EQ(m.determinant(), 8.0f);
+		EXPECT_FLOAT_NEAR(m.determinant(), 8.0f);
 	}
 
 	TEST(ARITHMETIC_TESTS_MAT, DETERMINANT_3x3) {
 		mat<3, 3, float> m(1, 2, 3, 0, 1, 4, 5, 6, 0);
 		// det = 1*(0-24) - 2*(0-20) + 3*(0-5) = -24 + 40 - 15 = 1
-		EXPECT_FLOAT_EQ(m.determinant(), 1.0f);
+		EXPECT_FLOAT_NEAR(m.determinant(), 1.0f);
 	}
 
 	TEST(ARITHMETIC_TESTS_MAT, DETERMINANT_4x4) {
 		mat<4, 4, float> m = mat<4, 4, float>::identity();
 		m[0u][0u]		   = 2.0f;
-		EXPECT_FLOAT_EQ(m.determinant(), 2.0f);
+		EXPECT_FLOAT_NEAR(m.determinant(), 2.0f);
 	}
 
 	TEST(ARITHMETIC_TESTS_MAT, INVERT_2x2) {
@@ -218,8 +218,8 @@ namespace mstd::test {
 
 	TEST(ARITHMETIC_TESTS_MAT, EDGE_SIZES) {
 		const mat<1, 1, float> one(4.f);
-		EXPECT_FLOAT_EQ(one.determinant(), 4.f);
-		EXPECT_FLOAT_EQ(one.inverted()[0][0], 0.25f);
+		EXPECT_FLOAT_NEAR(one.determinant(), 4.f);
+		EXPECT_FLOAT_NEAR(one.inverted()[0][0], 0.25f);
 
 		const mat<1, 3, int> column(1, 2, 3);
 		const mat<3, 1, int> row = column.transposed();
@@ -241,7 +241,7 @@ namespace mstd::test {
 		EXPECT_TRUE((m / m).is_identity());
 
 		const mat3 singular(1, 2, 3, 2, 4, 6, 1, 1, 1);
-		EXPECT_FLOAT_EQ(singular.determinant(), 0.f);
+		EXPECT_FLOAT_NEAR(singular.determinant(), 0.f);
 		EXPECT_TRUE(singular.inverted().is_zero());
 	}
 

@@ -88,7 +88,7 @@ namespace mstd {
 	template<size_t N, arithmetic T>
 	requires (N > 0)
 	#else
-	template<size_t N, class T, std::enable_if_t<(N > 0 && std::is_arithmetic_v<T>), bool>>
+	template<size_t N, class T, std::enable_if_t<(N > 0 && std::is_arithmetic_v<T>), bool> >
 	#endif
 	class vec {
 	public:
@@ -705,43 +705,11 @@ namespace mstd {
 	} // namespace utils
 } // namespace mstd
 
-/// @brief Hash of a vector (combined hashes of components).
-template<size_t N, class T>
-struct std::hash<mstd::vec<N, T>> {
-	/// @brief Hash of the vector.
-	size_t operator()(const mstd::vec<N, T>& vector) const {
-		size_t seed = 0;
-		mstd::hash_range(seed, vector.data(), vector.data() + N);
-		return seed;
-	}
-};
-
-/// @brief {fmt} library, mstd adds formatters of its types.
-namespace fmt {
-	/// @brief Formats a vector as [x, y, ...], the format specification is applied to every component.
-	template<size_t N, class T, class Char>
-	struct formatter<mstd::vec<N, T>, Char> : formatter<mstd::utils::format_value_t<T>, Char> {
-		/// @brief Writes the vector.
-		template<class FormatContext>
-		auto format(const mstd::vec<N, T>& vector, FormatContext& ctx) const -> decltype(ctx.out()) {
-			using base = formatter<mstd::utils::format_value_t<T>, Char>;
-			auto out   = ctx.out();
-			*out++	   = '[';
-				for (size_t i = 0; i != N; ++i) {
-						if (i != 0) {
-							*out++ = ',';
-							*out++ = ' ';
-						}
-					ctx.advance_to(out);
-					out = base::format(static_cast<mstd::utils::format_value_t<T>>(vector[i]), ctx);
-				}
-			*out++ = ']';
-			return out;
-		}
-	};
-} // namespace fmt
-
 /// @}
 
+	// in a module purview (see the .mpp files) they are defined by the module unit
+	#ifndef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
+		#include <mstd/vec_specializations.hpp>
+	#endif
 	#include <mstd/quat.hpp>
 #endif

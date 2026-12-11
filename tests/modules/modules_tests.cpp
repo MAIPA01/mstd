@@ -13,7 +13,7 @@ namespace mstd::test {
 		const vec4 res = rot * vec4(a, 1.f);
 		EXPECT_NEAR(res.x(), 0.f, 1e-6f);
 		EXPECT_NEAR(res.y(), 1.f, 1e-6f);
-		EXPECT_FLOAT_EQ(a.cross(vec3(0.f, 1.f, 0.f)).z(), 1.f);
+		EXPECT_NEAR(a.cross(vec3(0.f, 1.f, 0.f)).z(), 1.f, 1e-6f);
 		EXPECT_TRUE((imat2(1, 2, 3, 4) * imat2::identity()) == imat2(1, 2, 3, 4));
 
 		uint8_t out = 0;

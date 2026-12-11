@@ -60,7 +60,7 @@ namespace mstd {
 	template<size_t C, size_t R, arithmetic T>
 	requires (C > 0 && R > 0)
 	#else
-	template<size_t C, size_t R, class T, std::enable_if_t<(C > 0 && R > 0 && std::is_arithmetic_v<T>), bool>>
+	template<size_t C, size_t R, class T, std::enable_if_t<(C > 0 && R > 0 && std::is_arithmetic_v<T>), bool> >
 	#endif
 	class mat {
 	public:
@@ -799,40 +799,6 @@ namespace mstd {
 	#pragma endregion // EXTRA_OPERATIONS
 } // namespace mstd
 
-/// @brief Hash of a matrix (combined hashes of columns).
-template<size_t C, size_t R, class T>
-struct std::hash<mstd::mat<C, R, T>> {
-	/// @brief Hash of the matrix.
-	size_t operator()(const mstd::mat<C, R, T>& matrix) const {
-		size_t seed = 0;
-			for (size_t x = 0; x != C; ++x) { mstd::hash_append(seed, matrix[x]); }
-		return seed;
-	}
-};
-
-/// @brief Formats a matrix row by row as [[row 0], [row 1], ...], the format specification is applied to every value.
-template<size_t C, size_t R, class T, class Char>
-struct fmt::formatter<mstd::mat<C, R, T>, Char> : formatter<mstd::vec<C, T>, Char> {
-	/// @brief Writes the matrix.
-	template<class FormatContext>
-	auto format(const mstd::mat<C, R, T>& matrix, FormatContext& ctx) const -> decltype(ctx.out()) {
-		auto out = ctx.out();
-		*out++	 = '[';
-			for (size_t y = 0; y != R; ++y) {
-					if (y != 0) {
-						*out++ = ',';
-						*out++ = ' ';
-					}
-				mstd::vec<C, T> row;
-					for (size_t x = 0; x != C; ++x) { row[x] = matrix[x][y]; }
-				ctx.advance_to(out);
-				out = formatter<mstd::vec<C, T>, Char>::format(row, ctx);
-			}
-		*out++ = ']';
-		return out;
-	}
-};
-
 /// @}
 
 	#undef _MSTD_MAT_FOR_EACH
@@ -843,4 +809,9 @@ struct fmt::formatter<mstd::mat<C, R, T>, Char> : formatter<mstd::vec<C, T>, Cha
 
 	#pragma pop_macro("far")
 	#pragma pop_macro("near")
+
+	// in a module purview (see the .mpp files) they are defined by the module unit
+	#ifndef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
+		#include <mstd/mat_specializations.hpp>
+	#endif
 #endif

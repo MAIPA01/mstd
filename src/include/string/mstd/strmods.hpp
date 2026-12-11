@@ -24,10 +24,12 @@
 namespace mstd {
 	/// @brief Copy of str without leading and trailing whitespace.
 	inline std::string trim(const std::string_view str) {
-		const auto isNotSpace = [](const unsigned char ch) { return std::isspace(ch) == 0; };
-		const auto start	  = std::find_if(str.begin(), str.end(), isNotSpace);
-		const auto end		  = std::find_if(str.rbegin(), str.rend(), isNotSpace).base();
-		return start < end ? std::string(start, end) : std::string();
+		// loops instead of std::find_if: GCC 14 fails on it in modules (internal compiler error, lost [[fallthrough]])
+		const auto isSpace = [](const char ch) { return std::isspace(static_cast<unsigned char>(ch)) != 0; };
+		size_t start = 0, end = str.size();
+			while (start != end && isSpace(str[start])) { ++start; }
+			while (end != start && isSpace(str[end - 1])) { --end; }
+		return std::string(str.substr(start, end - start));
 	}
 } // namespace mstd
 

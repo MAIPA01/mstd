@@ -11,7 +11,9 @@
 
 module;
 
+#define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 #include <mstd/containers.hpp>
+#undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
 export module mstd.containers;
 

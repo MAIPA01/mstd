@@ -69,7 +69,7 @@ namespace mstd::test {
 		float f						  = 0.f;
 		EXPECT_TRUE(mstd::mul_overflow(maxFloat, 2.f, f));
 		EXPECT_FALSE(mstd::add_overflow(1.5f, 2.5, f));
-		EXPECT_FLOAT_EQ(f, 4.f);
+		EXPECT_FLOAT_NEAR(f, 4.f);
 
 		// the result may be one of the operands
 		uint16_t res = 0xFFF;

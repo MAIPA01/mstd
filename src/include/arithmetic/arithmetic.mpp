@@ -11,7 +11,9 @@
 
 module;
 
+#define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 #include <mstd/arithmetic.hpp>
+#undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
 export module mstd.arithmetic;
 
@@ -58,3 +60,10 @@ export namespace mstd {
 	  mstd::umat3x2, mstd::umat3x4, mstd::umat4, mstd::umat4x1, mstd::umat4x2, mstd::umat4x3, mstd::uquat, mstd::uvec1,
 	  mstd::uvec2, mstd::uvec3, mstd::uvec4, mstd::vec, mstd::vec1, mstd::vec2, mstd::vec3, mstd::vec4;
 } // namespace mstd
+
+// specializations of std and fmt templates for mstd types
+extern "C++" {
+#include "mstd/mat_specializations.hpp"
+#include "mstd/quat_specializations.hpp"
+#include "mstd/vec_specializations.hpp"
+}

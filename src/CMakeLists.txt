@@ -39,8 +39,9 @@ if(MSTD_BUILD_MODULES)
 		message(FATAL_ERROR "MSTD_BUILD_MODULES requires CMake 3.28 or newer")
 	endif()
 
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15)
-		message(WARNING "GCC ${CMAKE_CXX_COMPILER_VERSION} has an internal compiler error with {fmt} in modules, use GCC 15+, Clang or MSVC")
+	# without optimizations {fmt} uses #pragma GCC optimize, which GCC cannot write to a module (GCC bug 108080)
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND (CMAKE_BUILD_TYPE STREQUAL "" OR CMAKE_BUILD_TYPE STREQUAL "Debug"))
+		message(WARNING "GCC builds modules only with optimizations (e.g. CMAKE_BUILD_TYPE=Release), see GCC bug 108080")
 	endif()
 
 	file(GLOB MSTD_MODULES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/*/*.mpp)

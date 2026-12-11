@@ -32,7 +32,7 @@ namespace mstd {
 	#if _MSTD_HAS_CXX20
 	template<arithmetic T>
 	#else
-	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool>>
+	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool> >
 	#endif
 	class alignas(utils::vec_alignment<4, T>) quat {
 	public:
@@ -311,38 +311,10 @@ namespace mstd {
 	}
 } // namespace mstd
 
-/// @brief Hash of a quaternion (combined hashes of scalar and vector part).
-template<class T>
-struct std::hash<mstd::quat<T>> {
-	/// @brief Hash of the quaternion.
-	size_t operator()(const mstd::quat<T>& quaternion) const {
-		size_t seed = 0;
-		mstd::hash_append(seed, quaternion.s, quaternion.v);
-		return seed;
-	}
-};
-
-namespace fmt {
-	/// @brief Formats a quaternion as (s, [x, y, z]), the format specification is applied to every value.
-	template<class T, class Char>
-	struct formatter<mstd::quat<T>, Char> : formatter<mstd::vec<3, T>, Char> {
-		/// @brief Writes the quaternion.
-		template<class FormatContext>
-		auto format(const mstd::quat<T>& quaternion, FormatContext& ctx) const -> decltype(ctx.out()) {
-			using value_base = formatter<mstd::utils::format_value_t<T>, Char>;
-			auto out		 = ctx.out();
-			*out++			 = '(';
-			ctx.advance_to(out);
-			out	   = value_base::format(static_cast<mstd::utils::format_value_t<T>>(quaternion.s), ctx);
-			*out++ = ',';
-			*out++ = ' ';
-			ctx.advance_to(out);
-			out	   = formatter<mstd::vec<3, T>, Char>::format(quaternion.v, ctx);
-			*out++ = ')';
-			return out;
-		}
-	};
-} // namespace fmt
-
 /// @}
+
+	// in a module purview (see the .mpp files) they are defined by the module unit
+	#ifndef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
+		#include <mstd/quat_specializations.hpp>
+	#endif
 #endif
