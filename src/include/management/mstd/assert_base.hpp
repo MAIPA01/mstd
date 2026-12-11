@@ -59,10 +59,11 @@
 		#define _MSTD_GET_SOURCE_LINE	   line
 		#define _MSTD_GET_SOURCE_COLUMN	   0
 		#define _MSTD_PASS_SOURCE_LOCATION file_name, line, func_name
-		#if defined(_MSC_VER)
-			#define _MSTD_GET_CURRENT_SOURCE_LOCATION __FILE__, __LINE__, __FUNCSIG__
-		#elif defined(__GNUC__) || defined(__clang__)
+		// GCC/Clang (also clang-cl) first: __FUNCSIG__ is a language extension token for Clang (-Wpedantic)
+		#if defined(__GNUC__) || defined(__clang__)
 			#define _MSTD_GET_CURRENT_SOURCE_LOCATION __FILE__, __LINE__, __PRETTY_FUNCTION__
+		#elif defined(_MSC_VER)
+			#define _MSTD_GET_CURRENT_SOURCE_LOCATION __FILE__, __LINE__, __FUNCSIG__
 		#else
 			#define _MSTD_GET_CURRENT_SOURCE_LOCATION __FILE__, __LINE__, __func__
 		#endif

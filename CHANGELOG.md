@@ -86,6 +86,8 @@ the same major version - `SameMajorVersion`).
 
 ### Fixed
 
+- `mstd_assert` in C++17 with clang-cl used `__FUNCSIG__` (`-Wlanguage-extension-token` with `-Wpedantic`), Clang
+  uses `__PRETTY_FUNCTION__` now.
 - Library did not compile with GCC/Clang (`function_view` with `nullptr_t`, missing includes, `memset` on non-trivial
   type, `fmt/chrono.h` include) and with MSVC without `/Zc:__cplusplus` (C++ version check).
 - CMake forced `-Werror`, `/WX`, `-static`, `-flto`, `/fp:fast`, precompiled headers and coverage flags on users of the
