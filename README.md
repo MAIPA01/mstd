@@ -133,6 +133,9 @@ Available modules: `mstd.arithmetic`, `mstd.containers`, `mstd.events`, `mstd.fu
 their headers (`<mstd/assert.hpp>`, `<mstd/macros.hpp>`) to use them. Module files are generated from the headers by
 `tools/modules/generate_modules.py`.
 
+Modules are tested with Clang and MSVC. GCC 14 and older stop with an internal compiler error (`in core_vals, at
+cp/module.cc`) on {fmt} included in a module, so use the headers with GCC.
+
 ## CUDA / HIP
 
 `vec`, `mat`, `quat` and math functions (`math_functions.hpp`, `overflow_operations.hpp`, `bit_operations.hpp`) are

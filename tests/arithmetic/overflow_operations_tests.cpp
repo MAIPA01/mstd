@@ -64,10 +64,19 @@ namespace mstd::test {
 		EXPECT_FALSE(mstd::div_overflow(-5, 0, s8));
 		EXPECT_EQ(s8, std::numeric_limits<int8_t>::min());
 
-		float f = 0.f;
-		EXPECT_TRUE(mstd::mul_overflow(std::numeric_limits<float>::max(), 2.f, f));
+		// volatile: the overflowing constant is not folded (MSVC C4756)
+		const volatile float maxFloat = std::numeric_limits<float>::max();
+		float f						  = 0.f;
+		EXPECT_TRUE(mstd::mul_overflow(maxFloat, 2.f, f));
 		EXPECT_FALSE(mstd::add_overflow(1.5f, 2.5, f));
 		EXPECT_FLOAT_EQ(f, 4.f);
+
+		// the result may be one of the operands
+		uint16_t res = 0xFFF;
+		EXPECT_FALSE(mstd::mul_overflow(res, 16u, res));
+		EXPECT_FALSE(mstd::add_overflow(res, 15u, res));
+		EXPECT_EQ(res, 0xFFFF);
+		EXPECT_TRUE(mstd::add_overflow(res, 1u, res));
 
 		static_assert([] {
 			uint8_t out = 0;

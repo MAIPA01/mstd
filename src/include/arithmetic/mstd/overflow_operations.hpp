@@ -82,6 +82,11 @@ namespace mstd {
 		using widest_float = long double;
 	#endif
 
+	// MSVC warns (C4756) about the conversion of constant results that overflow, even when it is never executed
+	#if defined(_MSC_VER) && !defined(__clang__)
+		#pragma warning(push)
+		#pragma warning(disable : 4756)
+	#endif
 		/// @brief Stores res in out, returns true (and clamps) if it does not fit into N.
 		template<class N>
 		_MSTD_HOST_DEVICE constexpr bool fp_overflow(const widest_float res, N& out) noexcept {
@@ -92,6 +97,9 @@ namespace mstd {
 			out = static_cast<N>(res);
 			return false;
 		}
+	#if defined(_MSC_VER) && !defined(__clang__)
+		#pragma warning(pop)
+	#endif
 
 		/// @brief True if __builtin_*_overflow can be used for the types.
 		template<class N, class Na, class Nb>
@@ -115,7 +123,7 @@ namespace mstd {
 	#else
 	template<class N, class Na, class Nb, std::enable_if_t<are_arithmetic_v<N, Na, Nb>, bool> = true>
 	#endif
-	_MSTD_HOST_DEVICE constexpr bool add_overflow(const Na& a, const Nb& b, N& out) noexcept {
+	_MSTD_HOST_DEVICE constexpr bool add_overflow(const Na a, const Nb b, N& out) noexcept {
 			if constexpr (!are_integrals_v<N, Na, Nb>) {
 				return utils::fp_overflow(static_cast<utils::widest_float>(a) + static_cast<utils::widest_float>(b), out);
 			}
@@ -140,7 +148,7 @@ namespace mstd {
 	#else
 	template<class N, class Na, class Nb, std::enable_if_t<are_arithmetic_v<N, Na, Nb>, bool> = true>
 	#endif
-	_MSTD_HOST_DEVICE constexpr bool sub_overflow(const Na& a, const Nb& b, N& out) noexcept {
+	_MSTD_HOST_DEVICE constexpr bool sub_overflow(const Na a, const Nb b, N& out) noexcept {
 			if constexpr (!are_integrals_v<N, Na, Nb>) {
 				return utils::fp_overflow(static_cast<utils::widest_float>(a) - static_cast<utils::widest_float>(b), out);
 			}
@@ -166,7 +174,7 @@ namespace mstd {
 	#else
 	template<class N, class Na, class Nb, std::enable_if_t<are_arithmetic_v<N, Na, Nb>, bool> = true>
 	#endif
-	_MSTD_HOST_DEVICE constexpr bool mul_overflow(const Na& a, const Nb& b, N& out) noexcept {
+	_MSTD_HOST_DEVICE constexpr bool mul_overflow(const Na a, const Nb b, N& out) noexcept {
 			if constexpr (!are_integrals_v<N, Na, Nb>) {
 				return utils::fp_overflow(static_cast<utils::widest_float>(a) * static_cast<utils::widest_float>(b), out);
 			}
@@ -192,7 +200,7 @@ namespace mstd {
 	#else
 	template<class N, class Na, class Nb, std::enable_if_t<are_arithmetic_v<N, Na, Nb>, bool> = true>
 	#endif
-	_MSTD_HOST_DEVICE constexpr bool div_overflow(const Na& a, const Nb& b, N& out) noexcept {
+	_MSTD_HOST_DEVICE constexpr bool div_overflow(const Na a, const Nb b, N& out) noexcept {
 		using limits = std::numeric_limits<N>;
 			if (b == Nb(0)) {
 				out = a < Na(0) ? limits::lowest() : limits::max();

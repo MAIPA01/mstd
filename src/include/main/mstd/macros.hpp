@@ -24,7 +24,7 @@
 
 	#if defined(MSTD_ENABLE_FOR_EACH_MACROS) || defined(MSTD_ENABLE_ENUMS_MACROS) || defined(MSTD_ENABLE_CLONE_FUNC_MACROS)
 
-		#if defined(_MSC_VER) && !defined(__clang__) && (!defined(_MSVC_TRADITIONAL) || _MSVC_TRADITIONAL)
+		#if _MSTD_HAS_TRADITIONAL_PREPROCESSOR
 			#error "mstd macros require the conforming MSVC preprocessor (/Zc:preprocessor)"
 		#endif
 

@@ -86,6 +86,13 @@ the same major version - `SameMajorVersion`).
 
 ### Fixed
 
+- `add_overflow`, `sub_overflow`, `mul_overflow` and `div_overflow` take the operands by value: GCC 13.2 reported an
+  overflow when the result was also an operand (`mul_overflow(res, 10, res)`), so `strtonum` failed for the maximal
+  values of types (e.g. `"0xFFFF"` into `uint16_t`).
+- `config.hpp` did not compile with the traditional MSVC preprocessor (C1112, more than 127 macro parameters), it is
+  used e.g. by the dependency scan of modules.
+- Tests: precompiled header of the C++ tests with GCC when HIP (Clang) is enabled, `quat` test compared a rounding
+  error (`7.6e-9` with Apple libm) with exactly 0, MSVC warning C4756 of constant float overflow.
 - `mstd_assert` in C++17 with clang-cl used `__FUNCSIG__` (`-Wlanguage-extension-token` with `-Wpedantic`), Clang
   uses `__PRETTY_FUNCTION__` now.
 - Library did not compile with GCC/Clang (`function_view` with `nullptr_t`, missing includes, `memset` on non-trivial

@@ -39,6 +39,10 @@ if(MSTD_BUILD_MODULES)
 		message(FATAL_ERROR "MSTD_BUILD_MODULES requires CMake 3.28 or newer")
 	endif()
 
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15)
+		message(WARNING "GCC ${CMAKE_CXX_COMPILER_VERSION} has an internal compiler error with {fmt} in modules, use Clang or MSVC")
+	endif()
+
 	file(GLOB MSTD_MODULES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/*/*.mpp)
 	set_source_files_properties(${MSTD_MODULES} PROPERTIES LANGUAGE CXX)
 

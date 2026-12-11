@@ -94,10 +94,11 @@ namespace mstd::test {
 		// quat * quat
 		q = mstd::fquat::from_radians(mstd::vec3(mstd::pi / 2.0, 0.f, 0.f));
 		q = q * q;
-		ASSERT_FLOAT_EQ(q.s, 0.f);
+		// cos(pi/4)^2 - sin(pi/4)^2 is a rounding error (e.g. 7.6e-9 with Apple libm), not exactly 0
+		ASSERT_NEAR(q.s, 0.f, 1e-6f);
 		ASSERT_FLOAT_EQ(q.v.x(), 1.f);
-		ASSERT_FLOAT_EQ(q.v.y(), 0.f);
-		ASSERT_FLOAT_EQ(q.v.z(), 0.f);
+		ASSERT_NEAR(q.v.y(), 0.f, 1e-6f);
+		ASSERT_NEAR(q.v.z(), 0.f, 1e-6f);
 
 		// quat * vec (vector is pure quaternion (0, v): (0, i) * (0, pi/2 * i) = (-pi/2, 0))
 		q = q * mstd::vec3(mstd::pi_v<float> / 2.f, 0.f, 0.f);
