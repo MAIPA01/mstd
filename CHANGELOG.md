@@ -95,6 +95,8 @@ the same major version - `SameMajorVersion`).
 - C++ modules with GCC: `std::hash` and `fmt::formatter` of `vec`/`mat`/`quat` are defined in the module purview
   (`<mstd/vec_specializations.hpp>`, ...), GCC discards them in the global module fragment; `trim` uses loops
   (`std::find_if` crashed GCC 14 in modules).
+- `function_view` of a member function: false `-Warray-bounds` of GCC 15 with `-O3` (it cannot see that the stored member
+  function pointer is not virtual); modules with MSVC (C5244, `#include` in the purview).
 - Tests: floats are compared with a tolerance (`EXPECT_FLOAT_NEAR`), results of Apple libm differ by a few ULPs.
 - Tests: precompiled header of the C++ tests with GCC when HIP (Clang) is enabled, `quat` test compared a rounding
   error (`7.6e-9` with Apple libm) with exactly 0, MSVC warning C4756 of constant float overflow.

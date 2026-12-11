@@ -12,9 +12,13 @@
 #ifndef _MSTD_VEC_SPECIALIZATIONS_HPP_
 	#define _MSTD_VEC_SPECIALIZATIONS_HPP_
 
-	#include <mstd/config.hpp>
+	// in a module purview (see the .mpp files) the headers are already included in the global module fragment, an
+	// #include there would attach them to the module (MSVC C5244, Clang -Winclude-angled-in-module-purview)
+	#ifndef _MSTD_MODULE_PURVIEW
+		#include <mstd/config.hpp>
 
-	#include <mstd/vec.hpp>
+		#include <mstd/vec.hpp>
+	#endif
 
 /// @addtogroup mstd_arithmetic_vec
 /// @{

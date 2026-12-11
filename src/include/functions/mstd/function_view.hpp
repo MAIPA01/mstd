@@ -101,6 +101,12 @@ namespace mstd {
 				return std::invoke(freeFunc, std::forward<Args>(args)...);
 			}
 
+	// GCC 15 (-O3) warns about the virtual call path of the member function pointer (reading the vtable pointer of a
+	// smaller object): the pointer is copied from the storage, so GCC cannot see that it is not virtual
+	#if defined(__GNUC__) && !defined(__clang__)
+		#pragma GCC diagnostic push
+		#pragma GCC diagnostic ignored "-Warray-bounds"
+	#endif
 			/// @brief Calls the stored member function on the parent.
 			template<class MemberFunc>
 			static Ret _member_func_invoker(const function_storage& storage, void* parent,
@@ -113,8 +119,12 @@ namespace mstd {
 				func_ptr memberFunc;
 				std::memcpy(&memberFunc, storage.memFuncBuffer, sizeof(func_ptr));
 
-				return std::invoke(memberFunc, parentObj, std::forward<Args>(args)...);
+				// direct call (not std::invoke), so the warning is reported here, where it is disabled
+				return (parentObj->*memberFunc)(std::forward<Args>(args)...);
 			}
+	#if defined(__GNUC__) && !defined(__clang__)
+		#pragma GCC diagnostic pop
+	#endif
 
 			/// @brief Calls the stored functor.
 			template<class Functor>

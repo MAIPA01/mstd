@@ -26,6 +26,15 @@ if(_MSTD_DOWNLOAD_GTEST)
 	CPMAddPackage(NAME googletest GITHUB_REPOSITORY google/googletest GIT_TAG v1.17.0 SYSTEM ON
 		OPTIONS "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
 	)
+	# googletest builds itself with -WX for MSVC and clang-cl, Clang 21+ warns in gtest-printers.h (char8_t to char32_t,
+	# -Wcharacter-conversion, googletest issue 4762)
+	if(MSVC)
+		foreach(target gtest gtest_main gmock gmock_main)
+			if(TARGET ${target})
+				target_compile_options(${target} PRIVATE /WX-)
+			endif()
+		endforeach()
+	endif()
 endif()
 
 # GOOGLE BENCHMARK

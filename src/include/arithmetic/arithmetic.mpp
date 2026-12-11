@@ -61,9 +61,13 @@ export namespace mstd {
 	  mstd::uvec2, mstd::uvec3, mstd::uvec4, mstd::vec, mstd::vec1, mstd::vec2, mstd::vec3, mstd::vec4;
 } // namespace mstd
 
-// specializations of std and fmt templates for mstd types
+// specializations of std and fmt templates for mstd types (in this order)
+#define _MSTD_MODULE_PURVIEW
+// clang-format off
 extern "C++" {
-#include "mstd/mat_specializations.hpp"
-#include "mstd/quat_specializations.hpp"
-#include "mstd/vec_specializations.hpp"
+	#include "mstd/vec_specializations.hpp"
+	#include "mstd/mat_specializations.hpp"
+	#include "mstd/quat_specializations.hpp"
 }
+// clang-format on
+#undef _MSTD_MODULE_PURVIEW

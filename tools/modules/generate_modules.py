@@ -57,6 +57,16 @@ def public_names(clang):
     return names
 
 
+def _dependencies_first(folder, pattern):
+    """Names of the headers matching pattern, every header after the ones it includes."""
+    headers = {p.name: p.read_text() for p in folder.glob(pattern)}
+    ordered = []
+    while len(ordered) < len(headers):
+        ordered += [name for name, text in sorted(headers.items()) if name not in ordered and
+                    all(f'mstd/{dep}>' not in text or dep in ordered for dep in headers if dep != name)]
+    return ordered
+
+
 def main():
     names = public_names(sys.argv[1] if len(sys.argv) > 1 else 'clang++')
     files = []
@@ -65,10 +75,13 @@ def main():
                               initial_indent='\tusing ', subsequent_indent='\t  ')
         # std::hash and fmt::formatter specializations are defined in the purview (attached to the global module), in the
         # global module fragment they are not reachable from importers (GCC discards them)
-        specs = sorted(p.name for p in (INCLUDE / part / 'mstd').glob('*_specializations.hpp'))
-        # "" not <>: Clang warns about <> includes in the purview (-Winclude-angled-in-module-purview)
+        specs = _dependencies_first(INCLUDE / part / 'mstd', '*_specializations.hpp')
+        # "" not <>: Clang warns about <> includes in the purview (-Winclude-angled-in-module-purview), _MSTD_MODULE_PURVIEW
+        # skips the includes of the headers (MSVC C5244)
         purview = ''.join(f'\t#include "mstd/{spec}"\n' for spec in specs)
-        purview = f'\n// specializations of std and fmt templates for mstd types\nextern "C++" {{\n{purview}}}\n' if specs else ''
+        purview = (f'\n// specializations of std and fmt templates for mstd types (in this order)\n'
+                   f'#define _MSTD_MODULE_PURVIEW\n// clang-format off\nextern "C++" {{\n{purview}}}\n// clang-format on\n'
+                   f'#undef _MSTD_MODULE_PURVIEW\n') if specs else ''
         files.append(INCLUDE / part / f'{part}.mpp')
         files[-1].write_text(f'{HEADER}\nmodule;\n\n#define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW\n#include <mstd/{part}.hpp>\n'
                              f'#undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW\n\nexport module mstd.{part};\n\n'
