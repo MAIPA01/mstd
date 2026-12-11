@@ -133,8 +133,10 @@ Available modules: `mstd.arithmetic`, `mstd.containers`, `mstd.events`, `mstd.fu
 their headers (`<mstd/assert.hpp>`, `<mstd/macros.hpp>`) to use them. Module files are generated from the headers by
 `tools/modules/generate_modules.py`.
 
-Modules are tested with Clang and MSVC. GCC 14 and older stop with an internal compiler error (`in core_vals, at
-cp/module.cc`) on {fmt} included in a module, so use the headers with GCC.
+Modules are tested with Clang, MSVC and GCC 15 (GCC 14 and older cannot build them). Without optimizations {fmt} uses
+`#pragma GCC optimize`, which GCC cannot write to a module ([GCC bug 108080](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=108080):
+an internal compiler error up to GCC 15.1, a warning in newer versions), so build modules with GCC with optimizations
+(e.g. `Release` or `RelWithDebInfo`).
 
 ## CUDA / HIP
 

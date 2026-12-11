@@ -61,7 +61,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # GCC <= 14 has an internal compiler error with {fmt} in modules (core_vals in cp/module.cc)
+          # GCC is tested in the modules-gcc job (GCC 15 is not available on GitHub runners)
           - { name: clang, os: ubuntu-24.04,  cxx: clang++-18, std: 20 }
           - { name: clang, os: ubuntu-24.04,  cxx: clang++-18, std: 23 }
           - { name: msvc,  os: windows-latest, cxx: cl,        std: 20 }
@@ -77,6 +77,27 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMSTD_BUILD_MODULES=ON
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  modules-gcc:
+    name: modules gcc-15 c++20
+    runs-on: ubuntu-24.04
+    container: gcc:15
+    env:
+      CMAKE_VERSION: "3.31.6"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and Ninja
+        run: |
+          apt-get update && apt-get install -y ninja-build
+          curl -sSL https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz | tar -xz -C /opt
+          echo "/opt/cmake-${CMAKE_VERSION}-linux-x86_64/bin" >> $GITHUB_PATH
+      # Release: without optimizations {fmt} uses #pragma GCC optimize, which GCC cannot write to a module (GCC bug 108080)
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMSTD_BUILD_MODULES=ON
+          -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=20
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
 

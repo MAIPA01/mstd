@@ -46,7 +46,8 @@ the same major version - `SameMajorVersion`).
 
 ### Added
 
-- C++20 modules: `import mstd;` and `import mstd.<part>;` (`MSTD_BUILD_MODULES`, target `mstd::modules`).
+- C++20 modules: `import mstd;` and `import mstd.<part>;` (`MSTD_BUILD_MODULES`, target `mstd::modules`; Clang, MSVC,
+  GCC 15+).
 - CUDA support: `vec`, `mat`, `quat` and math functions are `__host__ __device__` (nvcc, clang CUDA, HIP).
 - C++23: `mat[column, row]`, `std::byteswap`, constexpr `<cmath>` functions (`fract`, `vec::mod`).
 - `mstd::pi_v<T>` and `mstd::pi` (`M_PI` from `<math.h>` is not used anymore).
