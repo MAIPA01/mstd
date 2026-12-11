@@ -166,9 +166,12 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 - **New Data Structures**:
     - `ordered_map`: A map that preserves the insertion order, similar to `vector`.
     - `ordered_set`: A set that maintains insertion order, like `vector`.
-    - `bimap`: A map with lookup by key and by value.
+    - `bimap`, `unordered_bimap`, `ordered_bimap`: Maps with lookup by key and by value (over `std::map`,
+      `std::unordered_map` and `ordered_map`, with separate comparison or hash of keys and values).
     - heterogeneous lookup: `ordered_map<std::string, int, mstd::string_hash, std::equal_to<>>` finds a
-      `std::string_view` without a temporary `std::string` (C++20, or C++17 with `bimap` over `std::map<K, V, std::less<>>`)
+      `std::string_view` without a temporary `std::string` (C++20, or C++17 with `bimap<K, V, std::less<>, std::less<>>`)
+    - allocators like in the STL: `Allocator` template parameter, `allocator_type`, `get_allocator()` and constructors
+      taking the allocator
     - `stable_vector`: A vector with stable indexes
 - **Math**: `vec`, `mat` (column-major) and `quat` with transformations, projections and view matrices (also in CUDA kernels),
   swizzling (`v.swizzle<'z', 'y', 'x'>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))`),
@@ -194,8 +197,9 @@ functions and features within the library.
 
 ### Available Macros:
 
-The macros are standard C++17 (no `__VA_OPT__`, clean with `-Wpedantic`) and accept up to 128 elements. MSVC needs the
-conforming preprocessor (`/Zc:preprocessor`, added automatically by the CMake targets).
+In C++20 and newer the macros use `__VA_OPT__` and accept up to 1024 elements, in C++17 they count the arguments (no
+`__VA_OPT__`, clean with `-Wpedantic`) and accept up to 128 elements. MSVC needs the conforming preprocessor
+(`/Zc:preprocessor`, added automatically by the CMake targets).
 
 - **MSTD_ENABLE_FOR_EACH_MACROS**: `DO_FOR_EACH(func, ...)`, `DO_FOR_EACH_WITH_CONST(func, const_value, ...)`,
   `LIST_DO_FOR_EACH(func, ...)` (comma separated) and tuple helpers (`MAKE_TUPLE`, `BREAK_TUPLE`, `APPEND_TUPLE_FRONT`,

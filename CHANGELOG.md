@@ -23,6 +23,10 @@ the same major version - `SameMajorVersion`).
   `const_iterator` (as before, `iterator` was already read-only).
 - `function_view::invoke` and `operator()` take the arguments of the signature (like `std::function_ref`), so lvalues
   can be passed to by-value parameters.
+- `bimap<Key, T, Map>` is `base_bimap<Key, T, KeyMap, ValueMap = KeyMap>`. `bimap` (`std::map`), `unordered_bimap`
+  (`std::unordered_map`) and `ordered_bimap` (`ordered_map`) are aliases with separate comparison (`KeyCompare`,
+  `ValueCompare`) or hash and equality (`KeyHash`, `KeyEqual`, `ValueHash`, `ValueEqual`) of keys and values and an
+  allocator, e.g. `bimap<std::string, int, std::less<>, std::greater<int>>`.
 - `bimap` values are read-only (`at`, `at_value`, `operator[]`, `insert`, `emplace` return const references), changing
   them would break the inverted map; use `insert` to change a value.
 - `strtonum`/`strtounum` (and `strxtonum`, `strctonum`, `strbtonum`) check the value range of the result type instead of
@@ -34,7 +38,8 @@ the same major version - `SameMajorVersion`).
 - CMake package files are installed to `<prefix>/lib/cmake/mstd` (found on all platforms by `find_package`).
 - CMake components are snake_case: `no_assert_on_release`, `for_each_macros`, `enums_macros`, `clone_func_macros`,
   `extra_macros` (targets `mstd::<component>`), `modules`.
-- Macros use argument counting instead of `__VA_OPT__` (ISO C++17, `-Wpedantic` clean, up to 128 elements);
+- Macros use `__VA_OPT__` in C++20 and newer (up to 1024 elements) and argument counting in C++17 (ISO C++17,
+  `-Wpedantic` clean, up to 128 elements);
   `DO_FOR_EACH(func, ...)`, `DECLARE_CLONE_FUNC_WITH_DEFINITION(...)` and other clone macros accept an empty field
   list; MSVC needs `/Zc:preprocessor` (`#error` otherwise).
 - `_MSTD_CONSTEXPR17` and `_MSTD_TYPENAME17` were removed (always `constexpr` / `typename`).
@@ -63,7 +68,11 @@ the same major version - `SameMajorVersion`).
   with a transparent comparator or hash (`std::less<>`, `mstd::string_hash` + `std::equal_to<>`) e.g. a
   `std::string_view` is looked up without creating a `std::string`. `ordered_set`/`ordered_map` have `Hash` and
   `KeyEqual` template parameters (`std::unordered_map` needs C++20 for it, `std::map` with `std::less<>` works in
-  C++17); `bimap` uses its `Map` template (e.g. an alias of `std::map<K, V, std::less<>>`).
+  C++17); `bimap<K, V, std::less<>, std::less<>>` looks up both keys and values heterogeneously in C++17.
+- Allocators in `ordered_set`, `ordered_map`, `stable_vector` and bimaps like in the STL: `Allocator` template parameter
+  (`std::allocator<value_type>` by default, rebound for the internal maps and tables), `allocator_type`, `pointer`,
+  `const_pointer`, `get_allocator()` and constructors taking the allocator (empty, copy, move, initializer list,
+  range, count); `ordered_set::key_type`, `hash_function()` and `key_eq()` of `ordered_set`/`ordered_map`.
 - `operator<=>` (C++20) / `<`, `<=`, `>`, `>=` (C++17) of `ordered_set`, `ordered_map` and `bimap`: lexicographical
   comparison in insertion order.
 - `MSTD_ENABLE_ALIGNED_TYPES` (CMake option, component `aligned_types`): 16-byte alignment of `vec`/`mat`/`quat` with

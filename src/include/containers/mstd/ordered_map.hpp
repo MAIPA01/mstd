@@ -29,35 +29,40 @@ namespace mstd {
 	 * @tparam T type of mapped values
 	 * @tparam Hash hash of keys, transparent for heterogeneous lookup (see string_hash)
 	 * @tparam KeyEqual equality of keys, transparent for heterogeneous lookup (std::equal_to<>)
+	 * @tparam Allocator allocator of pairs (rebound for the map of indexes)
 	 */
-	template<class Key, class T, class Hash, class KeyEqual, template<class> class Allocator>
+	template<class Key, class T, class Hash, class KeyEqual, class Allocator>
 	class ordered_map {
 	public:
 		/// @brief Type of keys.
-		using key_type		  = remove_cvref_t<Key>;
+		using key_type		 = remove_cvref_t<Key>;
 		/// @brief Type of mapped values.
-		using mapped_type	  = remove_cvref_t<T>;
+		using mapped_type	 = remove_cvref_t<T>;
 		/// @brief Key-value pair.
-		using value_type	  = std::pair<key_type, mapped_type>;
+		using value_type	 = std::pair<key_type, mapped_type>;
 		/// @brief Hash of keys.
-		using hasher		  = Hash;
+		using hasher		 = Hash;
 		/// @brief Equality of keys.
-		using key_equal		  = KeyEqual;
-		/// @brief Reference to a pair.
-		/// @{
-		using reference		  = value_type&;
-		using const_reference = const value_type&;
-		/// @}
+		using key_equal		 = KeyEqual;
+		/// @brief Allocator of pairs.
+		using allocator_type = Allocator;
 
 	private:
 		/// @brief Storage of pairs.
-		using _data_type = std::vector<value_type, Allocator<value_type>>;
+		using _data_type = std::vector<value_type, allocator_type>;
 
 	public:
 		/// @brief Size and difference types.
 		/// @{
 		using size_type				 = typename _data_type::size_type;
 		using difference_type		 = typename _data_type::difference_type;
+		/// @}
+		/// @brief Reference and pointer to a pair.
+		/// @{
+		using reference				 = value_type&;
+		using const_reference		 = const value_type&;
+		using pointer				 = typename std::allocator_traits<allocator_type>::pointer;
+		using const_pointer			 = typename std::allocator_traits<allocator_type>::const_pointer;
 		/// @}
 		/// @brief Iterators over pairs in insertion order.
 		/// @{
@@ -68,9 +73,9 @@ namespace mstd {
 		/// @}
 
 	private:
-		/// @brief Map of indexes.
-		using _map_type =
-		  std::unordered_map<key_type, size_type, Hash, KeyEqual, Allocator<std::pair<const key_type, size_type>>>;
+		/// @brief Map of indexes (uses the allocator rebound to its pairs).
+		using _map_type = std::unordered_map<key_type, size_type, Hash, KeyEqual,
+		  typename std::allocator_traits<allocator_type>::template rebind_alloc<std::pair<const key_type, size_type>>>;
 
 		/// @brief Pairs in insertion order.
 		_data_type _orderedElements;
@@ -153,8 +158,27 @@ namespace mstd {
 		_MSTD_CONSTEXPR20 ordered_map(ordered_map&& other) noexcept = default;
 		/// @}
 
+		/// @brief Empty map using the allocator.
+		_MSTD_CONSTEXPR20 explicit ordered_map(const allocator_type& alloc)
+			: _orderedElements(alloc), _elementsMap(typename _map_type::allocator_type(alloc)) {}
+
+		/// @brief Copy and move constructors using the allocator.
+		/// @{
+		_MSTD_CONSTEXPR20 ordered_map(const ordered_map& other, const allocator_type& alloc)
+			: _orderedElements(other._orderedElements, alloc),
+			  _elementsMap(other._elementsMap, typename _map_type::allocator_type(alloc)) {}
+
+		_MSTD_CONSTEXPR20 ordered_map(ordered_map&& other, const allocator_type& alloc)
+			: _orderedElements(std::move(other._orderedElements), alloc),
+			  _elementsMap(std::move(other._elementsMap), typename _map_type::allocator_type(alloc)) {}
+
+		/// @}
+
 		/// @brief Map of the pairs in the given order.
-		_MSTD_CONSTEXPR20 ordered_map(std::initializer_list<value_type> init) { insert_back(init.begin(), init.end()); }
+		_MSTD_CONSTEXPR20 ordered_map(std::initializer_list<value_type> init, const allocator_type& alloc = allocator_type())
+			: ordered_map(alloc) {
+			insert_back(init.begin(), init.end());
+		}
 
 		/// @brief Map of the pairs from the range.
 	#if _MSTD_HAS_CXX20
@@ -162,7 +186,7 @@ namespace mstd {
 	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 	#endif
-		_MSTD_CONSTEXPR20 ordered_map(Iter begin, Iter end) {
+		_MSTD_CONSTEXPR20 ordered_map(Iter begin, Iter end, const allocator_type& alloc = allocator_type()) : ordered_map(alloc) {
 			insert_back(begin, end);
 		}
 
@@ -182,9 +206,10 @@ namespace mstd {
 		}
 
 		_MSTD_CONSTEXPR20 mapped_type& emplace(const_iterator where, key_type&& key, mapped_type&& value) {
-			/// @}
 			return _emplace(where, std::move(key), std::move(value));
 		}
+
+		/// @}
 
 		/// @brief Inserts the key and value at the end, an existing key is moved there and gets the new value.
 		/// @{
@@ -193,9 +218,10 @@ namespace mstd {
 		}
 
 		_MSTD_CONSTEXPR20 mapped_type& emplace_back(key_type&& key, mapped_type&& value) {
-			/// @}
 			return _emplace_back(std::move(key), std::move(value));
 		}
+
+		/// @}
 
 		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced.
 		/// @{
@@ -213,9 +239,9 @@ namespace mstd {
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 	#endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
-			size_t currWhereOffset = std::distance(_orderedElements.cbegin(), where);
+			size_type currWhereOffset = std::distance(_orderedElements.cbegin(), where);
 				for (Iter iter = begin; iter != end; ++iter, ++currWhereOffset) {
-					currWhereOffset = std::clamp<size_t>(currWhereOffset, 0, _orderedElements.size());
+					currWhereOffset = std::clamp<size_type>(currWhereOffset, 0, _orderedElements.size());
 					insert(std::next(_orderedElements.begin(), currWhereOffset), *iter);
 				}
 		}
@@ -276,6 +302,15 @@ namespace mstd {
 		}
 
 		/// @}
+
+		/// @brief Allocator of pairs.
+		[[nodiscard]] _MSTD_CONSTEXPR20 allocator_type get_allocator() const noexcept { return _orderedElements.get_allocator(); }
+
+		/// @brief Hash of keys.
+		[[nodiscard]] _MSTD_CONSTEXPR20 hasher hash_function() const { return _elementsMap.hash_function(); }
+
+		/// @brief Equality of keys.
+		[[nodiscard]] _MSTD_CONSTEXPR20 key_equal key_eq() const { return _elementsMap.key_eq(); }
 
 		/// @brief Number of pairs.
 		[[nodiscard]] _MSTD_CONSTEXPR20 size_type size() const { return _elementsMap.size(); }

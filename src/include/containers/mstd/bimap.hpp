@@ -28,32 +28,40 @@ namespace mstd {
 	 * @brief Bidirectional map: keys and values are unique and both can be looked up.
 	 * @tparam Key type of keys
 	 * @tparam T type of values
-	 * @tparam Map map template used for both directions (std::map, std::unordered_map, ordered_map, ...)
+	 * Use the aliases bimap (std::map), unordered_bimap (std::unordered_map) and ordered_bimap (ordered_map), which
+	 * take the comparison or hash of keys and values and the allocator like the STL containers.
+	 * @tparam KeyMap map template of key indexes, KeyMap<key, index> (std::map, std::unordered_map, ordered_map, ...)
+	 * @tparam ValueMap map template of value indexes (KeyMap by default)
 	 */
-	template<class Key, class T, template<class...> class Map>
+	template<class Key, class T, template<class...> class KeyMap, template<class...> class ValueMap>
 	class base_bimap {
 	public:
 		/// @brief Type of keys.
-		using key_type		  = remove_cvref_t<Key>;
+		using key_type	  = remove_cvref_t<Key>;
 		/// @brief Type of values.
-		using mapped_type	  = remove_cvref_t<T>;
+		using mapped_type = remove_cvref_t<T>;
 		/// @brief Key-value pair.
-		using value_type	  = std::pair<key_type, mapped_type>;
-		/// @brief Reference to a pair.
-		/// @{
-		using reference		  = value_type&;
-		using const_reference = const value_type&;
-		/// @}
+		using value_type  = std::pair<key_type, mapped_type>;
+		/// @brief Allocator of pairs (the allocator of KeyMap rebound to value_type).
+		using allocator_type =
+		  typename std::allocator_traits<typename KeyMap<key_type, size_t>::allocator_type>::template rebind_alloc<value_type>;
 
 	private:
 		/// @brief Storage of pairs.
-		using _data_type = std::vector<value_type>;
+		using _data_type = std::vector<value_type, allocator_type>;
 
 	public:
 		/// @brief Size and difference types.
 		/// @{
 		using size_type				 = typename _data_type::size_type;
 		using difference_type		 = typename _data_type::difference_type;
+		/// @}
+		/// @brief Reference and pointer to a pair (pairs are read-only through iterators).
+		/// @{
+		using reference				 = value_type&;
+		using const_reference		 = const value_type&;
+		using pointer				 = typename std::allocator_traits<allocator_type>::pointer;
+		using const_pointer			 = typename std::allocator_traits<allocator_type>::const_pointer;
 		/// @}
 		/// @brief Read-only iterators over pairs in insertion order.
 		/// @{
@@ -66,10 +74,10 @@ namespace mstd {
 	private:
 		/// @brief Maps of key and value indexes.
 		/// @{
-		using _map_type			 = Map<key_type, size_type>;
-		using _inverted_map_type = Map<mapped_type, size_type>;
+		using _map_type			 = KeyMap<key_type, size_type>;
+		using _inverted_map_type = ValueMap<mapped_type, size_type>;
 
-		/// @brief True if K can be used for key lookup: key_type, a type convertible to it or, if Map has transparent
+		/// @brief True if K can be used for key lookup: key_type, a type convertible to it or, if KeyMap has transparent
 		/// lookup (e.g. std::map with std::less<>), any comparable type.
 		template<class K>
 		static constexpr bool _is_key_v =
@@ -154,16 +162,37 @@ namespace mstd {
 
 	public:
 		/// @brief Empty map.
-		_MSTD_CONSTEXPR20 bimap() = default;
+		_MSTD_CONSTEXPR20 base_bimap() = default;
 
-		/// @brief Map of the pairs (later pairs replace conflicting ones).
-		_MSTD_CONSTEXPR20 bimap(std::initializer_list<value_type> init) { insert(init.begin(), init.end()); }
+		/// @brief Empty map using the allocator.
+		_MSTD_CONSTEXPR20 explicit base_bimap(const allocator_type& alloc)
+			: _data(alloc), _map(typename _map_type::allocator_type(alloc)),
+			  _invertedMap(typename _inverted_map_type::allocator_type(alloc)) {}
 
 		/// @brief Copy and move constructors.
 		/// @{
-		_MSTD_CONSTEXPR20 bimap(const bimap& other)		= default;
-		_MSTD_CONSTEXPR20 bimap(bimap&& other) noexcept = default;
+		_MSTD_CONSTEXPR20 base_bimap(const base_bimap& other)	  = default;
+		_MSTD_CONSTEXPR20 base_bimap(base_bimap&& other) noexcept = default;
+
 		/// @}
+
+		/// @brief Copy and move constructors using the allocator.
+		/// @{
+		_MSTD_CONSTEXPR20 base_bimap(const base_bimap& other, const allocator_type& alloc)
+			: _data(other._data, alloc), _map(other._map, typename _map_type::allocator_type(alloc)),
+			  _invertedMap(other._invertedMap, typename _inverted_map_type::allocator_type(alloc)) {}
+
+		_MSTD_CONSTEXPR20 base_bimap(base_bimap&& other, const allocator_type& alloc)
+			: _data(std::move(other._data), alloc), _map(std::move(other._map), typename _map_type::allocator_type(alloc)),
+			  _invertedMap(std::move(other._invertedMap), typename _inverted_map_type::allocator_type(alloc)) {}
+
+		/// @}
+
+		/// @brief Map of the pairs (later pairs replace conflicting ones).
+		_MSTD_CONSTEXPR20 base_bimap(std::initializer_list<value_type> init, const allocator_type& alloc = allocator_type())
+			: base_bimap(alloc) {
+			insert(init.begin(), init.end());
+		}
 
 		/// @brief Map of the pairs from the range (later pairs replace conflicting ones).
 	#if _MSTD_HAS_CXX20
@@ -171,17 +200,17 @@ namespace mstd {
 	#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 	#endif
-		_MSTD_CONSTEXPR20 bimap(Iter begin, Iter end) {
+		_MSTD_CONSTEXPR20 base_bimap(Iter begin, Iter end, const allocator_type& alloc = allocator_type()) : base_bimap(alloc) {
 			insert(begin, end);
 		}
 
 		/// @brief Destructor.
-		_MSTD_CONSTEXPR20 ~bimap()								   = default;
+		_MSTD_CONSTEXPR20 ~base_bimap()										 = default;
 
 		/// @brief Copy and move assignment.
 		/// @{
-		_MSTD_CONSTEXPR20 bimap& operator=(const bimap& other)	   = default;
-		_MSTD_CONSTEXPR20 bimap& operator=(bimap&& other) noexcept = default;
+		_MSTD_CONSTEXPR20 base_bimap& operator=(const base_bimap& other)	 = default;
+		_MSTD_CONSTEXPR20 base_bimap& operator=(base_bimap&& other) noexcept = default;
 		/// @}
 
 		/// @brief Inserts the key and value, replacing pairs with the same key or the same value.
@@ -191,9 +220,10 @@ namespace mstd {
 		}
 
 		_MSTD_CONSTEXPR20 const mapped_type& emplace(key_type&& key, mapped_type&& value) {
-			/// @}
 			return _emplace(std::move(key), std::move(value));
 		}
+
+		/// @}
 
 		/// @brief Inserts the pair, replacing pairs with the same key or the same value.
 		/// @{
@@ -250,8 +280,11 @@ namespace mstd {
 			return _data.at(idx).first;
 		}
 
+		/// @brief Allocator of pairs.
+		[[nodiscard]] _MSTD_CONSTEXPR20 allocator_type get_allocator() const noexcept { return _data.get_allocator(); }
+
 		/// @brief Number of pairs.
-		[[nodiscard]] _MSTD_CONSTEXPR20 size_t size() const { return _data.size(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 size_type size() const { return _data.size(); }
 
 		/// @brief Checks if the map is empty.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool empty() const { return _data.empty(); }
@@ -338,26 +371,26 @@ namespace mstd {
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.
-		_MSTD_CONSTEXPR20 bool operator==(const bimap& other) const {
+		_MSTD_CONSTEXPR20 bool operator==(const base_bimap& other) const {
 			return _map == other._map && _invertedMap == other._invertedMap && _data == other._data;
 		}
 
 		/// @brief Negation of operator==.
-		_MSTD_CONSTEXPR20 bool operator!=(const bimap& other) const { return !(*this == other); }
+		_MSTD_CONSTEXPR20 bool operator!=(const base_bimap& other) const { return !(*this == other); }
 
 	#if _MSTD_HAS_CXX20
 		/// @brief Lexicographical comparison of pairs in insertion order.
-		[[nodiscard]] constexpr auto operator<=>(const bimap& other) const { return _data <=> other._data; }
+		[[nodiscard]] constexpr auto operator<=>(const base_bimap& other) const { return _data <=> other._data; }
 	#else
 		/// @brief Lexicographical comparison of pairs in insertion order.
 		/// @{
-		[[nodiscard]] bool operator<(const bimap& other) const { return _data < other._data; }
+		[[nodiscard]] bool operator<(const base_bimap& other) const { return _data < other._data; }
 
-		[[nodiscard]] bool operator<=(const bimap& other) const { return !(other < *this); }
+		[[nodiscard]] bool operator<=(const base_bimap& other) const { return !(other < *this); }
 
-		[[nodiscard]] bool operator>(const bimap& other) const { return other < *this; }
+		[[nodiscard]] bool operator>(const base_bimap& other) const { return other < *this; }
 
-		[[nodiscard]] bool operator>=(const bimap& other) const { return !(*this < other); }
+		[[nodiscard]] bool operator>=(const base_bimap& other) const { return !(*this < other); }
 
 			/// @}
 	#endif

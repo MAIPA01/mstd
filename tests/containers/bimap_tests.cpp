@@ -330,12 +330,9 @@ namespace mstd::test {
 		EXPECT_FALSE(map.contains("a") || map.contains_value("3"));
 	}
 
-	// bimap forwards the key to its maps, so the lookup is heterogeneous when the Map template is
-	template<class K, class V>
-	using transparent_map = std::map<K, V, std::less<>>;
-
+	// bimap forwards the key to its maps, so the lookup is heterogeneous with transparent comparisons
 	TEST(BimapHeterogeneousTest, TransparentMapLookup) {
-		bimap<std::string, std::string, transparent_map> bm;
+		bimap<std::string, std::string, std::less<>, std::less<>> bm;
 		bm.insert({ "one", "jeden" });
 		bm.insert({ "two", "dwa" });
 
