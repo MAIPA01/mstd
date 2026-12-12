@@ -57,7 +57,7 @@ namespace {
 
 	void BM_member_function_view(benchmark::State& state) {
 		accumulator acc;
-		const mstd::function_view<int(int)> view(&acc, &accumulator::add);
+		const mstd::function_view<int(int)> view(mstd::member<&accumulator::add>, &acc);
 		call_in_loop(state, [&view](const int, const int b) { return view(b); });
 	}
 

@@ -32,7 +32,11 @@ the same major version - `SameMajorVersion`).
 - `strtonum`/`strtounum` (and `strxtonum`, `strctonum`, `strbtonum`) check the value range of the result type instead of
   a (wrong) maximal number of digits, e.g. `"0xFFFF"` fits `uint16_t`, `"0xFF"` does not fit `int8_t`.
 - `swap_endians` is a template for every integral type (uses `std::byteswap` in C++23).
-- `function_view` has no virtual destructor (5 pointers in size instead of 6).
+- `function_view` of a member function takes it as a template argument (like `std::function_ref` with `std::nontype`
+  of C++26): `function_view<int(int)>(mstd::member<&type::function>, &object)` or
+  `mstd::make_function_view<&type::function>(&object)`. The constructors and assignments with a member function pointer
+  or a `std::pair` were removed. The call is direct (inlined, compilers see that it is not virtual) and `function_view`
+  has the size of 2 pointers (was 6, no virtual destructor and no buffer of member function pointers).
 - `mat` printed by `operator<<` uses ASCII brackets instead of code page 437 characters.
 - `MSTD_VERSION_INT` is `major * 10000 + minor * 100 + patch`.
 - CMake package files are installed to `<prefix>/lib/cmake/mstd` (found on all platforms by `find_package`).
@@ -70,6 +74,9 @@ the same major version - `SameMajorVersion`).
   `std::string_view` is looked up without creating a `std::string`. `ordered_set`/`ordered_map` have `Hash` and
   `KeyEqual` template parameters (`std::unordered_map` needs C++20 for it, `std::map` with `std::less<>` works in
   C++17); `bimap<K, V, std::less<>, std::less<>>` looks up both keys and values heterogeneously in C++17.
+- `mstd::make_function_view` deduces the signature: `make_function_view(function)`, `make_function_view(functor)`,
+  `make_function_view<&function>()` and `make_function_view<&type::function>(&object)` (without cv and ref qualifiers,
+  with `noexcept`).
 - Allocators in `ordered_set`, `ordered_map`, `stable_vector` and bimaps like in the STL: `Allocator` template parameter
   (`std::allocator<value_type>` by default, rebound for the internal maps and tables), `allocator_type`, `pointer`,
   `const_pointer`, `get_allocator()` and constructors taking the allocator (empty, copy, move, initializer list,
@@ -95,8 +102,9 @@ the same major version - `SameMajorVersion`).
 - C++ modules with GCC: `std::hash` and `fmt::formatter` of `vec`/`mat`/`quat` are defined in the module purview
   (`<mstd/vec_specializations.hpp>`, ...), GCC discards them in the global module fragment; `trim` uses loops
   (`std::find_if` crashed GCC 14 in modules).
-- `function_view` of a member function: false `-Warray-bounds` of GCC 15 with `-O3` (it cannot see that the stored member
-  function pointer is not virtual); modules with MSVC (C5244, `#include` in the purview).
+- Modules with MSVC (C5244, `#include` in the purview).
+- `function_view` with a `noexcept` signature could not be created from an lvalue (e.g. a variable) of a `noexcept`
+  function pointer.
 - Tests: floats are compared with a tolerance (`EXPECT_FLOAT_NEAR`), results of Apple libm differ by a few ULPs.
 - Tests: precompiled header of the C++ tests with GCC when HIP (Clang) is enabled, `quat` test compared a rounding
   error (`7.6e-9` with Apple libm) with exactly 0, MSVC warning C4756 of constant float overflow.

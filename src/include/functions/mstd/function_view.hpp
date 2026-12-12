@@ -23,6 +23,21 @@
  * @{
  */
 namespace mstd {
+	/**
+	 * @brief Tag of a member function known at compile time, for function_view (like std::nontype of C++26).
+	 *
+	 * The call is direct: compilers inline it and see that it is not virtual.
+	 * @tparam MemberFunc member function pointer, e.g. &type::function
+	 */
+	template<auto MemberFunc>
+	struct member_t {
+		explicit member_t() = default;
+	};
+
+	/// @brief Instance of member_t, e.g. function_view<int(int)>(mstd::member<&type::function>, &object).
+	template<auto MemberFunc>
+	inline constexpr member_t<MemberFunc> member {};
+
 	namespace utils {
 	#pragma region VALIDITY_CHECKS
 		/// @brief True if FreeFunc can be stored in a view of function type F.
@@ -60,15 +75,38 @@ namespace mstd {
 	#endif
 	#pragma endregion
 
-		/// @brief Storage of a function pointer, member function pointer or functor address.
+		/// @brief Storage of a free function pointer or the address of a functor or parent object.
 		union function_storage {
-			/// @brief Member function pointer bytes (largest member first, so value-initialization zeroes every byte).
-			std::byte memFuncBuffer[sizeof(void*) * 3];
-			/// @brief Address of a functor.
-			void* functorPtr;
+			/// @brief Address of a functor or of the parent object of a member function.
+			void* objectPtr;
 			/// @brief Free function pointer.
 			void (*funcPtr)();
 		};
+
+		/// @brief Function type F with noexcept if Noexcept.
+		template<class F, bool Noexcept>
+		struct add_noexcept {
+			/// @brief F unchanged.
+			using type = F;
+		};
+
+		/// @brief Function type Ret(Args...) with noexcept.
+		template<class Ret, class... Args>
+		struct add_noexcept<Ret(Args...), true> {
+			/// @brief Ret(Args...) noexcept.
+			using type = Ret(Args...) noexcept;
+		};
+
+		/// @brief Signature of a function_view for Func (free or member function, functor): without cv and ref
+		/// qualifiers, with noexcept.
+		template<class Func>
+		using function_view_signature_t = typename add_noexcept<core_function_type_t<Func>, is_noexcept_function_v<Func>>::type;
+
+		/// @brief Parent of the member function MemberFunc with its cv qualifiers (const for a const member function).
+		template<auto MemberFunc, class Parent = function_parent_t<decltype(MemberFunc)>>
+		using member_parent_t = std::conditional_t<is_volatile_function_v<decltype(MemberFunc)>,
+		  std::add_volatile_t<std::conditional_t<is_const_function_v<decltype(MemberFunc)>, const Parent, Parent>>,
+		  std::conditional_t<is_const_function_v<decltype(MemberFunc)>, const Parent, Parent>>;
 
 		/// @brief Implementation of function_view.
 		template<class, class, class>
@@ -93,7 +131,7 @@ namespace mstd {
 
 			/// @brief Calls the stored free function.
 			template<class FreeFunc>
-			static Ret _free_func_invoker(const function_storage& storage, void*,
+			static Ret _free_func_invoker(const function_storage& storage,
 			  Args... args) noexcept(is_noexcept_function_v<FreeFunc>) {
 				using func_ptr = c_func_t<function_type_t<FreeFunc>>;
 
@@ -101,45 +139,26 @@ namespace mstd {
 				return std::invoke(freeFunc, std::forward<Args>(args)...);
 			}
 
-	// GCC 15 (-O3) warns about the virtual call path of the member function pointer (reading the vtable pointer of a
-	// smaller object): the pointer is copied from the storage, so GCC cannot see that it is not virtual
-	#if defined(__GNUC__) && !defined(__clang__)
-		#pragma GCC diagnostic push
-		#pragma GCC diagnostic ignored "-Warray-bounds"
-	#endif
-			/// @brief Calls the stored member function on the parent.
-			template<class MemberFunc>
-			static Ret _member_func_invoker(const function_storage& storage, void* parent,
-			  Args... args) noexcept(is_noexcept_function_v<MemberFunc>) {
-				using parent_type = function_parent_t<MemberFunc>;
-				using parent_ptr  = parent_type*;
-				using func_ptr	  = c_member_func_t<parent_type, function_type_t<MemberFunc>>;
-
-				auto parentObj	  = static_cast<parent_ptr>(parent);
-				func_ptr memberFunc;
-				std::memcpy(&memberFunc, storage.memFuncBuffer, sizeof(func_ptr));
-
-				// direct call (not std::invoke), so the warning is reported here, where it is disabled
-				return (parentObj->*memberFunc)(std::forward<Args>(args)...);
+			/// @brief Calls MemberFunc on the stored parent (known at compile time, so it can be inlined and compilers see
+			/// that it is not virtual).
+			template<auto MemberFunc>
+			static Ret _member_func_invoker(const function_storage& storage,
+			  Args... args) noexcept(is_noexcept_function_v<decltype(MemberFunc)>) {
+				return std::invoke(MemberFunc, static_cast<member_parent_t<MemberFunc>*>(storage.objectPtr),
+				  std::forward<Args>(args)...);
 			}
-	#if defined(__GNUC__) && !defined(__clang__)
-		#pragma GCC diagnostic pop
-	#endif
 
 			/// @brief Calls the stored functor.
 			template<class Functor>
-			static Ret _functor_invoker(const function_storage& storage, void*,
-			  Args... args) noexcept(is_noexcept_function_v<Functor>) {
-				return std::invoke(*static_cast<Functor*>(storage.functorPtr), std::forward<Args>(args)...);
+			static Ret _functor_invoker(const function_storage& storage, Args... args) noexcept(is_noexcept_function_v<Functor>) {
+				return std::invoke(*static_cast<Functor*>(storage.objectPtr), std::forward<Args>(args)...);
 			}
 
 			/// @brief Type of invoker functions.
-			using _invoker_type = Ret (*)(const function_storage&, void*, Args...) noexcept(is_noexcept_function_v<F>);
+			using _invoker_type = Ret (*)(const function_storage&, Args...) noexcept(is_noexcept_function_v<F>);
 
 			/// @brief Stored callable.
 			function_storage _storage {};
-			/// @brief Parent object of a member function.
-			void* _parent		   = nullptr;
 			/// @brief Invoker of the stored callable (nullptr if empty).
 			_invoker_type _invoker = nullptr;
 
@@ -155,10 +174,7 @@ namespace mstd {
 
 			/// @brief Move constructor, other becomes empty.
 			base_function_view(base_function_view&& other) noexcept
-				: _parent(std::exchange(other._parent, nullptr)), _invoker(std::exchange(other._invoker, nullptr)) {
-				_storage	   = other._storage;
-				other._storage = {};
-			}
+				: _storage(std::exchange(other._storage, {})), _invoker(std::exchange(other._invoker, nullptr)) {}
 
 			/// @brief Destructor.
 			~base_function_view() noexcept = default;
@@ -174,10 +190,8 @@ namespace mstd {
 
 			/// @brief Move assignment, other becomes empty.
 			base_function_view& operator=(base_function_view&& other) noexcept {
-				_storage	   = other._storage;
-				other._storage = {};
-				_parent		   = std::exchange(other._parent, nullptr);
-				_invoker	   = std::exchange(other._invoker, nullptr);
+				_storage = std::exchange(other._storage, {});
+				_invoker = std::exchange(other._invoker, nullptr);
 				return *this;
 			}
 
@@ -210,92 +224,17 @@ namespace mstd {
 	#pragma endregion
 
 	#pragma region MEMBER_FUNCTIONS
-			/// @brief View of a member function called on parentPtr.
+			/// @brief View of MemberFunc called on parent (const for a const member function).
 	#if _MSTD_HAS_CXX20
-			template<class MemberFunc>
-			requires (is_valid_member_function_v<MemberFunc>)
+			template<auto MemberFunc>
+			requires (is_valid_member_function_v<decltype(MemberFunc)>)
 	#else
-			template<class MemberFunc, std::enable_if_t<is_valid_member_function_v<MemberFunc>, bool> = true>
+			template<auto MemberFunc, std::enable_if_t<is_valid_member_function_v<decltype(MemberFunc)>, bool> = true>
 	#endif
-			base_function_view(function_parent_t<remove_cvref_t<MemberFunc>>* parentPtr, MemberFunc&& memberFunc) noexcept
-				: _parent(parentPtr), _invoker(&_member_func_invoker<remove_cvref_t<MemberFunc>>) {
-				_storage = {};
-				std::memcpy(_storage.memFuncBuffer, &memberFunc, sizeof(MemberFunc));
+			base_function_view(member_t<MemberFunc>, member_parent_t<MemberFunc>* parent) noexcept
+				: _invoker(&_member_func_invoker<MemberFunc>) {
+				_storage.objectPtr = const_cast<void*>(static_cast<const volatile void*>(parent));
 			}
-
-			/// @brief View of a const member function called on parentPtr.
-	#if _MSTD_HAS_CXX20
-			template<class MemberFunc>
-			requires (is_valid_member_function_v<MemberFunc>)
-	#else
-			template<class MemberFunc, std::enable_if_t<is_valid_member_function_v<MemberFunc>, bool> = true>
-	#endif
-			base_function_view(const function_parent_t<remove_cvref_t<MemberFunc>>* parentPtr, MemberFunc&& memberFunc) noexcept
-				: _parent(const_cast<void*>(static_cast<const void*>(parentPtr))),
-				  _invoker(&_member_func_invoker<remove_cvref_t<MemberFunc>>) {
-				_storage = {};
-				std::memcpy(_storage.memFuncBuffer, &memberFunc, sizeof(MemberFunc));
-			}
-
-			/// @brief View of a member function from a (parent, function) pair.
-	#if _MSTD_HAS_CXX20
-			template<class MemberFunc>
-			requires (is_valid_member_function_v<MemberFunc>)
-	#else
-			template<class MemberFunc, std::enable_if_t<is_valid_member_function_v<MemberFunc>, bool> = true>
-	#endif
-			base_function_view(std::pair<function_parent_t<remove_cvref_t<MemberFunc>>*, MemberFunc>&& pair) noexcept
-				: _parent(pair.first), _invoker(&_member_func_invoker<remove_cvref_t<MemberFunc>>) {
-				_storage = {};
-				std::memcpy(_storage.memFuncBuffer, &pair.second, sizeof(MemberFunc));
-			}
-
-			/// @brief View of a member function from a (parent, function) pair.
-	#if _MSTD_HAS_CXX20
-			template<class MemberFunc>
-			requires (is_valid_member_function_v<MemberFunc>)
-	#else
-			template<class MemberFunc, std::enable_if_t<is_valid_member_function_v<MemberFunc>, bool> = true>
-	#endif
-			base_function_view(const std::pair<function_parent_t<remove_cvref_t<MemberFunc>>*, MemberFunc>& pair) noexcept
-				: _parent(pair.first), _invoker(&_member_func_invoker<remove_cvref_t<MemberFunc>>) {
-				_storage = {};
-				std::memcpy(_storage.memFuncBuffer, &pair.second, sizeof(MemberFunc));
-			}
-
-			/// @brief Stores a member function from a (parent, function) pair.
-			/// @{
-	#if _MSTD_HAS_CXX20
-			template<class MemberFunc>
-			requires (is_valid_member_function_v<MemberFunc>)
-	#else
-			template<class MemberFunc, std::enable_if_t<is_valid_member_function_v<MemberFunc>, bool> = true>
-	#endif
-			base_function_view& operator=(std::pair<function_parent_t<remove_cvref_t<MemberFunc>>*, MemberFunc>&& pair) noexcept {
-				_storage = {};
-				std::memcpy(_storage.memFuncBuffer, &pair.second, sizeof(MemberFunc));
-				_parent	 = pair.first;
-				_invoker = &_member_func_invoker<remove_cvref_t<MemberFunc>>;
-				return *this;
-			}
-
-	#if _MSTD_HAS_CXX20
-			template<class MemberFunc>
-			requires (is_valid_member_function_v<MemberFunc>)
-	#else
-			template<class MemberFunc, std::enable_if_t<is_valid_member_function_v<MemberFunc>, bool> = true>
-	#endif
-			base_function_view& operator=(
-			  const std::pair<function_parent_t<remove_cvref_t<MemberFunc>>*, MemberFunc>& pair
-			) noexcept {
-				_storage = {};
-				std::memcpy(_storage.memFuncBuffer, &pair.second, sizeof(MemberFunc));
-				_parent	 = pair.first;
-				_invoker = &_member_func_invoker<remove_cvref_t<MemberFunc>>;
-				return *this;
-			}
-
-			/// @}
 
 	#pragma endregion
 
@@ -308,7 +247,7 @@ namespace mstd {
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, false>, bool> = true>
 	#endif
 			base_function_view(Functor& functor) noexcept : _invoker(&_functor_invoker<Functor>) {
-				_storage.functorPtr = &functor;
+				_storage.objectPtr = &functor;
 			}
 
 			/// @brief View of a const functor (it has to outlive the view).
@@ -319,7 +258,7 @@ namespace mstd {
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
 	#endif
 			base_function_view(const Functor& functor) noexcept : _invoker(&_functor_invoker<const Functor>) {
-				_storage.functorPtr = const_cast<void*>(static_cast<const void*>(&functor));
+				_storage.objectPtr = const_cast<void*>(static_cast<const void*>(&functor));
 			}
 
 			/// @brief Temporary functors are not allowed (they would dangle).
@@ -339,9 +278,9 @@ namespace mstd {
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, false>, bool> = true>
 	#endif
 			base_function_view& operator=(Functor& functor) noexcept {
-				_storage			= {};
-				_storage.functorPtr = &functor;
-				_invoker			= &_functor_invoker<Functor>;
+				_storage		   = {};
+				_storage.objectPtr = &functor;
+				_invoker		   = &_functor_invoker<Functor>;
 				return *this;
 			}
 
@@ -353,9 +292,9 @@ namespace mstd {
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
 	#endif
 			base_function_view& operator=(const Functor& functor) noexcept {
-				_storage			= {};
-				_storage.functorPtr = const_cast<void*>(static_cast<const void*>(&functor));
-				_invoker			= &_functor_invoker<const Functor>;
+				_storage		   = {};
+				_storage.objectPtr = const_cast<void*>(static_cast<const void*>(&functor));
+				_invoker		   = &_functor_invoker<const Functor>;
 				return *this;
 			}
 
@@ -372,18 +311,17 @@ namespace mstd {
 			/// @brief Empties the view.
 			void reset() noexcept {
 				_storage = {};
-				_parent	 = nullptr;
 				_invoker = nullptr;
 			}
 
 			/// @brief Calls the stored callable (the view must not be empty).
 			Ret invoke(Args... args) const noexcept(is_noexcept_function_v<F>) {
-				return _invoker(_storage, _parent, std::forward<Args>(args)...);
+				return _invoker(_storage, std::forward<Args>(args)...);
 			}
 
 			/// @brief Same as invoke().
 			Ret operator()(Args... args) const noexcept(is_noexcept_function_v<F>) {
-				return _invoker(_storage, _parent, std::forward<Args>(args)...);
+				return _invoker(_storage, std::forward<Args>(args)...);
 			}
 
 			/// @brief True if the view is not empty.
@@ -394,12 +332,11 @@ namespace mstd {
 
 			/// @brief True if both views store the same callable.
 			[[nodiscard]] bool operator==(const base_function_view& other) const noexcept {
-					if (_parent != other._parent) { return false; }
 					if (_invoker != other._invoker) { return false; }
 
 					if (_invoker == nullptr) { return true; }
 
-				return std::memcmp(_storage.memFuncBuffer, other._storage.memFuncBuffer, sizeof(_storage.memFuncBuffer)) == 0;
+				return std::memcmp(&_storage, &other._storage, sizeof(_storage)) == 0;
 			}
 
 			/// @brief Negation of operator==.
@@ -474,53 +411,23 @@ namespace mstd {
 		/// @brief View of a free function or functor.
 	#if _MSTD_HAS_CXX20
 		template<class Func>
-		requires (!std::is_same_v<remove_cvref_t<Func>, function_view> && can_be_noexcept_v<Func>)
+		requires (!std::is_same_v<remove_cvref_t<Func>, function_view> && can_be_noexcept_v<remove_cvref_t<Func>>)
 	#else
 		template<class Func,
-		  std::enable_if_t<!std::is_same_v<remove_cvref_t<Func>, function_view> && can_be_noexcept_v<Func>, bool> = true>
+		  std::enable_if_t<!std::is_same_v<remove_cvref_t<Func>, function_view> && can_be_noexcept_v<remove_cvref_t<Func>>,
+			bool> = true>
 	#endif
 		function_view(Func&& func) noexcept : _base(func) {
 		}
 
-		/// @brief View of a member function called on parentPtr.
+		/// @brief View of MemberFunc called on parent (const for a const member function).
 	#if _MSTD_HAS_CXX20
-		template<class MemberFunc>
-		requires (can_be_noexcept_v<MemberFunc>)
+		template<auto MemberFunc>
+		requires (can_be_noexcept_v<decltype(MemberFunc)>)
 	#else
-		template<class MemberFunc, std::enable_if_t<can_be_noexcept_v<MemberFunc>, bool> = true>
+		template<auto MemberFunc, std::enable_if_t<can_be_noexcept_v<decltype(MemberFunc)>, bool> = true>
 	#endif
-		function_view(function_parent_t<MemberFunc>* parentPtr, MemberFunc&& memberFunc) noexcept : _base(parentPtr, memberFunc) {
-		}
-
-		/// @brief View of a const member function called on parentPtr.
-	#if _MSTD_HAS_CXX20
-		template<class MemberFunc>
-		requires (can_be_noexcept_v<MemberFunc>)
-	#else
-		template<class MemberFunc, std::enable_if_t<can_be_noexcept_v<MemberFunc>, bool> = true>
-	#endif
-		function_view(const function_parent_t<MemberFunc>* parentPtr, MemberFunc&& memberFunc) noexcept
-			: _base(parentPtr, memberFunc) {
-		}
-
-		/// @brief View of a member function from a (parent, function) pair.
-	#if _MSTD_HAS_CXX20
-		template<class MemberFunc>
-		requires (can_be_noexcept_v<MemberFunc>)
-	#else
-		template<class MemberFunc, std::enable_if_t<can_be_noexcept_v<MemberFunc>, bool> = true>
-	#endif
-		function_view(const std::pair<function_parent_t<MemberFunc>*, MemberFunc>& pair) noexcept : _base(pair) {
-		}
-
-		/// @brief View of a member function from a (parent, function) pair.
-	#if _MSTD_HAS_CXX20
-		template<class MemberFunc>
-		requires (can_be_noexcept_v<MemberFunc>)
-	#else
-		template<class MemberFunc, std::enable_if_t<can_be_noexcept_v<MemberFunc>, bool> = true>
-	#endif
-		function_view(std::pair<function_parent_t<MemberFunc>*, MemberFunc>&& pair) noexcept : _base(pair) {
+		function_view(const member_t<MemberFunc> tag, utils::member_parent_t<MemberFunc>* parent) noexcept : _base(tag, parent) {
 		}
 
 		/// @brief Copy and move assignment.
@@ -532,6 +439,66 @@ namespace mstd {
 		/// @brief Assignment of callables from the base.
 		using _base::operator=;
 	};
+
+	/// @brief View of a free function (pointer or reference), the signature is deduced.
+	#if _MSTD_HAS_CXX20
+	template<class FreeFunc>
+	requires (is_free_function_v<std::decay_t<FreeFunc>>)
+	#else
+	template<class FreeFunc, std::enable_if_t<is_free_function_v<std::decay_t<FreeFunc>>, bool> = true>
+	#endif
+	[[nodiscard]] function_view<utils::function_view_signature_t<std::decay_t<FreeFunc>>> make_function_view(
+	  FreeFunc&& freeFunc
+	) noexcept {
+		return freeFunc;
+	}
+
+	/// @brief View of a functor (it has to outlive the view), the signature of its operator() is deduced.
+	#if _MSTD_HAS_CXX20
+	template<class Functor>
+	requires (is_functor_v<remove_cvref_t<Functor>>)
+	#else
+	template<class Functor, std::enable_if_t<is_functor_v<remove_cvref_t<Functor>>, bool> = true>
+	#endif
+	[[nodiscard]] function_view<utils::function_view_signature_t<remove_cvref_t<Functor>>> make_function_view(
+	  Functor& functor
+	) noexcept {
+		return functor;
+	}
+
+	/// @brief Temporary functors are not allowed (they would dangle).
+	#if _MSTD_HAS_CXX20
+	template<class Functor>
+	requires (is_functor_v<remove_cvref_t<Functor>> && !std::is_lvalue_reference_v<Functor>)
+	#else
+	template<class Functor,
+	  std::enable_if_t<is_functor_v<remove_cvref_t<Functor>> && !std::is_lvalue_reference_v<Functor>, bool> = true>
+	#endif
+	void make_function_view(Functor&& functor) = delete;
+
+	/// @brief View of the free function FreeFunc known at compile time, e.g. make_function_view<&function>().
+	#if _MSTD_HAS_CXX20
+	template<auto FreeFunc>
+	requires (is_free_function_v<decltype(FreeFunc)>)
+	#else
+	template<auto FreeFunc, std::enable_if_t<is_free_function_v<decltype(FreeFunc)>, bool> = true>
+	#endif
+	[[nodiscard]] function_view<utils::function_view_signature_t<decltype(FreeFunc)>> make_function_view() noexcept {
+		return FreeFunc;
+	}
+
+	/// @brief View of MemberFunc called on parent, e.g. make_function_view<&type::function>(&object).
+	#if _MSTD_HAS_CXX20
+	template<auto MemberFunc>
+	requires (is_member_function_v<decltype(MemberFunc)>)
+	#else
+	template<auto MemberFunc, std::enable_if_t<is_member_function_v<decltype(MemberFunc)>, bool> = true>
+	#endif
+	[[nodiscard]] function_view<utils::function_view_signature_t<decltype(MemberFunc)>> make_function_view(
+	  utils::member_parent_t<MemberFunc>* parent
+	) noexcept {
+		return { member<MemberFunc>, parent };
+	}
 } // namespace mstd
 
 /// @}

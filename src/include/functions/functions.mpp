@@ -28,6 +28,7 @@ export namespace mstd {
 	  mstd::is_function_ptr_v, mstd::is_function_ref_v, mstd::is_function_v, mstd::is_functor_v, mstd::is_member_function_v,
 	  mstd::is_method_v, mstd::is_noexcept_function_v, mstd::is_parent_moved_function_v, mstd::is_parent_ref_function_v,
 	  mstd::is_same_function, mstd::is_same_function_v, mstd::is_std_function_v, mstd::is_volatile_function_v,
-	  mstd::member_function, mstd::method, mstd::method_t, mstd::noexcept_function, mstd::parent_moved_function,
-	  mstd::parent_ref_function, mstd::same_function_as, mstd::volatile_function;
+	  mstd::make_function_view, mstd::member, mstd::member_function, mstd::member_t, mstd::method, mstd::method_t,
+	  mstd::noexcept_function, mstd::parent_moved_function, mstd::parent_ref_function, mstd::same_function_as,
+	  mstd::volatile_function;
 } // namespace mstd

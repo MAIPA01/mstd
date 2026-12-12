@@ -188,6 +188,9 @@ larger and they give wrong results for big arguments. Enable them for the whole 
     - `div_overflow`
 - **Type Comparisons for Functions**: Templates that allow comparing function types, treating lambdas and function
   pointers as equivalent when they share the same signature.
+- **`function_view`**: Non-owning reference to a free function, functor or member function (2 pointers in size), e.g.
+  `function_view<int(int)>(mstd::member<&type::function>, &object)` or `mstd::make_function_view(lambda)` (the signature
+  is deduced).
 - **Management Utilities**:
     - `flags`: A class which represents multiple values of given flag-like enum
     - `id_manager`: Manager which helps with managing ids
