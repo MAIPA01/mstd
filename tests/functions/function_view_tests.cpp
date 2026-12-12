@@ -206,37 +206,6 @@ namespace mstd::tests {
 		static_assert(!std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is not explicit");
 	}
 
-	TEST(FunctionViewTest, GetFunctionAndParent) {
-		Mock m;
-		auto lambda = [](const int x) { return x; };
-
-		const function_view<int(int)> freeView(free_func);
-		const function_view<int(int)> noexceptView(free_func_noexcept);
-		const function_view<int(int)> constantView(member<&free_func>);
-		const function_view<int(int)> memberView(member<&Mock::mem_const>, m);
-		const function_view<int(int)> functorView(lambda);
-		const function_view<int(int)> emptyView;
-
-		// free functions of the signature of the view (also noexcept ones)
-		EXPECT_EQ(freeView.get_function(), &free_func);
-		EXPECT_EQ(constantView.get_function(), &free_func);
-		EXPECT_EQ(noexceptView.get_function(), static_cast<int (*)(int)>(&free_func_noexcept));
-		static_assert(std::is_same_v<decltype(function_view<int(int) noexcept>().get_function()), int (*)(int) noexcept>);
-		static_assert(std::is_same_v<decltype(function_view<int(int) const>().get_function()), int (*)(int)>);
-		EXPECT_EQ(function_view<long(int)>(free_func).get_function(), nullptr); // int(int) stored in long(int)
-		EXPECT_EQ(memberView.get_function(), nullptr);
-		EXPECT_EQ(functorView.get_function(), nullptr);
-		EXPECT_EQ(emptyView.get_function(), nullptr);
-
-		// parents of member functions
-		EXPECT_EQ(memberView.get_parent(), static_cast<const void*>(&m));
-		EXPECT_EQ(function_view<int(int)>(member<&Mock::mem_mutable>, m).get_parent(), static_cast<const void*>(&m));
-		EXPECT_EQ(freeView.get_parent(), nullptr);
-		EXPECT_EQ(constantView.get_parent(), nullptr);
-		EXPECT_EQ(functorView.get_parent(), nullptr);
-		EXPECT_EQ(emptyView.get_parent(), nullptr);
-	}
-
 	TEST(FunctionViewTest, MemberFunctionNoexceptValidation) {
 		using SigNoexcept = int(int) noexcept;
 

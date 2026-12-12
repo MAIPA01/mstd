@@ -79,10 +79,8 @@ the same major version - `SameMajorVersion`).
   by reference (`function_view<int(int)>(mstd::member<&type::function>, object)`, temporaries are not allowed), a free
   function known at compile time (`function_view<int(int)>(mstd::member<&function>)`) and deduction guides
   (`function_view view(&function)`, `function_view view(mstd::member<&type::function>, object)`).
-- `function_view::get_function()` (the stored free function with the signature of the view, nullptr for other
-  callables) and `get_parent()` (the parent of the stored member function as `const void*`, nullptr for other
-  callables); calling
-  an empty view or a null parent asserts in debug builds (`assert`, `mstd_assert` uses `function_view` itself).
+- `function_view`: calling an empty view or a null parent asserts in debug builds (`assert`, `mstd_assert` uses
+  `function_view` itself).
 - `mstd::make_function_view` deduces the signature: `make_function_view(function)`, `make_function_view(functor)`,
   `make_function_view<&function>()` and `make_function_view<&type::function>(&object)` (without cv and ref qualifiers,
   with `noexcept`).

@@ -110,9 +110,6 @@ namespace mstd {
 		  std::add_volatile_t<std::conditional_t<is_const_function_v<decltype(MemberFunc)>, const Parent, Parent>>,
 		  std::conditional_t<is_const_function_v<decltype(MemberFunc)>, const Parent, Parent>>;
 
-		/// @brief Kind of the callable stored in a function_view.
-		enum class function_kind : unsigned char { free_function, member_function, functor };
-
 		/// @brief Implementation of function_view.
 		template<class, class, class>
 		struct base_function_view {};
@@ -171,61 +168,21 @@ namespace mstd {
 			/// @brief Type of invoker functions.
 			using _invoker_type = Ret (*)(const function_storage&, Args...) noexcept(is_noexcept_function_v<F>);
 
-			/// @brief Invoker and description of a stored callable (one constant per stored type).
-			struct _operations {
-				/// @brief Calls the callable.
-				_invoker_type invoke;
-				/// @brief Kind of the callable.
-				function_kind kind;
-				/// @brief True if a stored free function has the signature of the view (with or without noexcept).
-				bool hasSignature;
-
-				/// @brief Constructor (user-provided: MSVC warns about constant aggregates, C4268).
-				constexpr _operations(const _invoker_type invoke, const function_kind kind, const bool hasSignature) noexcept
-					: invoke(invoke), kind(kind), hasSignature(hasSignature) {}
-			};
-
-			/// @brief True if the free function FreeFunc has the signature of the view (with or without noexcept).
-			template<class FreeFunc>
-			static constexpr bool _has_signature_v =
-			  std::is_same_v<function_view_signature_t<FreeFunc>, function_view_signature_t<F>> ||
-			  std::is_same_v<typename add_noexcept<core_function_type_t<FreeFunc>, true>::type,
-				typename add_noexcept<core_function_type_t<F>, true>::type>;
-
-			/// @brief Operations of a free function pointer of type FreeFunc.
-			template<class FreeFunc>
-			static constexpr _operations _free_func_operations { &_free_func_invoker<FreeFunc>, function_kind::free_function,
-				_has_signature_v<FreeFunc> };
-
-			/// @brief Operations of FreeFunc known at compile time.
-			template<auto FreeFunc>
-			static constexpr _operations _constant_func_operations { &_constant_func_invoker<FreeFunc>,
-				function_kind::free_function, _has_signature_v<decltype(FreeFunc)> };
-
-			/// @brief Operations of MemberFunc.
-			template<auto MemberFunc>
-			static constexpr _operations _member_func_operations { &_member_func_invoker<MemberFunc>,
-				function_kind::member_function, false };
-
-			/// @brief Operations of Functor (const qualified for a const functor).
-			template<class Functor>
-			static constexpr _operations _functor_operations { &_functor_invoker<Functor>, function_kind::functor, false };
-
 			/// @brief Stored callable.
 			function_storage _storage {};
-			/// @brief Operations of the stored callable (nullptr if empty).
-			const _operations* _operations_ptr = nullptr;
+			/// @brief Invoker of the stored callable (nullptr if empty).
+			_invoker_type _invoker = nullptr;
 
 			/// @brief Stores the free function pointer (an empty view for nullptr, like std::function).
 			template<class FreeFunc>
 			void _set_free_function(const FreeFunc freeFunc) noexcept {
 				_storage = {};
 					if (freeFunc == nullptr) {
-						_operations_ptr = nullptr;
+						_invoker = nullptr;
 						return;
 					}
 				_storage.funcPtr = reinterpret_cast<void (*)()>(freeFunc);
-				_operations_ptr	 = &_free_func_operations<FreeFunc>;
+				_invoker		 = &_free_func_invoker<FreeFunc>;
 			}
 
 			/// @brief Stores the functor (const for a const signature).
@@ -234,7 +191,7 @@ namespace mstd {
 				using stored_type  = std::conditional_t<_is_const, const Functor, Functor>;
 				_storage		   = {};
 				_storage.objectPtr = const_cast<void*>(static_cast<const void*>(std::addressof(functor)));
-				_operations_ptr	   = &_functor_operations<stored_type>;
+				_invoker		   = &_functor_invoker<stored_type>;
 			}
 
 		public:
@@ -249,7 +206,7 @@ namespace mstd {
 
 			/// @brief Move constructor, other becomes empty.
 			base_function_view(base_function_view&& other) noexcept
-				: _storage(std::exchange(other._storage, {})), _operations_ptr(std::exchange(other._operations_ptr, nullptr)) {}
+				: _storage(std::exchange(other._storage, {})), _invoker(std::exchange(other._invoker, nullptr)) {}
 
 			/// @brief Destructor.
 			~base_function_view() noexcept = default;
@@ -265,8 +222,8 @@ namespace mstd {
 
 			/// @brief Move assignment, other becomes empty.
 			base_function_view& operator=(base_function_view&& other) noexcept {
-				_storage		= std::exchange(other._storage, {});
-				_operations_ptr = std::exchange(other._operations_ptr, nullptr);
+				_storage = std::exchange(other._storage, {});
+				_invoker = std::exchange(other._invoker, nullptr);
 				return *this;
 			}
 
@@ -289,7 +246,7 @@ namespace mstd {
 	#else
 			template<auto FreeFunc, std::enable_if_t<is_valid_free_function_v<decltype(FreeFunc)>, bool> = true>
 	#endif
-			base_function_view(member_t<FreeFunc>) noexcept : _operations_ptr(&_constant_func_operations<FreeFunc>) {
+			base_function_view(member_t<FreeFunc>) noexcept : _invoker(&_constant_func_invoker<FreeFunc>) {
 				static_assert(FreeFunc != nullptr, "function_view: null function");
 				_storage.funcPtr = reinterpret_cast<void (*)()>(FreeFunc);
 			}
@@ -317,7 +274,7 @@ namespace mstd {
 			template<auto MemberFunc, std::enable_if_t<is_valid_member_function_v<decltype(MemberFunc)>, bool> = true>
 	#endif
 			base_function_view(member_t<MemberFunc>, member_parent_t<MemberFunc>* parent) noexcept
-				: _operations_ptr(&_member_func_operations<MemberFunc>) {
+				: _invoker(&_member_func_invoker<MemberFunc>) {
 				assert(parent != nullptr && "function_view: null parent of a member function");
 				_storage.objectPtr = const_cast<void*>(static_cast<const volatile void*>(parent));
 			}
@@ -416,54 +373,30 @@ namespace mstd {
 
 			/// @brief Empties the view.
 			void reset() noexcept {
-				_storage		= {};
-				_operations_ptr = nullptr;
+				_storage = {};
+				_invoker = nullptr;
 			}
 
 			/// @brief Calls the stored callable (asserts in debug builds that the view is not empty).
 			Ret invoke(Args... args) const noexcept(is_noexcept_function_v<F>) {
-				assert(_operations_ptr != nullptr && "function_view: call of an empty view");
-				return _operations_ptr->invoke(_storage, std::forward<Args>(args)...);
+				assert(_invoker != nullptr && "function_view: call of an empty view");
+				return _invoker(_storage, std::forward<Args>(args)...);
 			}
 
 			/// @brief Same as invoke().
 			Ret operator()(Args... args) const noexcept(is_noexcept_function_v<F>) { return invoke(std::forward<Args>(args)...); }
 
-			/**
-			 * @brief Stored free function, nullptr for other callables (functors and member functions store no function
-			 * pointer) and for a free function of another signature (e.g. long(int) in function_view<int(int)>).
-			 *
-			 * A function stored as noexcept is returned also by a view without noexcept.
-			 */
-			[[nodiscard]] c_func_t<function_view_signature_t<F>> get_function() const noexcept {
-					if (_operations_ptr == nullptr || _operations_ptr->kind != function_kind::free_function ||
-						!_operations_ptr->hasSignature) {
-						return nullptr;
-					}
-				return reinterpret_cast<c_func_t<function_view_signature_t<F>>>(_storage.funcPtr);
-			}
-
-			/**
-			 * @brief Parent object of the stored member function, nullptr for other callables.
-			 *
-			 * It is const, because the parent of a const member function can be a const object.
-			 */
-			[[nodiscard]] const void* get_parent() const noexcept {
-					if (_operations_ptr == nullptr || _operations_ptr->kind != function_kind::member_function) { return nullptr; }
-				return _storage.objectPtr;
-			}
-
 			/// @brief True if the view is not empty.
-			[[nodiscard]] explicit operator bool() const noexcept { return _operations_ptr != nullptr; }
+			[[nodiscard]] explicit operator bool() const noexcept { return _invoker != nullptr; }
 
 			/// @brief True if the view is empty.
-			[[nodiscard]] bool operator!() const noexcept { return _operations_ptr == nullptr; }
+			[[nodiscard]] bool operator!() const noexcept { return _invoker == nullptr; }
 
 			/// @brief True if both views store the same callable.
 			[[nodiscard]] bool operator==(const base_function_view& other) const noexcept {
-					if (_operations_ptr != other._operations_ptr) { return false; }
+					if (_invoker != other._invoker) { return false; }
 
-					if (_operations_ptr == nullptr) { return true; }
+					if (_invoker == nullptr) { return true; }
 
 				return std::memcmp(&_storage, &other._storage, sizeof(_storage)) == 0;
 			}
@@ -479,10 +412,10 @@ namespace mstd {
 	#endif
 
 			/// @brief True if the view is empty.
-			[[nodiscard]] bool operator==(std::nullptr_t) const noexcept { return _operations_ptr == nullptr; }
+			[[nodiscard]] bool operator==(std::nullptr_t) const noexcept { return _invoker == nullptr; }
 
 			/// @brief True if the view is not empty.
-			[[nodiscard]] bool operator!=(std::nullptr_t) const noexcept { return _operations_ptr != nullptr; }
+			[[nodiscard]] bool operator!=(std::nullptr_t) const noexcept { return _invoker != nullptr; }
 		};
 
 		/// @brief base_function_view for function type F.
