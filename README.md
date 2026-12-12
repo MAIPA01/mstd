@@ -368,7 +368,7 @@ ctest --preset linux-clang-debug-cpp23
 - **Documentation**: built by GitHub Actions and published to [GitHub Pages](https://maipa01.github.io/mstd/) on every
   push to `main` (it is not stored in the repository). Topics (groups) follow the folders and headers:
   `mstd` → `arithmetic` → `vec`, `mat`, ... In the repository settings set *Pages → Source* to *GitHub Actions*. Locally: `-DMSTD_BUILD_DOCUMENTATION=ON` and target `mstd_docs`,
-  or `doxygen Doxyfile` (output: `build/docs/html`).
+  or `mkdir -p build/docs && doxygen Doxyfile` (output: `build/docs/html`).
 
 Changes between versions are listed in [CHANGELOG](./CHANGELOG.md "Changelog").
 

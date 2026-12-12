@@ -25,8 +25,9 @@ jobs:
         with:
           version: "1.16.1"
       - run: sudo apt-get update && sudo apt-get install -y graphviz ninja-build llvm-18 libclang-rt-18-dev
+      # doxygen creates only the last folder of OUTPUT_DIRECTORY
       - name: Generate documentation
-        run: doxygen Doxyfile
+        run: mkdir -p build/docs && doxygen Doxyfile
       - name: Generate coverage report
         run: |
           cmake -S . -B build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18 \
