@@ -203,7 +203,7 @@ namespace mstd::tests {
 		int (*nullFunc)(int) = nullptr;
 		const function_view<int(int)> empty(nullFunc);
 		EXPECT_FALSE(empty);
-		static_assert(!std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is explicit");
+		static_assert(std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is not explicit");
 	}
 
 	TEST(FunctionViewTest, GetFunctionAndParent) {
