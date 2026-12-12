@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
+#include <limits>
 #include <mstd/overflow_operations.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	TEST(ARITHMETIC_TESTS_OVERFLOW_OPERATIONS, ALL) {
@@ -31,5 +32,55 @@ namespace mstd::test {
 		ASSERT_FALSE(mstd::div_overflow(ai, bi, ci));
 		bi = -1;
 		ASSERT_TRUE(mstd::div_overflow(ai, bi, ci));
+	}
+
+	TEST(ARITHMETIC_TESTS_OVERFLOW_OPERATIONS, MIXED_SIGNS_AND_TYPES) {
+		int8_t s8			 = 0;
+		uint8_t u8			 = 0;
+		int64_t s64			 = 0;
+		uint64_t u64		 = 0;
+		constexpr auto max64 = std::numeric_limits<int64_t>::max();
+
+		EXPECT_FALSE(mstd::mul_overflow(-5, 3, s8)); // negative factor
+		EXPECT_EQ(s8, -15);
+		EXPECT_TRUE(mstd::mul_overflow(-50, 3, s8));
+		EXPECT_FALSE(mstd::mul_overflow(-16, 8, s8)); // exactly min
+		EXPECT_EQ(s8, -128);
+		EXPECT_FALSE(mstd::add_overflow(300, -100, u8)); // result fits even if argument does not
+		EXPECT_EQ(u8, 200);
+		EXPECT_TRUE(mstd::sub_overflow(1u, 2u, u8));
+		EXPECT_FALSE(mstd::sub_overflow(1, 2, s8));
+		EXPECT_EQ(s8, -1);
+		EXPECT_TRUE(mstd::add_overflow(max64, 1, s64));
+		EXPECT_FALSE(mstd::add_overflow(max64, 1, u64));
+		EXPECT_EQ(u64, uint64_t(max64) + 1u);
+		EXPECT_TRUE(mstd::mul_overflow(std::numeric_limits<uint64_t>::max(), 2u, u64));
+		EXPECT_FALSE(mstd::div_overflow(-128, 2, s8));
+		EXPECT_EQ(s8, -64);
+
+		// division by zero is not an overflow
+		EXPECT_FALSE(mstd::div_overflow(5, 0, s8));
+		EXPECT_EQ(s8, std::numeric_limits<int8_t>::max());
+		EXPECT_FALSE(mstd::div_overflow(-5, 0, s8));
+		EXPECT_EQ(s8, std::numeric_limits<int8_t>::min());
+
+		// volatile: the overflowing constant is not folded (MSVC C4756)
+		const volatile float maxFloat = std::numeric_limits<float>::max();
+		float f						  = 0.f;
+		EXPECT_TRUE(mstd::mul_overflow(maxFloat, 2.f, f));
+		EXPECT_FALSE(mstd::add_overflow(1.5f, 2.5, f));
+		EXPECT_FLOAT_NEAR(f, 4.f);
+
+		// the result may be one of the operands
+		uint16_t res = 0xFFF;
+		EXPECT_FALSE(mstd::mul_overflow(res, 16u, res));
+		EXPECT_FALSE(mstd::add_overflow(res, 15u, res));
+		EXPECT_EQ(res, 0xFFFF);
+		EXPECT_TRUE(mstd::add_overflow(res, 1u, res));
+
+		static_assert([] {
+			uint8_t out = 0;
+			return mstd::add_overflow(200, 55, out) == false && out == 255 && mstd::add_overflow(200, 56, out);
+		}());
 	}
 } // namespace mstd::test

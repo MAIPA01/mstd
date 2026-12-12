@@ -1,85 +1,117 @@
-project(mstd-tests VERSION 1.5.6 LANGUAGES CXX)
+include(GoogleTest)
 
-# source files
-set(PROJECT_TEST_SOURCES ${PROJECT_NAME}_TEST_SOURCES)
-file(GLOB_RECURSE ${PROJECT_TEST_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+# region WARNINGS
+# strict warnings only for code of this project, they are never forced on users of mstd
+add_library(mstd_warnings INTERFACE)
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR MSVC)
+	target_compile_options(mstd_warnings INTERFACE /W4 /WX /permissive- /utf-8 /bigobj /Zc:__cplusplus
+		$<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>
+	)
+else()
+	target_compile_options(mstd_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
+endif()
 
-enable_testing()
+if(MSTD_ENABLE_SANITIZERS)
+	if(MSVC)
+		message(FATAL_ERROR "MSTD_ENABLE_SANITIZERS requires GCC or Clang")
+	endif()
+	set(MSTD_SANITIZER_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+	target_compile_options(mstd_warnings INTERFACE ${MSTD_SANITIZER_FLAGS})
+	target_link_options(mstd_warnings INTERFACE ${MSTD_SANITIZER_FLAGS})
+endif()
 
-# region INSTALL_TESTING
-if (MSTD_INSTALL_TEST)
-    message("TESTING_INSTALL")
-    find_package(mstd REQUIRED
-            HINTS "${CMAKE_SOURCE_DIR}/dist"
-            COMPONENTS ENUMS_MACROS CXX20 FOR_EACH_MACROS CLONE_FUNC_MACROS EXTRA_MACROS
-    )
+# tests check every optional feature of mstd
+target_compile_definitions(mstd_warnings INTERFACE MSTD_ENABLE_FOR_EACH_MACROS MSTD_ENABLE_ENUMS_MACROS
+	MSTD_ENABLE_CLONE_FUNC_MACROS MSTD_ENABLE_EXTRA_MACROS
+)
+# endregion
 
-    add_library(mstd::all INTERFACE IMPORTED)
-    target_link_libraries(mstd::all INTERFACE mstd::mstd mstd::ENUMS_MACROS mstd::CXX20 mstd::FOR_EACH_MACROS mstd::CLONE_FUNC_MACROS mstd::EXTRA_MACROS)
+# region MSTD_TARGET
+if(MSTD_INSTALL_TEST)
+	find_package(mstd 2 REQUIRED COMPONENTS no_assert_on_release for_each_macros enums_macros clone_func_macros extra_macros)
+	add_library(mstd_tested INTERFACE)
+	target_link_libraries(mstd_tested INTERFACE mstd::mstd mstd::for_each_macros mstd::enums_macros mstd::clone_func_macros
+		mstd::extra_macros
+	)
+	if(MSTD_ENABLE_ALIGNED_TYPES)
+		find_package(mstd 2 REQUIRED COMPONENTS aligned_types)
+		target_link_libraries(mstd_tested INTERFACE mstd::aligned_types)
+	endif()
+else()
+	add_library(mstd_tested ALIAS mstd)
 endif()
 # endregion
 
-# make exec
-add_executable(${PROJECT_NAME} ${${PROJECT_TEST_SOURCES}})
-add_test(${PROJECT_NAME}_TEST ${PROJECT_NAME})
+# region TESTS
+file(GLOB_RECURSE MSTD_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp)
+list(FILTER MSTD_TEST_SOURCES EXCLUDE REGEX "/modules/")
 
-target_link_libraries(${PROJECT_NAME} PRIVATE   $<IF:$<BOOL:${MSTD_INSTALL_TEST}>, mstd::all, mstd::mstd>
-                                                gtest_main
-)
+add_executable(mstd-tests ${MSTD_TEST_SOURCES})
+target_link_libraries(mstd-tests PRIVATE mstd_tested mstd_warnings GTest::gtest_main)
+target_include_directories(mstd-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+set_target_properties(mstd-tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+if(NOT MSTD_ENABLE_CLANG_TIDY)
+	target_precompile_headers(mstd-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/pch.hpp)
+endif()
+gtest_discover_tests(mstd-tests DISCOVERY_MODE PRE_TEST)
+# endregion
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# region MODULE_TESTS
+if(MSTD_BUILD_MODULES OR (MSTD_INSTALL_TEST AND TARGET mstd::modules))
+	file(GLOB MSTD_MODULE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/modules/*.cpp)
+	add_executable(mstd-module-tests ${MSTD_MODULE_TEST_SOURCES})
+	target_link_libraries(mstd-module-tests PRIVATE mstd::modules mstd_warnings GTest::gtest_main)
+	gtest_discover_tests(mstd-module-tests DISCOVERY_MODE PRE_TEST)
+endif()
+# endregion
 
-target_precompile_headers(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/pch.hpp")
+# region CUDA_TESTS
+# the same sources are compiled as CUDA or (MSTD_BUILD_HIP_TESTS) as HIP
+if(MSTD_BUILD_CUDA_TESTS OR MSTD_BUILD_HIP_TESTS)
+	if(MSTD_BUILD_HIP_TESTS)
+		set(MSTD_GPU_LANGUAGE HIP)
+	else()
+		set(MSTD_GPU_LANGUAGE CUDA)
+	endif()
+	# the compiler module of HIP (Clang) replaces CMAKE_PCH_PROLOGUE of the directory, the C++ PCH needs its own one
+	set(MSTD_CXX_PCH_PROLOGUE "${CMAKE_PCH_PROLOGUE}")
+	enable_language(${MSTD_GPU_LANGUAGE})
+	set(CMAKE_PCH_PROLOGUE "${MSTD_CXX_PCH_PROLOGUE}")
+	file(GLOB MSTD_CUDA_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cuda/*.cu)
+	set_source_files_properties(${MSTD_CUDA_TEST_SOURCES} PROPERTIES LANGUAGE ${MSTD_GPU_LANGUAGE})
+	add_executable(mstd-cuda-tests ${MSTD_CUDA_TEST_SOURCES})
+	target_link_libraries(mstd-cuda-tests PRIVATE mstd_tested GTest::gtest_main)
+	set_target_properties(mstd-cuda-tests PROPERTIES ${MSTD_GPU_LANGUAGE}_STANDARD 17 ${MSTD_GPU_LANGUAGE}_STANDARD_REQUIRED ON)
+	gtest_discover_tests(mstd-cuda-tests DISCOVERY_MODE PRE_TEST)
+endif()
+# endregion
 
-# Optimizations
-target_compile_options(${PROJECT_NAME} PRIVATE
-    # MSVC/clang with MSVC frontend
-    $<$<OR:$<CXX_COMPILER_ID:MSVC>,$<AND:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>>:
-        $<$<CONFIG:Release>:
-            /O2
-            /GL
-            /fp:fast
-        >
-        $<$<CONFIG:Debug>:
-            /RTC1
-            /Zi
-        >
-        /Zc:preprocessor
-        /Zc:__cplusplus
-        /W4
-        /WX
-    >
-    # GCC/clang with GNU frontend
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<AND:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_FRONTEND_VARIANT:GNU>>>:
-        $<$<CONFIG:Release>:
-            -O3
-            -flto
-        >
-        -Wall
-        -Wextra
-        -Werror
-        -fno-strict-aliasing
-    >
-    $<$<AND:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_FRONTEND_VARIANT:GNU>,$<BOOL:${MSTD_BUILD_COVERAGE}>>:
-        --coverage
-        -fcoverage-mcdc
-        -fprofile-instr-generate
-        -fcoverage-mapping
-    >
-)
+# region FUZZERS
+# libFuzzer targets, every one is also a short ctest (run them longer with: <target> -max_total_time=60)
+if(MSTD_BUILD_FUZZERS)
+	if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		message(FATAL_ERROR "MSTD_BUILD_FUZZERS requires clang (libFuzzer)")
+	endif()
+	file(GLOB MSTD_FUZZ_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/fuzz_*.cpp)
+	foreach(MSTD_FUZZ_SOURCE ${MSTD_FUZZ_SOURCES})
+		get_filename_component(MSTD_FUZZ_NAME ${MSTD_FUZZ_SOURCE} NAME_WE)
+		add_executable(${MSTD_FUZZ_NAME} ${MSTD_FUZZ_SOURCE})
+		target_link_libraries(${MSTD_FUZZ_NAME} PRIVATE mstd_tested mstd_warnings)
+		target_compile_options(${MSTD_FUZZ_NAME} PRIVATE -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all)
+		target_link_options(${MSTD_FUZZ_NAME} PRIVATE -fsanitize=fuzzer,address,undefined)
+		add_test(NAME ${MSTD_FUZZ_NAME} COMMAND ${MSTD_FUZZ_NAME} -runs=20000)
+	endforeach()
+endif()
+# endregion
 
-target_link_options(${PROJECT_NAME} PRIVATE
-    # MSVC/clang with MSVC frontend
-    $<$<OR:$<CXX_COMPILER_ID:MSVC>,$<AND:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>>:
-        $<$<CONFIG:Release>:/LTCG>
-        $<$<CONFIG:Debug>:/DEBUG>
-    >
-    # GCC/clang with GNU frontend
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<AND:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_FRONTEND_VARIANT:GNU>>>:
-        $<$<CONFIG:Release>:-flto>
-        -static
-    >
-    $<$<AND:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_FRONTEND_VARIANT:GNU>,$<BOOL:${MSTD_BUILD_COVERAGE}>>:
-        -fprofile-instr-generate
-    >
-)
+# region TOOLS
+if(MSTD_ENABLE_CLANG_TIDY)
+	include(clang_tidy)
+	mstd_enable_clang_tidy(mstd-tests)
+endif()
+
+if(MSTD_BUILD_COVERAGE)
+	include(coverage_report)
+	mstd_setup_coverage_report(TEST_TARGET mstd-tests FORMAT html)
+endif()
+# endregion

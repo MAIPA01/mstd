@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/functions_types.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	struct TestClass {

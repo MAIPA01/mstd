@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
+#include <mstd/hash.hpp>
 #include <mstd/ordered_set.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	class OrderedSetTest : public ::testing::Test {
@@ -100,25 +101,28 @@ namespace mstd::test {
 		EXPECT_FALSE(set.contains(1));
 	}
 
-	class NonCopyableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonCopyableValue {
+		public:
+			int value = 0;
 
-		explicit NonCopyableValue(const int val) : value(val) {}
+			explicit NonCopyableValue(const int val) : value(val) {}
 
-		NonCopyableValue(const NonCopyableValue&)			 = delete;
-		NonCopyableValue(NonCopyableValue&&)				 = default;
-		~NonCopyableValue()									 = default;
+			NonCopyableValue(const NonCopyableValue&)			 = delete;
+			NonCopyableValue(NonCopyableValue&&)				 = default;
+			~NonCopyableValue()									 = default;
 
-		NonCopyableValue& operator=(const NonCopyableValue&) = delete;
-		NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
+			NonCopyableValue& operator=(const NonCopyableValue&) = delete;
+			NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
 
-		[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonCopyableValue> {
+struct std::hash<mstd::test::NonCopyableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonCopyableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -201,25 +205,28 @@ namespace mstd::test {
 		}
 	}
 
-	class NonMovableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonMovableValue {
+		public:
+			int value = 0;
 
-		explicit NonMovableValue(const int val) : value(val) {}
+			explicit NonMovableValue(const int val) : value(val) {}
 
-		NonMovableValue(const NonMovableValue&)			   = default;
-		NonMovableValue(NonMovableValue&&)				   = delete;
-		~NonMovableValue()								   = default;
+			NonMovableValue(const NonMovableValue&)			   = default;
+			NonMovableValue(NonMovableValue&&)				   = delete;
+			~NonMovableValue()								   = default;
 
-		NonMovableValue& operator=(const NonMovableValue&) = default;
-		NonMovableValue& operator=(NonMovableValue&&)	   = delete;
+			NonMovableValue& operator=(const NonMovableValue&) = default;
+			NonMovableValue& operator=(NonMovableValue&&)	   = delete;
 
-		[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonMovableValue> {
+struct std::hash<mstd::test::NonMovableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonMovableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -300,5 +307,49 @@ namespace mstd::test {
 
 			ASSERT_TRUE(true);
 		}
+	}
+
+	TEST_F(OrderedSetTest, EmplaceExistingElementDoesNotDuplicate) {
+		set = { 1, 2, 3 };
+		set.emplace(set.cbegin(), 3);
+		EXPECT_EQ(set.size(), 3);
+		EXPECT_EQ(set[0], 3);
+		EXPECT_EQ(set.find(3), set.begin());
+		set.emplace_back(4);
+		EXPECT_EQ(set.back(), 4);
+		EXPECT_TRUE(set.contains(4));
+	}
+
+	// erase gets a reference to the erased element itself
+	TEST(OrderedSetRegressionTest, EraseByOwnElementReference) {
+		ordered_set<std::string> set = { "a", "b", "c" };
+		set.erase(set.front());
+		set.erase(set.back());
+		ASSERT_EQ(set.size(), 1);
+		EXPECT_EQ(set.front(), "b");
+		EXPECT_TRUE(set.contains(std::string("b")));
+	}
+
+#if _MSTD_HAS_GENERIC_UNORDERED_LOOKUP
+	TEST(OrderedSetHeterogeneousTest, StringViewLookup) {
+		ordered_set<std::string, string_hash, std::equal_to<>> set = { "a", "b" };
+		EXPECT_TRUE(set.contains(std::string_view("a")));
+		EXPECT_EQ(*set.find(std::string_view("b")), "b");
+		set.erase(std::string_view("a"));
+		EXPECT_EQ(set.size(), 1);
+		EXPECT_FALSE(set.contains(std::string_view("a")));
+	}
+#endif
+
+	// comparison is lexicographical in insertion order, like std::vector
+	TEST(OrderedSetComparisonTest, Lexicographical) {
+		const ordered_set<int> a = { 1, 2 }, b = { 1, 3 }, c = { 2, 1 }, d = { 1, 2, 0 };
+		EXPECT_TRUE(a < b);
+		EXPECT_TRUE(b < c);
+		EXPECT_TRUE(a < d);
+		EXPECT_TRUE(c > a);
+		EXPECT_TRUE(a <= a);
+		EXPECT_TRUE(a >= a);
+		EXPECT_FALSE(a < a);
 	}
 } // namespace mstd::test

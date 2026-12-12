@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/id_manager.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	class IdManagerTest : public ::testing::Test {
@@ -58,5 +58,15 @@ namespace mstd::test {
 
 		EXPECT_EQ(manager.get_next_id(), 0);
 		EXPECT_EQ(manager.get_next_id(), 1);
+	}
+
+	TEST(IdManagerStaticTest, SmallIdTypeLimits) {
+		mstd::id8_manager manager;
+		static_assert(mstd::id8_manager::bad_id() == 255);
+			for (int i = 0; i != 255; ++i) { EXPECT_EQ(manager.get_next_id(), i); }
+		EXPECT_EQ(manager.get_next_id(), mstd::id8_manager::bad_id());
+		EXPECT_FALSE(manager.return_id(mstd::id8_manager::bad_id()));
+		EXPECT_TRUE(manager.return_id(7));
+		EXPECT_EQ(manager.get_next_id(), 7);
 	}
 } // namespace mstd::test

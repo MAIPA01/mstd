@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/function_traits.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	// Funkcje testowe
@@ -8,22 +8,25 @@ namespace mstd::test {
 
 	void test_noexcept() noexcept {}
 
-	struct Member {
-		void method() {}
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		struct Member {
+			void method() {}
 
-		void const_method() const {}
+			void const_method() const {}
 
-		const int& get_val(float) const {
-			static int i = 0;
-			return i;
-		}
+			const int& get_val(float) const {
+				static int i = 0;
+				return i;
+			}
 
-		void volatile_method() volatile {}
+			void volatile_method() volatile {}
 
-		void ref_method() & {}
+			void ref_method() & {}
 
-		void rvalue_method() && {}
-	};
+			void rvalue_method() && {}
+		};
+	} // namespace
 
 	TEST(FUNCTIONS_FunctionTraitsRevisedTest, ReturnTypes) {
 		using M = decltype(&Member::get_val);
@@ -98,7 +101,7 @@ namespace mstd::test {
 	TEST(FUNCTIONS_FunctionTraitsRevisedTest, ConceptsTest) {
 		static_assert(member_function<decltype(&Member::method)>);
 		static_assert(free_function<void (*)()>);
-		static_assert(functor<decltype([]() {})>);
+		static_assert(functor<decltype([] {})>);
 	}
 #endif
 
@@ -152,9 +155,12 @@ namespace mstd::test {
 
 	void void_func_noexcept() noexcept {}
 
-	struct Functor {
-		void operator()(int) {}
-	};
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		struct Functor {
+			void operator()(int) {}
+		};
+	} // namespace
 
 	struct ConstFunctor {
 		void operator()(int) const {}
@@ -304,4 +310,20 @@ namespace mstd::test {
 	}
 
 	TEST(IsCallableTest, OverloadedFunctor) { EXPECT_FALSE(is_callable_v<Overloaded>); }
+
+	// every member function pointer qualifier combination maps to the traits of the member function type
+	TEST(FunctionTraitsTest, AllMemberPointerQualifiers) {
+		struct S {};
+
+		using vol_rref_noexcept = void (S::*)() volatile&& noexcept;
+		static_assert(is_member_function_v<vol_rref_noexcept> && is_volatile_function_v<vol_rref_noexcept>);
+		static_assert(is_parent_moved_function_v<vol_rref_noexcept> && is_noexcept_function_v<vol_rref_noexcept>);
+		static_assert(std::is_same_v<function_parent_t<vol_rref_noexcept>, S>);
+		static_assert(std::is_same_v < function_type_t<vol_rref_noexcept>, void() volatile && noexcept >);
+		using const_lref = int (S::*)(float) const&;
+		static_assert(is_const_function_v<const_lref> && is_parent_ref_function_v<const_lref> &&
+					  !is_noexcept_function_v<const_lref>);
+		static_assert(std::is_same_v<function_arg_t<const_lref, 0>, float> && function_args_num_v<const_lref> == 1);
+		SUCCEED();
+	}
 } // namespace mstd::test

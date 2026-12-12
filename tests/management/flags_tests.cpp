@@ -1,12 +1,12 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/flags.hpp>
+#include <pch.hpp>
 
 enum class TestEnum : uint8_t {
 	None = 0,
-	Bit1 = 1 << 0, // 1
-	Bit2 = 1 << 1, // 2
-	Bit3 = 1 << 2, // 4
+	Bit1 = 1u << 0u, // 1
+	Bit2 = 1u << 1u, // 2
+	Bit3 = 1u << 2u, // 4
 	All	 = 0xFF
 };
 
@@ -93,7 +93,7 @@ TEST_F(FlagsTest, BitwiseNotWithLimits) {
 	const auto inverted = ~val;			 // 1111 1110 (254)
 
 	EXPECT_EQ(inverted.value(), 0xFE);
-	EXPECT_EQ(inverted.value(), std::numeric_limits<uint8_t>::max() ^ 0x01);
+	EXPECT_EQ(inverted.value(), static_cast<unsigned>(std::numeric_limits<uint8_t>::max()) ^ 0x01u);
 }
 
 TEST(FlagsGlobalTest, FriendOperatorOrBetweenEnums) {
@@ -120,4 +120,17 @@ TEST(FlagsConstexprTest, IsCompileTimeReady) {
 
 	static_assert(val == 1, "Constexpr value failed");
 	static_assert(has, "Constexpr contains failed");
+}
+
+template<class T, class = void>
+struct has_or_operator : std::false_type {};
+
+template<class T>
+struct has_or_operator<T, std::void_t<decltype(mstd::operator|(std::declval<T>(), std::declval<T>()))>> : std::true_type {};
+
+TEST(FlagsGlobalTest, OrOperatorOnlyForEnums) {
+	static_assert(has_or_operator<TestEnum>::value);
+	static_assert(!has_or_operator<std::string>::value);
+	constexpr Flags all = ~Flags(TestEnum::None);
+	static_assert(all.value() == 0xFF && all.contains(TestEnum::Bit3));
 }

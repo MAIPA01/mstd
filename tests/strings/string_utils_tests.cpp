@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/string_utils.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	TEST(StringInfoTest, SingleChar) {

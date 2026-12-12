@@ -1,0 +1,61 @@
+name: Documentation
+
+# documentation (/) and coverage report (/coverage, with badge.json for shields.io) are published together on GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths: [src/**, benchmarks/**, tests/**, cmake/**, CMakeLists.txt, README.md, CHANGELOG.md, Doxyfile, .github/workflows/docs.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ssciwr/doxygen-install@v1
+        with:
+          version: "1.16.1"
+      - run: sudo apt-get update && sudo apt-get install -y graphviz ninja-build llvm-18 libclang-rt-18-dev
+      - name: Generate documentation
+        run: doxygen Doxyfile
+      - name: Generate coverage report
+        run: |
+          cmake -S . -B build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_COVERAGE=ON
+          cmake --build build/coverage --target coverage_report_mstd-tests
+          cp -r build/coverage/coverage_report build/docs/html/coverage
+      - name: Generate coverage badge
+        run: |
+          llvm-cov-18 export -summary-only -instr-profile=build/coverage/coverage_report/coverage.profdata \
+            build/coverage/tests/mstd-tests -ignore-filename-regex='[\\/](tests|third_party|_deps)[\\/]' > summary.json
+          python3 - <<'EOF'
+          import json
+          percent = json.load(open('summary.json'))['data'][0]['totals']['lines']['percent']
+          color = 'brightgreen' if percent >= 90 else 'green' if percent >= 75 else 'yellow' if percent >= 60 else 'red'
+          badge = {'schemaVersion': 1, 'label': 'coverage', 'message': f'{percent:.1f}%', 'color': color}
+          json.dump(badge, open('build/docs/html/coverage/badge.json', 'w'))
+          print(badge)
+          EOF
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/docs/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,145 @@
+# Changelog
+
+## 2.0.0
+
+The ABI and parts of the API changed, so the major version was increased (the installed package is compatible only with
+the same major version - `SameMajorVersion`).
+
+### Breaking changes
+
+- C++ standard is detected automatically (`__cplusplus` / `_MSVC_LANG`), `MSTD_ENABLE_CXX20` option, define and
+  `mstd::CXX20` component were removed. C++17 is still the minimum, older standards fail with `#error`.
+- Fixed names: `clampped` → `clamped` (`vec`, `mat`), `from_euler_angels` → `from_euler_angles` (`quat`),
+  `frustrum` → `frustum`, `symetric_frustrum` → `symmetric_frustum`, `ortographic` → `orthographic`,
+  `symetric_ortographic` → `symmetric_orthographic`, `symetric_screen` → `symmetric_screen` (`mat`).
+- `mat` stores columns as `vec<R, T>`: `operator[]` returns `column_type&` (`mat_column` and `const_mat_column` proxy
+  classes were removed). The memory layout is the same (column-major, `sizeof(mat4) == 16 * sizeof(float)`).
+- `quat * vec` treats the vector as pure quaternion `(0, v)` (it replaced the quaternion before).
+- `mat::view` / `mat::look_at` return the correct right-handed view matrix (translation uses dot products and
+  `look_at` normalizes the right vector).
+- `mat::rot(axis, angle)` returns the standard rotation matrix (the same as `mat::rot(quat::rotation(axis, angle))`).
+- Containers (`ordered_set`, `ordered_map`, `bimap`) have no rvalue overloads of lookup functions (`contains`, `find`,
+  `at`, `erase`, const `operator[]`), the `const&` overloads accept temporaries. `bimap::find` and `find_value` return
+  `const_iterator` (as before, `iterator` was already read-only).
+- `function_view::invoke` and `operator()` take the arguments of the signature (like `std::function_ref`), so lvalues
+  can be passed to by-value parameters.
+- `bimap<Key, T, Map>` is `base_bimap<Key, T, KeyMap, ValueMap = KeyMap>`. `bimap` (`std::map`), `unordered_bimap`
+  (`std::unordered_map`) and `ordered_bimap` (`ordered_map`) are aliases with separate comparison (`KeyCompare`,
+  `ValueCompare`) or hash and equality (`KeyHash`, `KeyEqual`, `ValueHash`, `ValueEqual`) of keys and values and an
+  allocator, e.g. `bimap<std::string, int, std::less<>, std::greater<int>>`.
+- `bimap` values are read-only (`at`, `at_value`, `operator[]`, `insert`, `emplace` return const references), changing
+  them would break the inverted map; use `insert` to change a value.
+- `strtonum`/`strtounum` (and `strxtonum`, `strctonum`, `strbtonum`) check the value range of the result type instead of
+  a (wrong) maximal number of digits, e.g. `"0xFFFF"` fits `uint16_t`, `"0xFF"` does not fit `int8_t`.
+- `swap_endians` is a template for every integral type (uses `std::byteswap` in C++23).
+- `function_view` of a member function takes it as a template argument (like `std::function_ref` with `std::nontype`
+  of C++26): `function_view<int(int)>(mstd::member<&type::function>, &object)` or
+  `mstd::make_function_view<&type::function>(&object)`. The constructors and assignments with a member function pointer
+  or a `std::pair` were removed. The call is direct (inlined, compilers see that it is not virtual) and `function_view`
+  has the size of 2 pointers (was 6, no virtual destructor and no buffer of member function pointers).
+- `mat` printed by `operator<<` uses ASCII brackets instead of code page 437 characters.
+- `MSTD_VERSION_INT` is `major * 10000 + minor * 100 + patch`.
+- CMake package files are installed to `<prefix>/lib/cmake/mstd` (found on all platforms by `find_package`).
+- CMake components are snake_case: `no_assert_on_release`, `for_each_macros`, `enums_macros`, `clone_func_macros`,
+  `extra_macros` (targets `mstd::<component>`), `modules`.
+- Macros use `__VA_OPT__` in C++20 and newer (up to 1024 elements) and argument counting in C++17 (ISO C++17,
+  `-Wpedantic` clean, up to 128 elements);
+  `DO_FOR_EACH(func, ...)`, `DECLARE_CLONE_FUNC_WITH_DEFINITION(...)` and other clone macros accept an empty field
+  list; MSVC needs `/Zc:preprocessor` (`#error` otherwise).
+- `_MSTD_CONSTEXPR17` and `_MSTD_TYPENAME17` were removed (always `constexpr` / `typename`).
+
+### Added
+
+- C++20 modules: `import mstd;` and `import mstd.<part>;` (`MSTD_BUILD_MODULES`, target `mstd::modules`; Clang, MSVC,
+  GCC 15+).
+- CUDA support: `vec`, `mat`, `quat` and math functions are `__host__ __device__` (nvcc, clang CUDA, HIP).
+- C++23: `mat[column, row]`, `std::byteswap`, constexpr `<cmath>` functions (`fract`, `vec::mod`).
+- `mstd::pi_v<T>` and `mstd::pi` (`M_PI` from `<math.h>` is not used anymore).
+- `vec::data()`, `mat::data()`, constexpr `vec` (C++17) and most of `vec`/`mat`/`quat` operations (C++20).
+- `mstd::assert_logger` alias.
+- HIP support (`MSTD_BUILD_HIP_TESTS`) and device fast paths: `rsqrtf`/`rsqrt` in `normalize()`, `sincosf`/`sincos` in
+  rotations, `__saturatef` in `saturate(float)`, `mstd::ldg()` read-only cache loads of scalars, enums, `vec`, `mat`
+  and `quat`.
+- Doxygen documentation of every function and type, grouped by folders and headers (`mstd` → `arithmetic` → `vec`...);
+  coverage report and badge published on GitHub Pages together with the documentation.
+- `is_eq_arithmetic_v<A, B>` / `is_neq_arithmetic_v<A, B>` have a default epsilon in C++20 (same usage in every
+  standard).
+- `std::hash` and `fmt::formatter` specializations of `vec`, `mat` and `quat` (format specification is applied to every
+  value, e.g. `fmt::format("{:.2f}", v)`).
+- `vec::swizzle<Cs...>()` and `vec::set_swizzle<Cs...>(v)`: components by name (`x y z w` or `r g b a`) or index, e.g.
+  `v.swizzle<'z', 'y', 'x'>()`, `v.swizzle<3, 0>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))` (repeated components are
+  allowed only when reading).
+- Heterogeneous lookup in `ordered_set`, `ordered_map` and `bimap` (`find`, `contains`, `at`, `erase`, `*_value`):
+  with a transparent comparator or hash (`std::less<>`, `mstd::string_hash` + `std::equal_to<>`) e.g. a
+  `std::string_view` is looked up without creating a `std::string`. `ordered_set`/`ordered_map` have `Hash` and
+  `KeyEqual` template parameters (`std::unordered_map` needs C++20 for it, `std::map` with `std::less<>` works in
+  C++17); `bimap<K, V, std::less<>, std::less<>>` looks up both keys and values heterogeneously in C++17.
+- `mstd::make_function_view` deduces the signature: `make_function_view(function)`, `make_function_view(functor)`,
+  `make_function_view<&function>()` and `make_function_view<&type::function>(&object)` (without cv and ref qualifiers,
+  with `noexcept`).
+- Allocators in `ordered_set`, `ordered_map`, `stable_vector` and bimaps like in the STL: `Allocator` template parameter
+  (`std::allocator<value_type>` by default, rebound for the internal maps and tables), `allocator_type`, `pointer`,
+  `const_pointer`, `get_allocator()` and constructors taking the allocator (empty, copy, move, initializer list,
+  range, count); `ordered_set::key_type`, `hash_function()` and `key_eq()` of `ordered_set`/`ordered_map`.
+- `operator<=>` (C++20) / `<`, `<=`, `>`, `>=` (C++17) of `ordered_set`, `ordered_map` and `bimap`: lexicographical
+  comparison in insertion order.
+- `MSTD_ENABLE_ALIGNED_TYPES` (CMake option, component `aligned_types`): 16-byte alignment of `vec`/`mat`/`quat` with
+  size multiple of 16 bytes, 128-bit `mstd::ldg` loads in CUDA/HIP.
+- `MSTD_ENABLE_SANITIZERS`, `MSTD_BUILD_FUZZERS` (libFuzzer targets of number parsing and containers) and
+  `MSTD_BUILD_BENCHMARKS` (Google Benchmark); CI jobs for sanitizers, fuzzing, aligned types and benchmarks, release
+  workflow publishing packages for `vX.Y.Z` tags.
+- Tests: memory layout, constexpr, edge sizes (`mat<1, 1>`), projections, CUDA kernels, modules, regressions of fixed
+  bugs; GitHub Actions: GCC, Clang, Apple Clang, MSVC, clang-cl × C++17/20/23, modules, CUDA, install, clang-tidy,
+  clang-format, coverage and documentation deploy to GitHub Pages.
+
+### Fixed
+
+- `add_overflow`, `sub_overflow`, `mul_overflow` and `div_overflow` take the operands by value: GCC 13.2 reported an
+  overflow when the result was also an operand (`mul_overflow(res, 10, res)`), so `strtonum` failed for the maximal
+  values of types (e.g. `"0xFFFF"` into `uint16_t`).
+- `config.hpp` did not compile with the traditional MSVC preprocessor (C1112, more than 127 macro parameters), it is
+  used e.g. by the dependency scan of modules.
+- C++ modules with GCC: `std::hash` and `fmt::formatter` of `vec`/`mat`/`quat` are defined in the module purview
+  (`<mstd/vec_specializations.hpp>`, ...), GCC discards them in the global module fragment; `trim` uses loops
+  (`std::find_if` crashed GCC 14 in modules).
+- Modules with MSVC (C5244, `#include` in the purview).
+- `function_view` with a `noexcept` signature could not be created from an lvalue (e.g. a variable) of a `noexcept`
+  function pointer.
+- Tests: floats are compared with a tolerance (`EXPECT_FLOAT_NEAR`), results of Apple libm differ by a few ULPs.
+- Tests: precompiled header of the C++ tests with GCC when HIP (Clang) is enabled, `quat` test compared a rounding
+  error (`7.6e-9` with Apple libm) with exactly 0, MSVC warning C4756 of constant float overflow.
+- `mstd_assert` in C++17 with clang-cl used `__FUNCSIG__` (`-Wlanguage-extension-token` with `-Wpedantic`), Clang
+  uses `__PRETTY_FUNCTION__` now.
+- Library did not compile with GCC/Clang (`function_view` with `nullptr_t`, missing includes, `memset` on non-trivial
+  type, `fmt/chrono.h` include) and with MSVC without `/Zc:__cplusplus` (C++ version check).
+- CMake forced `-Werror`, `/WX`, `-static`, `-flto`, `/fp:fast`, precompiled headers and coverage flags on users of the
+  library; installed package exported source include directories; package config was not found on Linux.
+- `mul_overflow` gave wrong results for negative numbers, all overflow functions work for mixed signed/unsigned types.
+- `mat`: wrong 4×4 determinant (wrong element checked), reading past the end of the table in pointer constructors,
+  wrong width of cells in `operator<<`, sub-matrix functions made `mat<1, N>` impossible to use.
+- `vec::angle_between` returned NaN for (almost) parallel vectors, `is_normalized` compared floats exactly.
+- `bimap::insert` threw when the new pair conflicted with two different pairs, `operator[]` did not compile for
+  different key and value types, `ordered_bimap` did not compile with clang < 19.
+- `stable_vector::resize` (shrinking) and `insert(value, count)` with many free slots overflowed indexes,
+  `insert_at(iterator, value, count)` did not compile.
+- `ordered_set::emplace` added duplicates.
+- `event_handler` moved the same arguments into every callback.
+- `function_view` could not be created from a const functor or const object pointer.
+- `mstd_assert` and `MSTD_*_ASSERT_BASE` needed `__VA_OPT__` (do not work in C++17 MSVC), `MSTD_LOG_ASSERT_BASE`
+  was a bare `if` (dangling `else`); `<filesystem>` is not needed anymore.
+- `clear_terminal` used `system()` on Linux/macOS (now ANSI escape codes), `get_terminal_size` returned garbage when
+  the output is not a terminal, `Windows.h` macros defined by the user were undefined.
+- Namespace scope `static` constants were changed to `inline constexpr` (one definition in every translation unit,
+  required by modules).
+- `stable_vector::insert_at` on a free id after other inserts corrupted the id table (found by fuzzing), a smaller id
+  than `size()` underflowed the number of new ids.
+- `ordered_set`/`ordered_map`/`bimap` `erase` (and `insert` of an existing element) used a reference to the erased
+  element after it was destroyed, e.g. `map.erase(map.begin()->first)`; existing elements are moved without
+  reallocation now.
+- `function_view` could not be called with lvalue arguments of by-value parameters and could not be created from a
+  function pointer variable.
+- `ordered_map::at` did not compile (missing `<mstd/assert.hpp>` include).
+- `function_traits` of `volatile && noexcept` member function pointers derived from itself (missing traits).
+- `stable_vector::empty_slots()` was `constexpr` in C++17 although it calls non-constexpr functions.
+- `.clang-tidy` was not valid YAML (checks were ignored) and clang-tidy was attached to an INTERFACE target, so it never
+  ran.
