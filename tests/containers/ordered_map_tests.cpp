@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
+#include <mstd/hash.hpp>
 #include <mstd/ordered_map.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	class OrderedMapTest : public ::testing::Test {
@@ -15,9 +16,9 @@ namespace mstd::test {
 
 	TEST_F(OrderedMapTest, InitializerListConstructor) {
 		mstd::ordered_map<std::string, int> m = {
-			{ "one",	 1 },
-			  { "two",   2 },
-			{ "three", 3 }
+			{ "one",   1 },
+			 { "two",	2 },
+			  { "three", 3 }
 		};
 		EXPECT_EQ(m.size(), 3);
 		EXPECT_EQ(m["one"], 1);
@@ -38,8 +39,8 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, InsertExistingKeyMovesElement) {
 		map = {
 			{ "A", 1 },
-			{ "B", 2 },
-			{ "C", 3 }
+			   { "B", 2 },
+			  { "C", 3 }
 		};
 
 		map.insert(map.end(), { "A", 10 });
@@ -65,8 +66,8 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, EraseKey) {
 		map = {
 			{ "X", 10 },
-			 { "Y", 20 },
-			  { "Z", 30 }
+			{ "Y", 20 },
+			{ "Z", 30 }
 		};
 		map.erase("Y");
 
@@ -94,15 +95,15 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, EqualityOperator) {
 		mstd::ordered_map<int, int> m1 = {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 		mstd::ordered_map<int, int> m2 = {
 			{ 1, 10 },
-			   { 2, 20 }
+			  { 2, 20 }
 		};
 		mstd::ordered_map<int, int> m3 = {
 			{ 2, 20 },
-			   { 1, 10 }
+			  { 1, 10 }
 		};
 
 		EXPECT_EQ(m1, m2);
@@ -112,7 +113,7 @@ namespace mstd::test {
 	TEST_F(OrderedMapTest, ClearRemovesAll) {
 		map = {
 			{ "A", 1 },
-			{ "B", 2 }
+			   { "B", 2 }
 		};
 		map.clear();
 		EXPECT_TRUE(map.empty());
@@ -120,25 +121,28 @@ namespace mstd::test {
 		EXPECT_FALSE(map.contains("A"));
 	}
 
-	class NonCopyableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonCopyableValue {
+		public:
+			int value = 0;
 
-		explicit NonCopyableValue(const int val) : value(val) {}
+			explicit NonCopyableValue(const int val) : value(val) {}
 
-		NonCopyableValue(const NonCopyableValue&)			 = delete;
-		NonCopyableValue(NonCopyableValue&&)				 = default;
-		~NonCopyableValue()									 = default;
+			NonCopyableValue(const NonCopyableValue&)			 = delete;
+			NonCopyableValue(NonCopyableValue&&)				 = default;
+			~NonCopyableValue()									 = default;
 
-		NonCopyableValue& operator=(const NonCopyableValue&) = delete;
-		NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
+			NonCopyableValue& operator=(const NonCopyableValue&) = delete;
+			NonCopyableValue& operator=(NonCopyableValue&&)		 = default;
 
-		[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonCopyableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonCopyableValue> {
+struct std::hash<mstd::test::NonCopyableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonCopyableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -222,7 +226,7 @@ namespace mstd::test {
 
 		// CONTAINS
 		{
-			auto test = NonCopyableValue(1);
+			auto test	= NonCopyableValue(1);
 			std::ignore = valueContainer.contains(NonCopyableValue(2));
 			std::ignore = valueContainer.contains(test);
 			std::ignore = valueContainer.contains(std::move(test));
@@ -230,32 +234,35 @@ namespace mstd::test {
 
 		// FIND
 		{
-			auto test = NonCopyableValue(1);
+			auto test	= NonCopyableValue(1);
 			std::ignore = valueContainer.find(NonCopyableValue(2));
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));
 		}
 	}
 
-	class NonMovableValue {
-	public:
-		int value = 0;
+	// internal linkage: other test files define a different type with the same name
+	namespace {
+		class NonMovableValue {
+		public:
+			int value = 0;
 
-		explicit NonMovableValue(const int val) : value(val) {}
+			explicit NonMovableValue(const int val) : value(val) {}
 
-		NonMovableValue(const NonMovableValue&)			   = default;
-		NonMovableValue(NonMovableValue&&)				   = delete;
-		~NonMovableValue()								   = default;
+			NonMovableValue(const NonMovableValue&)			   = default;
+			NonMovableValue(NonMovableValue&&)				   = delete;
+			~NonMovableValue()								   = default;
 
-		NonMovableValue& operator=(const NonMovableValue&) = default;
-		NonMovableValue& operator=(NonMovableValue&&)	   = delete;
+			NonMovableValue& operator=(const NonMovableValue&) = default;
+			NonMovableValue& operator=(NonMovableValue&&)	   = delete;
 
-		[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
-	};
+			[[nodiscard]] bool operator==(const NonMovableValue& other) const { return value == other.value; }
+		};
+	} // namespace
 } // namespace mstd::test
 
 template<>
-struct ::std::hash<mstd::test::NonMovableValue> {
+struct std::hash<mstd::test::NonMovableValue> {
 	[[nodiscard]] size_t operator()(const mstd::test::NonMovableValue& val) const noexcept {
 		return ::std::hash<int>()(val.value);
 	}
@@ -331,7 +338,7 @@ namespace mstd::test {
 
 		// CONTAINS
 		{
-			auto test = NonMovableValue(1);
+			auto test	= NonMovableValue(1);
 			std::ignore = valueContainer.contains(NonMovableValue(2));
 			std::ignore = valueContainer.contains(test);
 			std::ignore = valueContainer.contains(std::move(test));
@@ -347,10 +354,65 @@ namespace mstd::test {
 
 		// FIND
 		{
-			auto test = NonMovableValue(1);
+			auto test	= NonMovableValue(1);
 			std::ignore = valueContainer.find(NonMovableValue(2));
 			std::ignore = valueContainer.find(test);
 			std::ignore = valueContainer.find(std::move(test));
 		}
+	}
+
+	// erase gets a reference to the key of the erased pair itself
+	TEST(OrderedMapRegressionTest, EraseByOwnKeyReference) {
+		ordered_map<std::string, int> map = {
+			{ "a", 1 },
+			   { "b", 2 },
+			  { "c", 3 }
+		};
+		map.erase(map.begin()->first);
+		map.erase(std::prev(map.end())->first);
+		ASSERT_EQ(map.size(), 1);
+		EXPECT_EQ(map.at("b"), 2);
+		EXPECT_EQ(std::as_const(map)["b"], 2);
+	}
+
+#if _MSTD_HAS_GENERIC_UNORDERED_LOOKUP
+	// with a transparent hash the lookup does not create a temporary std::string
+	TEST(OrderedMapHeterogeneousTest, StringViewLookup) {
+		using map_type = ordered_map<std::string, int, string_hash, std::equal_to<>>;
+		static_assert(has_transparent_lookup_v<std::unordered_map<std::string, size_t, string_hash, std::equal_to<>>>);
+
+		map_type map = {
+			{ "a", 1 },
+			   { "b", 2 }
+		};
+		const std::string_view key = "b";
+		EXPECT_TRUE(map.contains(key));
+		EXPECT_EQ(map.at(key), 2);
+		EXPECT_EQ(map.find(key)->second, 2);
+		EXPECT_EQ(std::as_const(map).find(std::string_view("c")), map.cend());
+		map.erase(std::string_view("a"));
+		EXPECT_EQ(map.size(), 1);
+		EXPECT_FALSE(map.contains(std::string_view("a")));
+	}
+#endif
+
+	TEST(OrderedMapComparisonTest, Lexicographical) {
+		const ordered_map<int, int> a = {
+			{ 1, 1 },
+			 { 2, 2 }
+		};
+		const ordered_map<int, int> b = {
+			{ 1, 1 },
+			 { 2, 3 }
+		};
+		const ordered_map<int, int> c = {
+			{ 2, 2 },
+			 { 1, 1 }
+		};
+		EXPECT_TRUE(a < b);
+		EXPECT_TRUE(b < c);
+		EXPECT_TRUE(c > a);
+		EXPECT_TRUE(a <= a);
+		EXPECT_FALSE(a < a);
 	}
 } // namespace mstd::test

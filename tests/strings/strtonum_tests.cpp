@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
+#include <limits>
 #include <mstd/strtonum.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	TEST(StrNumTest, HexadecimalParsing) {
@@ -9,8 +10,10 @@ namespace mstd::test {
 		EXPECT_EQ(val, 31);
 
 		uint16_t uval = 0;
-		EXPECT_FALSE(strtounum("0xFFFF", uval));
-		EXPECT_EQ(uval, 0);
+		EXPECT_TRUE(strtounum("0xFFFF", uval));
+		EXPECT_EQ(uval, 65'535);
+		EXPECT_FALSE(strtounum("0x10000", uval));
+		EXPECT_EQ(uval, 65'535);
 
 		EXPECT_TRUE(strtonum("0xabc", val));
 		EXPECT_EQ(val, 2748);
@@ -79,5 +82,48 @@ namespace mstd::test {
 		EXPECT_FALSE(strtonum("0x", ival));
 		EXPECT_FALSE(strtonum("abc", ival));
 		EXPECT_FALSE(strtonum("", ival));
+	}
+
+	TEST(StrNumTest, LimitsOfTypes) {
+		uint32_t u32 = 0;
+		EXPECT_TRUE(strtounum("0xFFFFFFFF", u32));
+		EXPECT_EQ(u32, 0xFFFF'FFFFu);
+		EXPECT_FALSE(strtounum("0x100000000", u32));
+		EXPECT_TRUE(strtounum("0c37777777777", u32));
+		EXPECT_EQ(u32, 0xFFFF'FFFFu);
+		EXPECT_FALSE(strtounum("-1", u32));
+
+		int8_t i8 = 0;
+		EXPECT_TRUE(strtonum("-128", i8));
+		EXPECT_EQ(i8, -128);
+		EXPECT_TRUE(strtonum("127", i8));
+		EXPECT_EQ(i8, 127);
+		EXPECT_FALSE(strtonum("128", i8));
+		EXPECT_FALSE(strtonum("-129", i8));
+		EXPECT_TRUE(strtonum("0x7F", i8));
+		EXPECT_EQ(i8, 127);
+
+		int64_t i64 = 0;
+		EXPECT_TRUE(strtonum("-9223372036854775808", i64));
+		EXPECT_EQ(i64, std::numeric_limits<int64_t>::min());
+		EXPECT_FALSE(strtonum("9223372036854775808", i64));
+	}
+
+	TEST(StrFPTest, FractionOnlyAndInvalid) {
+		double val = 0.0;
+		EXPECT_TRUE(strtofp(".5", val));
+		EXPECT_DOUBLE_EQ(val, 0.5);
+		EXPECT_TRUE(strtofp("-+-42", val));
+		EXPECT_DOUBLE_EQ(val, 42.0);
+		EXPECT_FALSE(strtofp("5.", val));
+		EXPECT_FALSE(strtofp("1.2.3", val));
+		EXPECT_FALSE(strtofp("1e5", val));
+		EXPECT_DOUBLE_EQ(val, 42.0); // value is not changed on failure
+#if _MSTD_HAS_CXX20
+		static_assert([] {
+			int num = 0;
+			return strtonum("-0x10", num) == false && strtonum("-16", num) && num == -16;
+		}());
+#endif
 	}
 } // namespace mstd::test

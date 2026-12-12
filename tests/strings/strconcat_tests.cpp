@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/strconcat.hpp>
+#include <pch.hpp>
 
 namespace mstd::test {
 	TEST(StringConcatTest, ConcatToExistingString) {

@@ -1,0 +1,47 @@
+name: Release
+
+# push a tag vX.Y.Z (the same version as in CMakeLists.txt, config.hpp and CHANGELOG.md) to publish a GitHub release
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          CMAKE_VERSION=$(sed -nE 's/^\s*VERSION ([0-9]+\.[0-9]+\.[0-9]+)\s*$/\1/p' CMakeLists.txt | head -1)
+          part() { sed -nE "s/.*#define MSTD_VERSION_$1 +([0-9]+).*/\1/p" src/include/main/mstd/config.hpp; }
+          HEADER_VERSION="$(part MAJOR).$(part MINOR).$(part PATCH)"
+          echo "tag: $VERSION, CMakeLists.txt: $CMAKE_VERSION, config.hpp: $HEADER_VERSION"
+          if [ "$VERSION" != "$CMAKE_VERSION" ] || [ "$VERSION" != "$HEADER_VERSION" ]; then
+            echo "::error::Tag version differs from CMakeLists.txt or config.hpp"; exit 1
+          fi
+          grep -qx "## $VERSION" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $VERSION' section"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libfmt-dev
+      # header-only package: headers and CMake config (fmt is a dependency, it is not bundled)
+      - name: Package
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMSTD_BUILD_TESTS=OFF -DMSTD_INSTALL=ON \
+            -DMSTD_FMT_EXTERNAL=ON -DMSTD_ENABLE_CLANG_FORMAT=OFF
+          cmake --install build --prefix "mstd-$VERSION"
+          cp LICENSE README.md CHANGELOG.md "mstd-$VERSION/"
+          tar -czf "mstd-$VERSION.tar.gz" "mstd-$VERSION"
+          zip -qr "mstd-$VERSION.zip" "mstd-$VERSION"
+      - name: Release notes
+        run: awk -v header="## $VERSION" '$0 == header { found = 1; next } found && /^## / { exit } found' CHANGELOG.md > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: mstd ${{ env.VERSION }}
+          body_path: notes.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            mstd-${{ env.VERSION }}.tar.gz
+            mstd-${{ env.VERSION }}.zip

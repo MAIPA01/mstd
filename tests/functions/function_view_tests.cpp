@@ -17,6 +17,8 @@ namespace mstd::tests {
 		int mem_volatile(const int x) const volatile { return val + x; }
 
 		int mem_ref(const int x) const& { return val + x; }
+
+		int mem_mutable(const int x) { return val += x; }
 	};
 
 	TEST(FunctionViewTest, FreeFunction) {
@@ -65,15 +67,56 @@ namespace mstd::tests {
 		m.val	  = 50;
 
 		using Sig = int(int);
-		auto pair = std::make_pair(&m, &Mock::mem_const);
 
-		function_view<Sig> fv(pair);
+		function_view<Sig> fv(member<&Mock::mem_const>, &m);
 		EXPECT_EQ(fv(10), 60);
 
-		fv	  = pair;
+		const Mock& constMock = m;
+		fv					  = function_view<Sig>(member<&Mock::mem_const>, &constMock);
 
-		m.val = 100;
+		m.val				  = 100;
 		EXPECT_EQ(fv(10), 110);
+
+		// the member function is a template argument: a different object or function is a different view
+		Mock other;
+		EXPECT_TRUE(fv == function_view<Sig>(member<&Mock::mem_const>, &m));
+		EXPECT_FALSE(fv == function_view<Sig>(member<&Mock::mem_const>, &other));
+		// a member function with other code: MSVC (/OPT:ICF) merges functions with identical code (like mem_const and
+		// mem_ref), then their views compare equal
+		EXPECT_FALSE(fv == function_view<Sig>(member<&Mock::mem_mutable>, &m));
+	}
+
+	TEST(FunctionViewTest, MakeFunctionView) {
+		Mock m;
+		m.val				  = 5;
+
+		// member functions, the signature is deduced without cv/ref qualifiers but with noexcept
+		const auto memberView = make_function_view<&Mock::mem_const>(&m);
+		static_assert(std::is_same_v<decltype(memberView), const function_view<int(int)>>);
+		EXPECT_EQ(memberView(1), 6);
+
+		const auto memberNoexcept = make_function_view<&Mock::mem_noexcept>(&m);
+		static_assert(std::is_same_v<decltype(memberNoexcept), const function_view<int(int) noexcept>>);
+		EXPECT_EQ(memberNoexcept(2), 7);
+
+		// free functions: pointer, reference and compile-time
+		const auto freeView = make_function_view(free_func);
+		static_assert(std::is_same_v<decltype(freeView), const function_view<int(int)>>);
+		EXPECT_EQ(freeView(3), 6);
+		EXPECT_EQ(make_function_view(&free_func_noexcept)(4), 8);
+		auto* const noexceptPtr								   = &free_func_noexcept;
+		const function_view<int(int) noexcept> fromNoexceptPtr = noexceptPtr; // lvalue of a noexcept pointer
+		EXPECT_EQ(fromNoexceptPtr(1), 2);
+		static_assert(std::is_same_v<decltype(make_function_view<&free_func_noexcept>()), function_view<int(int) noexcept>>);
+		EXPECT_EQ(make_function_view<&free_func>()(5), 10);
+
+		// functors (they have to outlive the view, temporaries are deleted)
+		int offset			  = 1;
+		auto lambda			  = [&offset](const int x) { return x + offset; };
+		const auto lambdaView = make_function_view(lambda);
+		static_assert(std::is_same_v<decltype(lambdaView), const function_view<int(int)>>);
+		offset = 10;
+		EXPECT_EQ(lambdaView(1), 11);
 	}
 
 	TEST(FunctionViewTest, CopyAndMoveSemantics) {
@@ -102,14 +145,67 @@ namespace mstd::tests {
 
 	TEST(FunctionViewTest, ConstAndVolatileValidation) {
 		using ValidSig	  = int(int);
-		using InvalidSig  = int(int) const;
+		using ConstSig	  = int(int) const;
 		using VolatileSig = int(int) volatile;
 
 		static_assert(utils::is_valid_function_view_function_v<ValidSig>);
-		static_assert(!utils::is_valid_function_view_function_v<InvalidSig>,
-		  "function_view should not allow const-qualified function types as its template argument");
+		static_assert(utils::is_valid_function_view_function_v<ConstSig>,
+		  "const signatures are allowed (like std::function_ref)");
 		static_assert(!utils::is_valid_function_view_function_v<VolatileSig>,
 		  "function_view should not allow volitale-qualified function types as its template argument");
+	}
+
+	// a const signature calls the functor or parent as const (like std::function_ref)
+	TEST(FunctionViewTest, ConstSignature) {
+		using ConstView = function_view<int(int) const>;
+
+		int calls		= 0;
+		auto counter	= [&calls](const int x) { return x + ++calls; }; // const operator()
+		auto mutableFn	= [calls](const int x) mutable { return x + ++calls; };
+		static_assert(std::is_constructible_v<ConstView, decltype(counter)&>);
+		static_assert(!std::is_constructible_v<ConstView, decltype(mutableFn)&>);
+		static_assert(std::is_constructible_v<function_view<int(int)>, decltype(mutableFn)&>);
+
+		const ConstView view = counter;
+		EXPECT_EQ(view(1), 2);
+
+		Mock m;
+		m.val = 1;
+		static_assert(std::is_constructible_v<ConstView, member_t<&Mock::mem_const>, Mock*>);
+		static_assert(!std::is_constructible_v<ConstView, member_t<&Mock::mem_mutable>, Mock*>); // not const
+		EXPECT_EQ(ConstView(member<&Mock::mem_const>, m)(1), 2);
+		EXPECT_EQ(ConstView(free_func)(2), 4);
+	}
+
+	TEST(FunctionViewTest, FunctionRefConstructors) {
+		Mock m;
+		m.val = 3;
+
+		// parent by reference, temporaries are not allowed
+		const function_view<int(int)> byReference(member<&Mock::mem_const>, m);
+		EXPECT_EQ(byReference(1), 4);
+		static_assert(!std::is_constructible_v<function_view<int(int)>, member_t<&Mock::mem_const>, Mock&&>);
+
+		// free function known at compile time
+		const function_view<int(int)> constant(member<&free_func>);
+		EXPECT_EQ(constant(2), 4);
+
+		// deduction guides
+		function_view fromPointer(&free_func_noexcept);
+		static_assert(std::is_same_v<decltype(fromPointer), function_view<int(int) noexcept>>);
+		function_view fromConstant(member<&free_func>);
+		static_assert(std::is_same_v<decltype(fromConstant), function_view<int(int)>>);
+		function_view fromMember(member<&Mock::mem_noexcept>, &m);
+		static_assert(std::is_same_v<decltype(fromMember), function_view<int(int) noexcept>>);
+		function_view fromMemberReference(member<&Mock::mem_const>, m);
+		static_assert(std::is_same_v<decltype(fromMemberReference), function_view<int(int)>>);
+		EXPECT_EQ(fromMember(1), 4);
+
+		// null function pointer: empty view (like std::function)
+		int (*nullFunc)(int) = nullptr;
+		const function_view<int(int)> empty(nullFunc);
+		EXPECT_FALSE(empty);
+		static_assert(!std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is not explicit");
 	}
 
 	TEST(FunctionViewTest, MemberFunctionNoexceptValidation) {
@@ -130,8 +226,8 @@ namespace mstd::tests {
 
 		int function(const int x) const { return x + a; }
 
-		void set_function(SaveFunctionViewMock& mock) {
-			mock.saved_func = std::make_pair(this, &SetSelfFunctionViewMock::function);
+		void set_function(SaveFunctionViewMock& mock) const {
+			mock.saved_func = make_function_view<&SetSelfFunctionViewMock::function>(this);
 		}
 	};
 
@@ -158,19 +254,19 @@ namespace mstd::tests {
 
 		Mock mo;
 		mo.val = 10;
-		{ m.saved_func = std::make_pair(&mo, &Mock::mem_const); }
+		{ m.saved_func = make_function_view<&Mock::mem_const>(&mo); }
 
 		{
 			ASSERT_TRUE(m.saved_func == m.saved_func);
-			ASSERT_TRUE(m.saved_func == std::make_pair(&mo, &Mock::mem_const));
+			ASSERT_TRUE(m.saved_func == make_function_view<&Mock::mem_const>(&mo));
 			ASSERT_EQ(m.saved_func(1), 11);
 		}
 
-		{ m.saved_func = mstd::function_view<int(int)>(&mo, &Mock::mem_const); }
+		{ m.saved_func = mstd::function_view<int(int)>(member<&Mock::mem_const>, &mo); }
 
 		{
 			ASSERT_TRUE(m.saved_func == m.saved_func);
-			ASSERT_TRUE(m.saved_func == mstd::function_view<int(int)>(&mo, &Mock::mem_const));
+			ASSERT_TRUE(m.saved_func == mstd::function_view<int(int)>(member<&Mock::mem_const>, &mo));
 			ASSERT_EQ(m.saved_func(1), 11);
 		}
 
@@ -179,8 +275,43 @@ namespace mstd::tests {
 
 		{
 			ASSERT_TRUE(m.saved_func == m.saved_func);
-			ASSERT_TRUE(m.saved_func == std::make_pair(&s, &SetSelfFunctionViewMock::function));
+			ASSERT_TRUE(m.saved_func == make_function_view<&SetSelfFunctionViewMock::function>(&s));
 			ASSERT_EQ(m.saved_func(1), 1);
 		}
+	}
+
+	TEST(FunctionViewTest, IsSmallAndTriviallyCopyable) {
+		// function or object pointer + invoker (member functions are template arguments), no virtual table
+		static_assert(sizeof(mstd::function_view<void()>) == 2 * sizeof(void*));
+		static_assert(std::is_trivially_copy_constructible_v<mstd::function_view<int(int)>>);
+
+		const auto twice						 = [](const int value) { return value * 2; };
+		const mstd::function_view<int(int)> view = twice;
+		const auto copy							 = view;
+		EXPECT_EQ(copy(21), 42);
+		EXPECT_TRUE(copy == view);
+		EXPECT_FALSE(mstd::function_view<int(int)>() == view);
+	}
+
+	// regressions: lvalue arguments, function pointer variables and reference parameters
+	TEST(FunctionViewRegressionTest, ArgumentsAndPointers) {
+		int (*ptr)(int)							 = &free_func;
+		const mstd::function_view<int(int)> view = ptr;
+		int value								 = 4;
+		EXPECT_EQ(view(value), 8);
+		EXPECT_EQ(view.invoke(value), 8);
+
+		mstd::function_view<int(int)> assigned;
+		assigned = ptr;
+		EXPECT_EQ(assigned(3), 6);
+
+		const auto increment						  = [](int& x) { ++x; };
+		const mstd::function_view<void(int&)> refView = increment;
+		refView(value);
+		EXPECT_EQ(value, 5);
+
+		const auto take											  = [](std::string&& str) { return str.size(); };
+		const mstd::function_view<size_t(std::string&&)> moveView = take;
+		EXPECT_EQ(moveView(std::string("abc")), 3);
 	}
 } // namespace mstd::tests

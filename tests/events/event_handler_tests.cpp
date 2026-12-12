@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
-#include <pch.hpp>
 #include <mstd/event_handler.hpp>
+#include <pch.hpp>
+#include <vector>
 
 namespace mstd::test {
 	TEST(EVENTS_EVENT_HANDLER, BASIC_INVOKE) {
@@ -16,8 +17,8 @@ namespace mstd::test {
 
 	TEST(EVENTS_EVENT_HANDLER, ARGUMENT_PASSING) {
 		mstd::event_handler<int, std::string> handler;
-		int received_int		 = 0;
-		std::string received_str = "";
+		int received_int = 0;
+		std::string received_str;
 
 		handler.add_callback([&](const int i, const std::string& s) {
 			received_int = i;
@@ -65,7 +66,7 @@ namespace mstd::test {
 
 	TEST(EVENTS_EVENT_HANDLER, REMOVE_AND_CLEAR) {
 		mstd::method_event_handler handler;
-		const auto id = handler += []() {};
+		const auto id = handler += [] {};
 
 		EXPECT_TRUE(handler.remove_callback(id));
 
@@ -78,5 +79,18 @@ namespace mstd::test {
 		handler.remove_all_callbacks();
 		handler();
 		EXPECT_EQ(counter, 0);
+	}
+
+	TEST(EVENTS_EVENT_HANDLER, EVERY_CALLBACK_GETS_OWN_ARGUMENTS) {
+		mstd::event_handler<std::string> handler;
+		std::vector<std::string> received;
+
+			for (size_t i = 0; i != 3; ++i) {
+				handler += [&received](std::string&& value) { received.push_back(std::move(value)); };
+			}
+
+		handler(std::string("event"));
+		ASSERT_EQ(received.size(), 3);
+			for (const auto& value : received) { EXPECT_EQ(value, "event"); }
 	}
 } // namespace mstd::test
