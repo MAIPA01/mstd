@@ -392,7 +392,8 @@ namespace mstd {
 			/// @brief True if the view is empty.
 			[[nodiscard]] bool operator!() const noexcept { return _invoker == nullptr; }
 
-			/// @brief True if both views store the same callable.
+			/// @brief True if both views store the same callable (MSVC /OPT:ICF merges functions with identical code, then
+			/// views of such different functions compare equal too).
 			[[nodiscard]] bool operator==(const base_function_view& other) const noexcept {
 					if (_invoker != other._invoker) { return false; }
 

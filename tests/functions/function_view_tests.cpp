@@ -81,7 +81,9 @@ namespace mstd::tests {
 		Mock other;
 		EXPECT_TRUE(fv == function_view<Sig>(member<&Mock::mem_const>, &m));
 		EXPECT_FALSE(fv == function_view<Sig>(member<&Mock::mem_const>, &other));
-		EXPECT_FALSE(fv == function_view<Sig>(member<&Mock::mem_ref>, &m));
+		// a member function with other code: MSVC (/OPT:ICF) merges functions with identical code (like mem_const and
+		// mem_ref), then their views compare equal
+		EXPECT_FALSE(fv == function_view<Sig>(member<&Mock::mem_mutable>, &m));
 	}
 
 	TEST(FunctionViewTest, MakeFunctionView) {
