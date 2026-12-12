@@ -13,9 +13,11 @@
 
 	#include <mstd/config.hpp>
 
+	#include <cassert>
 	#include <cstddef>
 	#include <cstring>
 	#include <functional>
+	#include <memory>
 	#include <tuple>
 	#include <type_traits>
 	#include <utility>

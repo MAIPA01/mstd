@@ -74,6 +74,14 @@ the same major version - `SameMajorVersion`).
   `std::string_view` is looked up without creating a `std::string`. `ordered_set`/`ordered_map` have `Hash` and
   `KeyEqual` template parameters (`std::unordered_map` needs C++20 for it, `std::map` with `std::less<>` works in
   C++17); `bimap<K, V, std::less<>, std::less<>>` looks up both keys and values heterogeneously in C++17.
+- `function_view` like `std::function_ref`: const signatures (`function_view<int(int) const>` calls the functor or the
+  parent as const and accepts only a const `operator()` or a const member function), the parent of a member function
+  by reference (`function_view<int(int)>(mstd::member<&type::function>, object)`, temporaries are not allowed), a free
+  function known at compile time (`function_view<int(int)>(mstd::member<&function>)`) and deduction guides
+  (`function_view view(&function)`, `function_view view(mstd::member<&type::function>, object)`).
+- `function_view::get_function<FreeFunc>()` (the stored free function, nullptr for other callables) and
+  `get_parent<Parent>()` (the parent of the stored member function, only as const for a const member function); calling
+  an empty view or a null parent asserts in debug builds (`assert`, `mstd_assert` uses `function_view` itself).
 - `mstd::make_function_view` deduces the signature: `make_function_view(function)`, `make_function_view(functor)`,
   `make_function_view<&function>()` and `make_function_view<&type::function>(&object)` (without cv and ref qualifiers,
   with `noexcept`).

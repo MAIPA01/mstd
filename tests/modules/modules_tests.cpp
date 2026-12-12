@@ -48,5 +48,22 @@ namespace mstd::test {
 		handler(5);
 		EXPECT_EQ(sum, 5);
 		static_assert(is_same_function_v<void (*)(int), void(int)>);
+
+		// member functions as template arguments and deduction guides through the module
+		struct counter {
+			int value = 1;
+
+			int add(const int x) const { return value + x; }
+		} c;
+
+#if defined(__GNUC__) && !defined(__clang__)
+		// GCC (14) does not find deduction guides of class templates merged from the global module fragments
+		const function_view<int(int)> view(member<&counter::add>, c);
+#else
+		function_view view(member<&counter::add>, c);
+		static_assert(std::is_same_v<decltype(view), function_view<int(int)> >);
+#endif
+		EXPECT_EQ(view(2), 3);
+		EXPECT_EQ(make_function_view<&counter::add>(&c).get_parent<const counter>(), &c);
 	}
 } // namespace mstd::test

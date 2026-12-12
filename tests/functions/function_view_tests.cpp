@@ -17,6 +17,8 @@ namespace mstd::tests {
 		int mem_volatile(const int x) const volatile { return val + x; }
 
 		int mem_ref(const int x) const& { return val + x; }
+
+		int mem_mutable(const int x) { return val += x; }
 	};
 
 	TEST(FunctionViewTest, FreeFunction) {
@@ -141,14 +143,99 @@ namespace mstd::tests {
 
 	TEST(FunctionViewTest, ConstAndVolatileValidation) {
 		using ValidSig	  = int(int);
-		using InvalidSig  = int(int) const;
+		using ConstSig	  = int(int) const;
 		using VolatileSig = int(int) volatile;
 
 		static_assert(utils::is_valid_function_view_function_v<ValidSig>);
-		static_assert(!utils::is_valid_function_view_function_v<InvalidSig>,
-		  "function_view should not allow const-qualified function types as its template argument");
+		static_assert(utils::is_valid_function_view_function_v<ConstSig>,
+		  "const signatures are allowed (like std::function_ref)");
 		static_assert(!utils::is_valid_function_view_function_v<VolatileSig>,
 		  "function_view should not allow volitale-qualified function types as its template argument");
+	}
+
+	// a const signature calls the functor or parent as const (like std::function_ref)
+	TEST(FunctionViewTest, ConstSignature) {
+		using ConstView = function_view<int(int) const>;
+
+		int calls		= 0;
+		auto counter	= [&calls](const int x) { return x + ++calls; }; // const operator()
+		auto mutableFn	= [calls](const int x) mutable { return x + ++calls; };
+		static_assert(std::is_constructible_v<ConstView, decltype(counter)&>);
+		static_assert(!std::is_constructible_v<ConstView, decltype(mutableFn)&>);
+		static_assert(std::is_constructible_v<function_view<int(int)>, decltype(mutableFn)&>);
+
+		const ConstView view = counter;
+		EXPECT_EQ(view(1), 2);
+
+		Mock m;
+		m.val = 1;
+		static_assert(std::is_constructible_v<ConstView, member_t<&Mock::mem_const>, Mock*>);
+		static_assert(!std::is_constructible_v<ConstView, member_t<&Mock::mem_mutable>, Mock*>); // not const
+		EXPECT_EQ(ConstView(member<&Mock::mem_const>, m)(1), 2);
+		EXPECT_EQ(ConstView(free_func)(2), 4);
+	}
+
+	TEST(FunctionViewTest, FunctionRefConstructors) {
+		Mock m;
+		m.val = 3;
+
+		// parent by reference, temporaries are not allowed
+		const function_view<int(int)> byReference(member<&Mock::mem_const>, m);
+		EXPECT_EQ(byReference(1), 4);
+		static_assert(!std::is_constructible_v<function_view<int(int)>, member_t<&Mock::mem_const>, Mock&&>);
+
+		// free function known at compile time
+		const function_view<int(int)> constant(member<&free_func>);
+		EXPECT_EQ(constant(2), 4);
+
+		// deduction guides
+		function_view fromPointer(&free_func_noexcept);
+		static_assert(std::is_same_v<decltype(fromPointer), function_view<int(int) noexcept>>);
+		function_view fromConstant(member<&free_func>);
+		static_assert(std::is_same_v<decltype(fromConstant), function_view<int(int)>>);
+		function_view fromMember(member<&Mock::mem_noexcept>, &m);
+		static_assert(std::is_same_v<decltype(fromMember), function_view<int(int) noexcept>>);
+		function_view fromMemberReference(member<&Mock::mem_const>, m);
+		static_assert(std::is_same_v<decltype(fromMemberReference), function_view<int(int)>>);
+		EXPECT_EQ(fromMember(1), 4);
+
+		// null function pointer: empty view (like std::function)
+		int (*nullFunc)(int) = nullptr;
+		const function_view<int(int)> empty(nullFunc);
+		EXPECT_FALSE(empty);
+		static_assert(!std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is explicit");
+	}
+
+	TEST(FunctionViewTest, GetFunctionAndParent) {
+		Mock m;
+		auto lambda = [](const int x) { return x; };
+
+		const function_view<int(int)> freeView(free_func);
+		const function_view<int(int)> noexceptView(free_func_noexcept);
+		const function_view<int(int)> constantView(member<&free_func>);
+		const function_view<int(int)> memberView(member<&Mock::mem_const>, m);
+		const function_view<int(int)> functorView(lambda);
+		const function_view<int(int)> emptyView;
+
+		// free functions
+		EXPECT_EQ(freeView.get_function(), &free_func);
+		EXPECT_EQ(constantView.get_function(), &free_func);
+		EXPECT_EQ(noexceptView.get_function(), static_cast<int (*)(int)>(&free_func_noexcept));
+		EXPECT_EQ(noexceptView.get_function<int (*)(int) noexcept>(), &free_func_noexcept);
+		EXPECT_EQ(freeView.get_function<int (*)(int) noexcept>(), nullptr); // stored without noexcept
+		EXPECT_EQ(memberView.get_function(), nullptr);
+		EXPECT_EQ(functorView.get_function(), nullptr);
+		EXPECT_EQ(emptyView.get_function(), nullptr);
+
+		// parents of member functions (only const for a const member function)
+		EXPECT_EQ(memberView.get_parent(), static_cast<const void*>(&m));
+		EXPECT_EQ(memberView.get_parent<const Mock>(), &m);
+		EXPECT_EQ(memberView.get_parent<Mock>(), nullptr);
+		EXPECT_EQ(memberView.get_parent<const std::string>(), nullptr);
+		EXPECT_EQ(function_view<int(int)>(member<&Mock::mem_mutable>, m).get_parent<Mock>(), &m);
+		EXPECT_EQ(freeView.get_parent(), nullptr);
+		EXPECT_EQ(functorView.get_parent(), nullptr);
+		EXPECT_EQ(emptyView.get_parent(), nullptr);
 	}
 
 	TEST(FunctionViewTest, MemberFunctionNoexceptValidation) {

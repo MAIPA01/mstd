@@ -49,7 +49,9 @@ def public_names(clang):
                 update(child.get('loc'))
                 update(child.get('range', {}).get('begin'))
                 name, file = child.get('name'), current[0] or ''
-                if name and child.get('kind') not in ('NamespaceDecl', 'UsingDirectiveDecl') and str(INCLUDE) in file:
+                # deduction guides are exported with their class template
+                if (name and child.get('kind') not in ('NamespaceDecl', 'UsingDirectiveDecl') and str(INCLUDE) in file and
+                        not name.startswith('<')):
                     names[pathlib.Path(file).relative_to(INCLUDE).parts[0]].add(name)
             walk(child, not in_mstd and child.get('kind') == 'NamespaceDecl' and child.get('name') == 'mstd')
 
