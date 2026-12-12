@@ -203,7 +203,7 @@ namespace mstd::tests {
 		int (*nullFunc)(int) = nullptr;
 		const function_view<int(int)> empty(nullFunc);
 		EXPECT_FALSE(empty);
-		static_assert(std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is not explicit");
+		static_assert(!std::is_convertible_v<function_view<int(int)>, bool>, "operator bool is not explicit");
 	}
 
 	TEST(FunctionViewTest, GetFunctionAndParent) {
@@ -217,23 +217,22 @@ namespace mstd::tests {
 		const function_view<int(int)> functorView(lambda);
 		const function_view<int(int)> emptyView;
 
-		// free functions
+		// free functions of the signature of the view (also noexcept ones)
 		EXPECT_EQ(freeView.get_function(), &free_func);
 		EXPECT_EQ(constantView.get_function(), &free_func);
 		EXPECT_EQ(noexceptView.get_function(), static_cast<int (*)(int)>(&free_func_noexcept));
-		EXPECT_EQ(noexceptView.get_function<int (*)(int) noexcept>(), &free_func_noexcept);
-		EXPECT_EQ(freeView.get_function<int (*)(int) noexcept>(), nullptr); // stored without noexcept
+		static_assert(std::is_same_v<decltype(function_view<int(int) noexcept>().get_function()), int (*)(int) noexcept>);
+		static_assert(std::is_same_v<decltype(function_view<int(int) const>().get_function()), int (*)(int)>);
+		EXPECT_EQ(function_view<long(int)>(free_func).get_function(), nullptr); // int(int) stored in long(int)
 		EXPECT_EQ(memberView.get_function(), nullptr);
 		EXPECT_EQ(functorView.get_function(), nullptr);
 		EXPECT_EQ(emptyView.get_function(), nullptr);
 
-		// parents of member functions (only const for a const member function)
+		// parents of member functions
 		EXPECT_EQ(memberView.get_parent(), static_cast<const void*>(&m));
-		EXPECT_EQ(memberView.get_parent<const Mock>(), &m);
-		EXPECT_EQ(memberView.get_parent<Mock>(), nullptr);
-		EXPECT_EQ(memberView.get_parent<const std::string>(), nullptr);
-		EXPECT_EQ(function_view<int(int)>(member<&Mock::mem_mutable>, m).get_parent<Mock>(), &m);
+		EXPECT_EQ(function_view<int(int)>(member<&Mock::mem_mutable>, m).get_parent(), static_cast<const void*>(&m));
 		EXPECT_EQ(freeView.get_parent(), nullptr);
+		EXPECT_EQ(constantView.get_parent(), nullptr);
 		EXPECT_EQ(functorView.get_parent(), nullptr);
 		EXPECT_EQ(emptyView.get_parent(), nullptr);
 	}

@@ -64,6 +64,6 @@ namespace mstd::test {
 		static_assert(std::is_same_v<decltype(view), function_view<int(int)> >);
 #endif
 		EXPECT_EQ(view(2), 3);
-		EXPECT_EQ(make_function_view<&counter::add>(&c).get_parent<const counter>(), &c);
+		EXPECT_EQ(make_function_view<&counter::add>(&c).get_parent(), static_cast<const void*>(&c));
 	}
 } // namespace mstd::test

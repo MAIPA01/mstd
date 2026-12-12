@@ -191,7 +191,7 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 - **`function_view`**: Non-owning reference to a free function, functor or member function (2 pointers in size, like
   `std::function_ref` of C++26, also with `const` signatures), e.g.
   `function_view<int(int)>(mstd::member<&type::function>, object)` or `mstd::make_function_view(lambda)` (the signature
-  is deduced), `get_function()` and `get_parent<type>()` return what it stores.
+  is deduced), `get_function()` and `get_parent()` return what it stores.
 - **Management Utilities**:
     - `flags`: A class which represents multiple values of given flag-like enum
     - `id_manager`: Manager which helps with managing ids

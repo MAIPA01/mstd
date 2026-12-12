@@ -113,10 +113,6 @@ namespace mstd {
 		/// @brief Kind of the callable stored in a function_view.
 		enum class function_kind : unsigned char { free_function, member_function, functor };
 
-		/// @brief Unique address for every type T (type identifier without RTTI).
-		template<class T>
-		inline constexpr char type_id = 0;
-
 		/// @brief Implementation of function_view.
 		template<class, class, class>
 		struct base_function_view {};
@@ -181,32 +177,39 @@ namespace mstd {
 				_invoker_type invoke;
 				/// @brief Kind of the callable.
 				function_kind kind;
-				/// @brief type_id of the free function pointer, parent class or functor (without cv).
-				const void* type;
-				/// @brief True if the parent or functor is const.
-				bool isConst;
+				/// @brief True if a stored free function has the signature of the view (with or without noexcept).
+				bool hasSignature;
+
+				/// @brief Constructor (user-provided: MSVC warns about constant aggregates, C4268).
+				constexpr _operations(const _invoker_type invoke, const function_kind kind, const bool hasSignature) noexcept
+					: invoke(invoke), kind(kind), hasSignature(hasSignature) {}
 			};
+
+			/// @brief True if the free function FreeFunc has the signature of the view (with or without noexcept).
+			template<class FreeFunc>
+			static constexpr bool _has_signature_v =
+			  std::is_same_v<function_view_signature_t<FreeFunc>, function_view_signature_t<F>> ||
+			  std::is_same_v<typename add_noexcept<core_function_type_t<FreeFunc>, true>::type,
+				typename add_noexcept<core_function_type_t<F>, true>::type>;
 
 			/// @brief Operations of a free function pointer of type FreeFunc.
 			template<class FreeFunc>
-			static constexpr _operations _free_func_operations = { &_free_func_invoker<FreeFunc>, function_kind::free_function,
-				&type_id<FreeFunc>, false };
+			static constexpr _operations _free_func_operations { &_free_func_invoker<FreeFunc>, function_kind::free_function,
+				_has_signature_v<FreeFunc> };
 
 			/// @brief Operations of FreeFunc known at compile time.
 			template<auto FreeFunc>
-			static constexpr _operations _constant_func_operations = { &_constant_func_invoker<FreeFunc>,
-				function_kind::free_function, &type_id<decltype(FreeFunc)>, false };
+			static constexpr _operations _constant_func_operations { &_constant_func_invoker<FreeFunc>,
+				function_kind::free_function, _has_signature_v<decltype(FreeFunc)> };
 
 			/// @brief Operations of MemberFunc.
 			template<auto MemberFunc>
-			static constexpr _operations _member_func_operations = { &_member_func_invoker<MemberFunc>,
-				function_kind::member_function, &type_id<function_parent_t<decltype(MemberFunc)>>,
-				std::is_const_v<member_parent_t<MemberFunc>> };
+			static constexpr _operations _member_func_operations { &_member_func_invoker<MemberFunc>,
+				function_kind::member_function, false };
 
 			/// @brief Operations of Functor (const qualified for a const functor).
 			template<class Functor>
-			static constexpr _operations _functor_operations = { &_functor_invoker<Functor>, function_kind::functor,
-				&type_id<std::remove_cv_t<Functor>>, std::is_const_v<Functor> };
+			static constexpr _operations _functor_operations { &_functor_invoker<Functor>, function_kind::functor, false };
 
 			/// @brief Stored callable.
 			function_storage _storage {};
@@ -427,41 +430,31 @@ namespace mstd {
 			Ret operator()(Args... args) const noexcept(is_noexcept_function_v<F>) { return invoke(std::forward<Args>(args)...); }
 
 			/**
-			 * @brief Stored free function as FreeFunc (a function pointer type), nullptr if the view stores something else.
+			 * @brief Stored free function, nullptr for other callables (functors and member functions store no function
+			 * pointer) and for a free function of another signature (e.g. long(int) in function_view<int(int)>).
 			 *
-			 * A function stored as noexcept is also returned as the same type without noexcept.
-			 * @tparam FreeFunc function pointer type, by default the one of the signature
+			 * A function stored as noexcept is returned also by a view without noexcept.
 			 */
-			template<class FreeFunc = c_func_t<function_view_signature_t<F>>>
-			[[nodiscard]] FreeFunc get_function() const noexcept {
-				static_assert(is_free_function_v<FreeFunc> && std::is_pointer_v<FreeFunc>, "FreeFunc must be a function pointer");
-				using noexcept_type = c_func_t<typename add_noexcept<core_function_type_t<FreeFunc>, true>::type>;
-					if (_operations_ptr == nullptr || _operations_ptr->kind != function_kind::free_function) { return nullptr; }
-					if (_operations_ptr->type == &type_id<FreeFunc>) { return reinterpret_cast<FreeFunc>(_storage.funcPtr); }
-					if (_operations_ptr->type == &type_id<noexcept_type>) {
-						return reinterpret_cast<noexcept_type>(_storage.funcPtr);
+			[[nodiscard]] c_func_t<function_view_signature_t<F>> get_function() const noexcept {
+					if (_operations_ptr == nullptr || _operations_ptr->kind != function_kind::free_function ||
+						!_operations_ptr->hasSignature) {
+						return nullptr;
 					}
-				return nullptr;
+				return reinterpret_cast<c_func_t<function_view_signature_t<F>>>(_storage.funcPtr);
 			}
 
 			/**
-			 * @brief Parent object of the stored member function as Parent*, nullptr if the view stores something else.
+			 * @brief Parent object of the stored member function, nullptr for other callables.
 			 *
-			 * The parent of a const member function is returned only as a const Parent.
-			 * @tparam Parent class of the member function (possibly const), by default const void (any parent)
+			 * It is const, because the parent of a const member function can be a const object.
 			 */
-			template<class Parent = const void>
-			[[nodiscard]] Parent* get_parent() const noexcept {
+			[[nodiscard]] const void* get_parent() const noexcept {
 					if (_operations_ptr == nullptr || _operations_ptr->kind != function_kind::member_function) { return nullptr; }
-					if constexpr (!std::is_void_v<Parent>) {
-							if (_operations_ptr->type != &type_id<std::remove_cv_t<Parent>>) { return nullptr; }
-					}
-					if (_operations_ptr->isConst && !std::is_const_v<Parent>) { return nullptr; }
-				return static_cast<Parent*>(_storage.objectPtr);
+				return _storage.objectPtr;
 			}
 
 			/// @brief True if the view is not empty.
-			[[nodiscard]] operator bool() const noexcept { return _operations_ptr != nullptr; }
+			[[nodiscard]] explicit operator bool() const noexcept { return _operations_ptr != nullptr; }
 
 			/// @brief True if the view is empty.
 			[[nodiscard]] bool operator!() const noexcept { return _operations_ptr == nullptr; }
