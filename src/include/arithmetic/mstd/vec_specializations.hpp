@@ -23,6 +23,18 @@
 /// @addtogroup mstd_arithmetic_vec
 /// @{
 
+/// @brief Number of components of a vector, for structured bindings (auto [x, y, z] = v;).
+template<size_t N, class T>
+struct std::tuple_size<mstd::vec<N, T>> : std::integral_constant<size_t, N> {};
+
+/// @brief Type of component I of a vector, for structured bindings.
+template<size_t I, size_t N, class T>
+struct std::tuple_element<I, mstd::vec<N, T>> {
+	static_assert(I < N, "component index out of range");
+	/// @brief Type of the component.
+	using type = T;
+};
+
 /// @brief Hash of a vector (combined hashes of components).
 template<size_t N, class T>
 struct std::hash<mstd::vec<N, T>> {

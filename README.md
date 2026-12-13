@@ -87,8 +87,8 @@ These options are used while testing or changing code in project
 ### As subproject (CPM, FetchContent, add_subdirectory)
 
 ```cmake
-CPMAddPackage("gh:MAIPA01/mstd@2.0.0")
-# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v2.0.0)
+CPMAddPackage("gh:MAIPA01/mstd@2.1.0")
+# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v2.1.0)
 #     FetchContent_MakeAvailable(mstd)
 target_link_libraries(app PRIVATE mstd::mstd)
 ```
@@ -179,7 +179,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
       taking the allocator
     - `stable_vector`: A vector with stable indexes
 - **Math**: `vec`, `mat` (column-major) and `quat` with transformations, projections and view matrices (also in CUDA kernels),
-  swizzling (`v.swizzle<'z', 'y', 'x'>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))`),
+  components also as `r()`..`a()`, `s()`..`q()` (like in GLSL) and `width()`, `height()`, `depth()`, structured bindings
+  (`auto [x, y, z] = v;`), swizzling (`v.swizzle<'z', 'y', 'x'>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))`),
   `std::hash` and `fmt::formatter` (`fmt::format("{:.2f}", v)` formats every component) for all of them
 - **Safe Arithmetic Operations**: Functions for performing arithmetic with overflow detection:
     - `add_overflow`

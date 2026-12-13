@@ -21,7 +21,7 @@
 	/// @brief Version of mstd (major, minor, patch).
 	/// @{
 	#define MSTD_VERSION_MAJOR 2
-	#define MSTD_VERSION_MINOR 0
+	#define MSTD_VERSION_MINOR 1
 	#define MSTD_VERSION_PATCH 0
 /// @}
 

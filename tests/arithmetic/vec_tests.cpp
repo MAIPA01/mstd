@@ -380,6 +380,55 @@ namespace mstd::test {
 		EXPECT_EQ(oss.str(), "[1, 2, 3]");
 	}
 
+	TEST(ARITHMETIC_TESTS_VEC, SIZE_NAMES) {
+		ivec3 size(1, 2, 3);
+		EXPECT_EQ(size.width(), size.x());
+		EXPECT_EQ(size.height(), size.y());
+		EXPECT_EQ(size.depth(), size.z());
+
+		size.width()  = 4;
+		size.height() = 5;
+		size.depth()  = 6;
+		EXPECT_EQ(size, ivec3(4, 5, 6));
+
+		const ivec2 constSize(7, 8);
+		EXPECT_EQ(constSize.width(), 7);
+		EXPECT_EQ(constSize.height(), 8);
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, TEXTURE_COORDINATE_NAMES) {
+		ivec4 coords(1, 2, 3, 4);
+		EXPECT_EQ(coords.s(), 1);
+		EXPECT_EQ(coords.t(), 2);
+		EXPECT_EQ(coords.p(), 3);
+		EXPECT_EQ(coords.q(), 4);
+
+		coords.t() = 7;
+		EXPECT_EQ(coords.y(), 7);
+		EXPECT_EQ((coords.swizzle<'t', 's'>()), ivec2(7, 1));
+		EXPECT_EQ((coords.set_swizzle<'q', 'p'>(ivec2(9, 8))), ivec4(1, 7, 8, 9));
+	}
+
+	TEST(ARITHMETIC_TESTS_VEC, STRUCTURED_BINDINGS) {
+		static_assert(std::tuple_size_v<ivec3> == 3);
+		static_assert(std::is_same_v<std::tuple_element_t<1, vec2>, float>);
+
+		ivec3 v(1, 2, 3);
+		auto [x, y, z] = v; // copies
+		EXPECT_EQ(x + y + z, 6);
+
+		auto& [rx, ry, rz] = v; // references to the components
+		rx				   = 4;
+		rz				   = 6;
+		EXPECT_EQ(v, ivec3(4, 2, 6));
+
+		const auto& [cx, cy] = ivec2(5, 6);
+		EXPECT_EQ(cx * cy, 30);
+
+		EXPECT_EQ(v.get<1>(), 2);
+		static_assert(std::is_same_v<decltype(std::move(v).get<0>()), int&&>);
+	}
+
 	TEST(ARITHMETIC_TESTS_VEC, SWIZZLE) {
 		constexpr ivec4 v(1, 2, 3, 4);
 		static_assert(v.swizzle<'w', 'x'>()[0] == 4 && v.swizzle<'w', 'x'>()[1] == 1); // constexpr

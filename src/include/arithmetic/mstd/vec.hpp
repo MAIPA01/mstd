@@ -219,16 +219,52 @@ namespace mstd {
 	#pragma endregion // PREDEFINED_CHECKS
 
 	#pragma region VECTOR_GETTERS
-		/// @brief Components x, y, z, w (or r, g, b, a), available only if the vector is long enough.
+		/// @brief Components x, y, z, w (or colors r, g, b, a, texture coordinates s, t, p, q like in GLSL, or sizes width,
+		/// height, depth), available only if the vector is long enough.
 		/// @{
 		_MSTD_VEC_COMPONENT(x, 0)
 		_MSTD_VEC_COMPONENT(r, 0)
+		_MSTD_VEC_COMPONENT(s, 0)
+		_MSTD_VEC_COMPONENT(width, 0)
 		_MSTD_VEC_COMPONENT(y, 1)
 		_MSTD_VEC_COMPONENT(g, 1)
+		_MSTD_VEC_COMPONENT(t, 1)
+		_MSTD_VEC_COMPONENT(height, 1)
 		_MSTD_VEC_COMPONENT(z, 2)
 		_MSTD_VEC_COMPONENT(b, 2)
+		_MSTD_VEC_COMPONENT(p, 2)
+		_MSTD_VEC_COMPONENT(depth, 2)
 		_MSTD_VEC_COMPONENT(w, 3)
 		_MSTD_VEC_COMPONENT(a, 3)
+		_MSTD_VEC_COMPONENT(q, 3)
+		/// @}
+
+		/// @brief Component I for structured bindings, e.g. auto [x, y, z] = v;
+		/// @{
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T& get() & noexcept {
+			static_assert(I < N, "component index out of range");
+			return _values[I];
+		}
+
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const T& get() const& noexcept {
+			static_assert(I < N, "component index out of range");
+			return _values[I];
+		}
+
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T&& get() && noexcept {
+			static_assert(I < N, "component index out of range");
+			return std::move(_values[I]);
+		}
+
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const T&& get() const&& noexcept {
+			static_assert(I < N, "component index out of range");
+			return std::move(_values[I]);
+		}
+
 		/// @}
 
 		/// @brief Pointer to the components.
@@ -245,12 +281,13 @@ namespace mstd {
 		template<auto C>
 		[[nodiscard]] _MSTD_HOST_DEVICE static constexpr size_t _swizzle_index() noexcept {
 				if constexpr (std::is_same_v<decltype(C), char>) {
-					constexpr size_t idx = C == 'x' || C == 'r' ? 0 :
-										   C == 'y' || C == 'g' ? 1 :
-										   C == 'z' || C == 'b' ? 2 :
-										   C == 'w' || C == 'a' ? 3 :
-																  N;
-					static_assert(idx < N, "swizzle component has to be one of x, y, z, w, r, g, b, a and exist in the vector");
+					constexpr size_t idx = C == 'x' || C == 'r' || C == 's' ? 0 :
+										   C == 'y' || C == 'g' || C == 't' ? 1 :
+										   C == 'z' || C == 'b' || C == 'p' ? 2 :
+										   C == 'w' || C == 'a' || C == 'q' ? 3 :
+																			  N;
+					static_assert(idx < N,
+					  "swizzle component has to be one of x, y, z, w, r, g, b, a, s, t, p, q and exist in the vector");
 					return idx;
 				}
 				else {
@@ -274,7 +311,7 @@ namespace mstd {
 	public:
 		/**
 		 * @brief Vector of the selected components, e.g. swizzle<'z', 'y', 'x'>(), swizzle<'r', 'g'>() or swizzle<2, 0>().
-		 * @tparam Cs components: characters x, y, z, w or r, g, b, a, or indexes (can repeat)
+		 * @tparam Cs components: characters x, y, z, w or r, g, b, a or s, t, p, q, or indexes (can repeat)
 		 */
 		template<auto... Cs>
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr vec<sizeof...(Cs), T> swizzle() const noexcept {
