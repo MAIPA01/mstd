@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- `vec::width()`, `vec::height()` and `vec::depth()`: other names of `x()`/`r()`, `y()`/`g()` and `z()`/`b()` (e.g. for
+  sizes). Swizzling keeps `x y z w`, `r g b a` and `s t p q`, `'w'` is the 4th component.
+- `vec::s()`, `t()`, `p()`, `q()`: texture coordinates like in GLSL (other names of `x()`, `y()`, `z()`, `w()`), also in
+  swizzling (`v.swizzle<'t', 's'>()`).
+- `vec::u()` and `vec::v()`: texture coordinates (other names of `x()` and `y()`), also in swizzling.
+- Structured bindings of `vec`: `auto [x, y, z] = v;` (`std::tuple_size`, `std::tuple_element` and `vec::get<I>()`).
+- Structured bindings of `mat` give its columns: `auto [c0, c1] = m;` (`mat::get<I>()`). `quat` already supported
+  `auto [s, v] = q;` (public members).
+
 ## 2.0.0
 
 The ABI and parts of the API changed, so the major version was increased (the installed package is compatible only with

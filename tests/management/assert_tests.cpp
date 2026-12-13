@@ -91,8 +91,8 @@ namespace mstd::test {
 	}
 
 	TEST(MainTest, VersionMacros) {
-		EXPECT_STREQ(MSTD_VERSION_STRING, "2.0.0");
-		static_assert(MSTD_VERSION_INT == 20'000);
+		EXPECT_STREQ(MSTD_VERSION_STRING, "2.1.0");
+		static_assert(MSTD_VERSION_INT == 20'100);
 		static_assert(MSTD_VERSION_MAJOR == 2);
 #if __cplusplus >= 202'002l || (defined(_MSVC_LANG) && _MSVC_LANG >= 202'002l)
 		static_assert(_MSTD_HAS_CXX20);

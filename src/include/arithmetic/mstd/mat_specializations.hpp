@@ -24,6 +24,18 @@
 /// @addtogroup mstd_arithmetic_mat
 /// @{
 
+/// @brief Number of columns of a matrix, for structured bindings (auto [c0, c1, c2] = m;).
+template<size_t C, size_t R, class T>
+struct std::tuple_size<mstd::mat<C, R, T>> : std::integral_constant<size_t, C> {};
+
+/// @brief Type of column I of a matrix, for structured bindings.
+template<size_t I, size_t C, size_t R, class T>
+struct std::tuple_element<I, mstd::mat<C, R, T>> {
+	static_assert(I < C, "column index out of range");
+	/// @brief Type of the column.
+	using type = mstd::vec<R, T>;
+};
+
 /// @brief Hash of a matrix (combined hashes of columns).
 template<size_t C, size_t R, class T>
 struct std::hash<mstd::mat<C, R, T>> {
