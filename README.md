@@ -179,8 +179,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
       taking the allocator
     - `stable_vector`: A vector with stable indexes
 - **Math**: `vec`, `mat` (column-major) and `quat` with transformations, projections and view matrices (also in CUDA kernels),
-  components also as `r()`..`a()`, `s()`..`q()` (like in GLSL) and `width()`, `height()`, `depth()`, structured bindings
-  (`auto [x, y, z] = v;`), swizzling (`v.swizzle<'z', 'y', 'x'>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))`),
+  components also as `r()`..`a()`, `s()`..`q()` (like in GLSL), `u()`, `v()` and `width()`, `height()`, `depth()`,
+  structured bindings (`auto [x, y, z] = v;`, `auto [c0, c1] = m;` gives columns, `auto [s, v] = q;`), swizzling (`v.swizzle<'z', 'y', 'x'>()`, `v.set_swizzle<'x', 'w'>(ivec2(1, 2))`),
   `std::hash` and `fmt::formatter` (`fmt::format("{:.2f}", v)` formats every component) for all of them
 - **Safe Arithmetic Operations**: Functions for performing arithmetic with overflow detection:
     - `add_overflow`

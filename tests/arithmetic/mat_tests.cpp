@@ -39,6 +39,20 @@ namespace mstd::test {
 		EXPECT_EQ(m[1u][2u], 12.f);
 	}
 
+	TEST(ARITHMETIC_TESTS_MAT, STRUCTURED_BINDINGS) {
+		static_assert(std::tuple_size_v<mat<3, 2, int>> == 3);
+		static_assert(std::is_same_v<std::tuple_element_t<2, mat<3, 2, int>>, vec<2, int>>);
+
+		mat<2, 2, int> m(1, 2, 3, 4);
+		auto& [c0, c1] = m; // references to the columns
+		EXPECT_EQ(c0, ivec2(1, 2));
+		c1[0u] = 7;
+		EXPECT_EQ(m[1u][0u], 7);
+
+		const auto [x, y] = m.get<0>();
+		EXPECT_EQ(x + y, 3);
+	}
+
 	TEST(ARITHMETIC_TESTS_MAT, SQUARE_MAT_SPECIAL) {
 		auto identity = mat<4, 4, float>::identity();
 		EXPECT_TRUE(identity.is_identity());

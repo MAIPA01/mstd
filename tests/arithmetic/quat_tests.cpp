@@ -166,4 +166,13 @@ namespace mstd::test {
 		EXPECT_EQ(mstd::dquat(mstd::fquat(1.f, 2.f, 3.f, 4.f)), mstd::dquat(1.0, 2.0, 3.0, 4.0));
 		EXPECT_EQ(mstd::fquat(2.f, 2.f, 2.f, 2.f) / 0.f, mstd::fquat(2.f, 2.f, 2.f, 2.f));
 	}
+
+	TEST(ARITHMETIC_TESTS_QUAT, STRUCTURED_BINDINGS) {
+		mstd::fquat q(1.f, 2.f, 3.f, 4.f);
+		auto& [s, v] = q; // scalar and vector part
+		EXPECT_EQ(s, 1.f);
+		EXPECT_EQ(v, mstd::vec3(2.f, 3.f, 4.f));
+		v.z() = 5.f;
+		EXPECT_EQ(q.v.z(), 5.f);
+	}
 } // namespace mstd::test

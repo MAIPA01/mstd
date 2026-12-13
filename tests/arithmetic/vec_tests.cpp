@@ -407,6 +407,12 @@ namespace mstd::test {
 		EXPECT_EQ(coords.y(), 7);
 		EXPECT_EQ((coords.swizzle<'t', 's'>()), ivec2(7, 1));
 		EXPECT_EQ((coords.set_swizzle<'q', 'p'>(ivec2(9, 8))), ivec4(1, 7, 8, 9));
+
+		ivec2 uv(5, 6);
+		EXPECT_EQ(uv.u(), 5);
+		EXPECT_EQ(uv.v(), 6);
+		uv.u() = 3;
+		EXPECT_EQ((uv.swizzle<'v', 'u'>()), ivec2(6, 3));
 	}
 
 	TEST(ARITHMETIC_TESTS_VEC, STRUCTURED_BINDINGS) {

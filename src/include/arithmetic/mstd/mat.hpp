@@ -722,6 +722,34 @@ namespace mstd {
 			return _values[column];
 		}
 
+		/// @brief Column I for structured bindings, e.g. auto [c0, c1, c2] = m;
+		/// @{
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr column_type& get() & noexcept {
+			static_assert(I < C, "column index out of range");
+			return _values[I];
+		}
+
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const column_type& get() const& noexcept {
+			static_assert(I < C, "column index out of range");
+			return _values[I];
+		}
+
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr column_type&& get() && noexcept {
+			static_assert(I < C, "column index out of range");
+			return std::move(_values[I]);
+		}
+
+		template<size_t I>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const column_type&& get() const&& noexcept {
+			static_assert(I < C, "column index out of range");
+			return std::move(_values[I]);
+		}
+
+		/// @}
+
 	#if _MSTD_HAS_MULTIDIMENSIONAL_SUBSCRIPT
 		/// @brief Value at column and row (C++23, unchecked).
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T& operator[](const size_t column, const size_t row) noexcept {
