@@ -39,7 +39,7 @@ jobs:
         run: awk -v header="## $VERSION" '$0 == header { found = 1; next } found && /^## / { exit } found' CHANGELOG.md > notes.md
       - uses: softprops/action-gh-release@v2
         with:
-          name: mstd ${{ env.VERSION }}
+          name: ${{ github.ref_name }}
           body_path: notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
