@@ -87,8 +87,8 @@ These options are used while testing or changing code in project
 ### As subproject (CPM, FetchContent, add_subdirectory)
 
 ```cmake
-CPMAddPackage("gh:MAIPA01/mstd@2.1.0")
-# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v2.1.0)
+CPMAddPackage("gh:MAIPA01/mstd@2.1.1")
+# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v2.1.1)
 #     FetchContent_MakeAvailable(mstd)
 target_link_libraries(app PRIVATE mstd::mstd)
 ```

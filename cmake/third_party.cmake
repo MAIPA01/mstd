@@ -11,7 +11,7 @@ if(MSTD_BUILD_BENCHMARKS AND NOT TARGET benchmark::benchmark_main)
 endif()
 
 if(_MSTD_DOWNLOAD_FMT OR _MSTD_DOWNLOAD_GTEST OR _MSTD_DOWNLOAD_BENCHMARK)
-	include(get_cpm)
+	include(${CMAKE_CURRENT_LIST_DIR}/get_cpm.cmake)
 endif()
 
 # FMT

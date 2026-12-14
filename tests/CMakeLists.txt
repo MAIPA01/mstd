@@ -106,12 +106,12 @@ endif()
 
 # region TOOLS
 if(MSTD_ENABLE_CLANG_TIDY)
-	include(clang_tidy)
+	include(${PROJECT_SOURCE_DIR}/cmake/clang_tidy.cmake)
 	mstd_enable_clang_tidy(mstd-tests)
 endif()
 
 if(MSTD_BUILD_COVERAGE)
-	include(coverage_report)
+	include(${PROJECT_SOURCE_DIR}/cmake/coverage_report.cmake)
 	mstd_setup_coverage_report(TEST_TARGET mstd-tests FORMAT html)
 endif()
 # endregion

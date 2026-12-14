@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.23...4.1)
 project(mstd
-	VERSION 2.1.0
+	VERSION 2.1.1
 	DESCRIPTION "Maipa's Standard Library"
 	HOMEPAGE_URL "https://github.com/MAIPA01/mstd"
 	LANGUAGES CXX
@@ -33,8 +33,8 @@ option(MSTD_ENABLE_EXTRA_MACROS 		"enables external macros" 																OFF)
 option(MSTD_ENABLE_ALIGNED_TYPES 		"aligns vec/mat/quat with size multiple of 16 bytes to 16 bytes (changes ABI)" 		OFF)
 # endregion
 
-list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
-include(third_party)
+# full paths, because a module with the same name in the parent project's CMAKE_MODULE_PATH would be found first
+include(${PROJECT_SOURCE_DIR}/cmake/third_party.cmake)
 
 if(NOT MSTD_INSTALL_TEST)
 	add_subdirectory(src)
@@ -50,9 +50,9 @@ if(MSTD_BUILD_BENCHMARKS)
 endif()
 
 if(MSTD_ENABLE_CLANG_FORMAT)
-	include(clang_format)
+	include(${PROJECT_SOURCE_DIR}/cmake/clang_format.cmake)
 endif()
 
 if(MSTD_BUILD_DOCUMENTATION)
-	include(doxygen)
+	include(${PROJECT_SOURCE_DIR}/cmake/doxygen.cmake)
 endif()

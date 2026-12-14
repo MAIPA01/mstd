@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.1
+
+### Fixed
+
+- CMake: mstd includes its own `cmake/*.cmake` files by full path, so a parent project with a module of the same name
+  (e.g. its own `cmake/third_party.cmake`) no longer replaces it (fmt was not downloaded). mstd no longer changes
+  `CMAKE_MODULE_PATH`.
+
 ## 2.1.0
 
 ### Added
