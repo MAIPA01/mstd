@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generates C++20 module interface units from the public names of mstd headers.
 
-Every directory of src/include becomes module mstd.<directory> (src/include/<directory>/<directory>.mpp)
-and src/include/main/mstd.mpp re-exports all of them.
+Every directory of src/include becomes module mstd.<directory> (src/modules/<directory>.mpp)
+and src/modules/mstd.mpp re-exports all of them. Headers are included by the include paths of the mstd target
+(<mstd/...>), so the modules also work after installation.
 Names are taken from clang AST (only declarations placed directly in namespace mstd, utils are internal).
 Usage: python3 tools/modules/generate_modules.py [clang++] (run from repository root after cmake configure,
 fmt headers are taken from third_party or FMT_INCLUDE_DIR environment variable)
@@ -11,6 +12,7 @@ import collections, glob, json, os, pathlib, shutil, subprocess, sys, tempfile, 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 INCLUDE = ROOT / 'src' / 'include'
+MODULES = ROOT / 'src' / 'modules'
 HEADER = textwrap.dedent('''\
     /*
      * mstd - Maipa's Standard Library
@@ -84,12 +86,12 @@ def main():
         purview = (f'\n// specializations of std and fmt templates for mstd types (in this order)\n'
                    f'#define _MSTD_MODULE_PURVIEW\n// clang-format off\nextern "C++" {{\n{purview}}}\n// clang-format on\n'
                    f'#undef _MSTD_MODULE_PURVIEW\n') if specs else ''
-        files.append(INCLUDE / part / f'{part}.mpp')
+        files.append(MODULES / f'{part}.mpp')
         files[-1].write_text(f'{HEADER}\nmodule;\n\n#define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW\n#include <mstd/{part}.hpp>\n'
                              f'#undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW\n\nexport module mstd.{part};\n\n'
                              f'export namespace mstd {{\n{decls}\n}} // namespace mstd\n{purview}')
     imports = ''.join(f'export import mstd.{part};\n' for part in sorted(names))
-    files.append(INCLUDE / 'main' / 'mstd.mpp')
+    files.append(MODULES / 'mstd.mpp')
     files[-1].write_text(f'{HEADER}\nexport module mstd;\n\n{imports}')
     if shutil.which('clang-format'):
         subprocess.run(['clang-format', '-i', '--style=file', *map(str, files)], cwd=ROOT, check=True)

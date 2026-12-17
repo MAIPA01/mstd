@@ -22,7 +22,7 @@
 	/// @{
 	#define MSTD_VERSION_MAJOR 2
 	#define MSTD_VERSION_MINOR 1
-	#define MSTD_VERSION_PATCH 1
+	#define MSTD_VERSION_PATCH 2
 /// @}
 
 	#define _MSTD_STRINGIFY_HELPER(x) #x

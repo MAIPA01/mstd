@@ -87,8 +87,8 @@ These options are used while testing or changing code in project
 ### As subproject (CPM, FetchContent, add_subdirectory)
 
 ```cmake
-CPMAddPackage("gh:MAIPA01/mstd@2.1.1")
-# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v2.1.1)
+CPMAddPackage("gh:MAIPA01/mstd@2.1.2")
+# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v2.1.2)
 #     FetchContent_MakeAvailable(mstd)
 target_link_libraries(app PRIVATE mstd::mstd)
 ```
@@ -121,7 +121,7 @@ You can also include components `find_package(mstd COMPONENTS comp)`. They work 
 ## C++ modules
 
 With `MSTD_BUILD_MODULES=ON` (C++20, CMake 3.28+, Ninja or Visual Studio generator) mstd provides module interface units
-(`src/include/<part>/<part>.mpp`, `src/include/main/mstd.mpp`). Link `mstd::modules` and import the whole library or only its parts:
+(`src/modules/<part>.mpp`, `src/modules/mstd.mpp`). Link `mstd::modules` and import the whole library or only its parts:
 
 ```cpp
 import mstd;            // everything
@@ -364,6 +364,8 @@ ctest --preset linux-clang-debug-cpp23
   targets compare number parsing with `std::from_chars` and containers with simple reference models.
 - **Benchmarks**: `-DMSTD_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`, then `<build>/benchmarks/mstd-benchmarks`
   (`function_view` vs `std::function`, ordered/bi maps and `stable_vector` vs standard containers).
+- **Version**: `python3 tools/update_version.py vX.Y.Z` sets the version in every place that holds it and adds the
+  `CHANGELOG.md` section (fill it in).
 - **Release**: push a tag `vX.Y.Z` (the same version as in `CMakeLists.txt`, `config.hpp` and `CHANGELOG.md`), GitHub
   Actions checks the versions and publishes a release with the changelog section and `.zip`/`.tar.gz` packages.
 - **Documentation**: built by GitHub Actions and published to [GitHub Pages](https://maipa01.github.io/mstd/) on every

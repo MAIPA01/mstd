@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.2
+
+### Added
+
+- `tools/update_version.py vX.Y.Z`: sets the version in every place that holds it and adds its section to this file.
+
+### Changed
+
+- Module interface units moved to `src/modules` (installed to `include/mstd/modules` without subfolders).
+
+### Fixed
+
+- `event_handler::invoke()` accepts lvalues: the event signature is `void(Args...)` (it was `void(Args&&...)`, so
+  `event_handler<int>` could be invoked only with rvalues).
+- `event_handler<T&&>` with many callbacks: every callback except the last one gets its own copy of the argument, so
+  a callback that moves from it no longer leaves a moved-from value for the next ones.
+
 ## 2.1.1
 
 ### Fixed

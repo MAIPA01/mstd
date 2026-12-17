@@ -12,7 +12,7 @@
 module;
 
 #define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-#include <../include/events/mstd/events.hpp>
+#include <mstd/events.hpp>
 #undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
 export module mstd.events;

@@ -93,4 +93,33 @@ namespace mstd::test {
 		ASSERT_EQ(received.size(), 3);
 			for (const auto& value : received) { EXPECT_EQ(value, "event"); }
 	}
+
+	TEST(EVENTS_EVENT_HANDLER, INVOKE_WITH_LVALUES) {
+		mstd::event_handler<int, std::string> handler;
+		int sum = 0;
+		std::string last;
+		handler += [&sum](int value, const std::string& text) { sum += value + static_cast<int>(text.size()); };
+		handler += [&last](int, std::string text) { last = std::move(text); };
+
+		const int value		   = 2;
+		const std::string text = "abc";
+		handler.invoke(value, text);
+		handler(value, text);
+		EXPECT_EQ(sum, 10);
+		EXPECT_EQ(last, "abc");
+		EXPECT_EQ(text, "abc");
+	}
+
+	TEST(EVENTS_EVENT_HANDLER, RVALUE_REFERENCE_ARGUMENTS) {
+		mstd::event_handler<std::string&&> handler;
+		std::vector<std::string> received;
+
+			for (size_t i = 0; i != 3; ++i) {
+				handler += [&received](std::string&& value) { received.push_back(std::move(value)); };
+			}
+
+		handler(std::string("event"));
+		ASSERT_EQ(received.size(), 3);
+			for (const auto& value : received) { EXPECT_EQ(value, "event"); }
+	}
 } // namespace mstd::test

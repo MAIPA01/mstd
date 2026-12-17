@@ -12,7 +12,7 @@
 module;
 
 #define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-#include <../include/arithmetic/mstd/arithmetic.hpp>
+#include <mstd/arithmetic.hpp>
 #undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
 export module mstd.arithmetic;
@@ -65,9 +65,9 @@ export namespace mstd {
 #define _MSTD_MODULE_PURVIEW
 // clang-format off
 extern "C++" {
-	#include "../include/arithmetic/mstd/vec_specializations.hpp"
-	#include "../include/arithmetic/mstd/mat_specializations.hpp"
-	#include "../include/arithmetic/mstd/quat_specializations.hpp"
+	#include "mstd/vec_specializations.hpp"
+	#include "mstd/mat_specializations.hpp"
+	#include "mstd/quat_specializations.hpp"
 }
 // clang-format on
 #undef _MSTD_MODULE_PURVIEW
