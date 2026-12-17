@@ -32,9 +32,9 @@ namespace mstd {
 	class event_handler {
 	public:
 		/// @brief Signature of the event.
-		using event_type		   = void(Args&&...);
+		using event_type		   = void(Args...);
 		/// @brief Stored callback.
-		using event_action_handler = action_t<Args&&...>;
+		using event_action_handler = action_t<Args...>;
 
 		/// @brief Container of callbacks.
 		using events_type		   = stable_vector<event_action_handler>;
@@ -45,6 +45,14 @@ namespace mstd {
 	private:
 		/// @brief Registered callbacks.
 		events_type _events = {};
+
+		/// @brief Argument for a callback that is not the last one: a copy if the callback can move from it (Arg is an
+		/// rvalue reference), otherwise the argument itself.
+		template<class Arg, class InvokeArg>
+		[[nodiscard]] static _MSTD_CONSTEXPR20 decltype(auto) _shared_arg(InvokeArg& arg) {
+				if constexpr (std::is_rvalue_reference_v<Arg>) { return remove_cvref_t<Arg>(arg); }
+				else { return arg; }
+		}
 
 	public:
 		/// @brief Handler without callbacks.
@@ -87,7 +95,7 @@ namespace mstd {
 				for (size_t i = 0; i + 1 < callbacks.size(); ++i) {
 						// every callback (except the last one) gets its own copy of arguments, so moving them is safe
 						if constexpr ((std::is_copy_constructible_v<remove_cvref_t<Args>> && ...)) {
-							callbacks[i](Args(args)...);
+							callbacks[i](_shared_arg<Args>(args)...);
 						}
 						else { callbacks[i](std::forward<InvokeArgs>(args)...); }
 				}
