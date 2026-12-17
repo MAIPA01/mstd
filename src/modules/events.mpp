@@ -12,11 +12,11 @@
 module;
 
 #define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-#include <mstd/terminal.hpp>
+#include <../include/events/mstd/events.hpp>
 #undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
-export module mstd.terminal;
+export module mstd.events;
 
 export namespace mstd {
-	using mstd::clear_terminal, mstd::get_terminal_size;
+	using mstd::event_handler, mstd::method_event_handler;
 } // namespace mstd

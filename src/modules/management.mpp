@@ -12,7 +12,7 @@
 module;
 
 #define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-#include <mstd/management.hpp>
+#include <../include/management/mstd/management.hpp>
 #undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
 export module mstd.management;

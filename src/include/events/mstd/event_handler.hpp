@@ -32,9 +32,9 @@ namespace mstd {
 	class event_handler {
 	public:
 		/// @brief Signature of the event.
-		using event_type		   = void(Args&&...);
+		using event_type		   = void(Args...);
 		/// @brief Stored callback.
-		using event_action_handler = action_t<Args&&...>;
+		using event_action_handler = action_t<Args...>;
 
 		/// @brief Container of callbacks.
 		using events_type		   = stable_vector<event_action_handler>;

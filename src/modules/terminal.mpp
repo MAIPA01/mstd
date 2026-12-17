@@ -12,14 +12,11 @@
 module;
 
 #define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-#include <mstd/containers.hpp>
+#include <../include/terminal/mstd/terminal.hpp>
 #undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
-export module mstd.containers;
+export module mstd.terminal;
 
 export namespace mstd {
-	using mstd::base_bimap, mstd::bimap, mstd::has_transparent_lookup_v, mstd::is_iterator, mstd::is_iterator_of,
-	  mstd::is_iterator_of_v, mstd::is_iterator_v, mstd::is_same_without_cvref, mstd::is_same_without_cvref_v,
-	  mstd::is_transparent_v, mstd::iterator, mstd::iterator_of, mstd::ordered_bimap, mstd::ordered_map, mstd::ordered_set,
-	  mstd::same_without_cvref_as, mstd::stable_vector, mstd::unordered_bimap;
+	using mstd::clear_terminal, mstd::get_terminal_size;
 } // namespace mstd

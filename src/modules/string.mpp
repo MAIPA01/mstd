@@ -12,7 +12,7 @@
 module;
 
 #define _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-#include <mstd/string.hpp>
+#include <../include/string/mstd/string.hpp>
 #undef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
 
 export module mstd.string;
