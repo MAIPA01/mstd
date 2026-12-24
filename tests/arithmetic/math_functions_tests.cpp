@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <mstd/arithmetic.hpp>
 #include <pch.hpp>
+#include <type_traits>
 
 namespace mstd::test {
 	TEST(math_functions, all) {
@@ -74,5 +77,24 @@ namespace mstd::test {
 		EXPECT_EQ(ldg(&v), v);
 		EXPECT_EQ(ldg(&m), m);
 		EXPECT_EQ(ldg(&q), q);
+	}
+
+	TEST(math_functions_regression, angles_from_integers) {
+		static_assert(std::is_same_v<decltype(deg_to_rad(90)), double> && std::is_same_v<decltype(deg_to_rad(90.f)), float>);
+		EXPECT_DOUBLE_EQ(deg_to_rad(90), pi / 2.);
+		EXPECT_DOUBLE_EQ(rad_to_deg(3), 540. / pi);
+		EXPECT_FLOAT_EQ(deg_to_rad(180.f), pi_v<float>);
+	}
+
+	TEST(math_functions_regression, remap_of_integers) {
+		static_assert(remap(5, 0, 10, 0, 5) == 2 && remap(5, 0, 10, 0, 15) == 7 && remap(5, 0, 10, 0, 100) == 50);
+		// reversed ranges, negative and unsigned values
+		static_assert(remap(2, 0, 10, 10, 0) == 8 && remap(8, 10, 0, 0, 100) == 20 && remap(-5, -10, 0, -100, 100) == 0);
+		static_assert(remap(2u, 0u, 10u, 10u, 0u) == 8u && remap(20, 0, 10, 0, 5) == 10 && remap(-10, 0, 10, 0, 5) == -5);
+		// distances do not fit in the type
+		constexpr int32_t low = std::numeric_limits<int32_t>::min(), high = std::numeric_limits<int32_t>::max();
+		static_assert(remap(high, low, high, low, high) == high && remap(low, low, high, high, low) == high);
+		static_assert(remap<uint8_t>(128, 0, 255, 0, 100) == 50);
+		EXPECT_FLOAT_EQ(remap(5.f, 0.f, 10.f, 0.f, 5.f), 2.5f);
 	}
 } // namespace mstd::test

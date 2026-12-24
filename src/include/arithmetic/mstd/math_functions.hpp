@@ -83,6 +83,17 @@ namespace mstd {
 #endif
 			return static_cast<T>(T(1) / std::sqrt(x));
 		}
+
+		/// @brief Distance between integers.
+		template<class T>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr uintmax_t distance(const T a, const T b) noexcept {
+			return a < b ? static_cast<uintmax_t>(b) - static_cast<uintmax_t>(a) :
+						   static_cast<uintmax_t>(a) - static_cast<uintmax_t>(b);
+		}
+
+		/// @brief Type of an angle: T for floating points, double for integers.
+		template<class T>
+		using angle_t = std::conditional_t<std::is_floating_point_v<T>, T, double>;
 	} // namespace utils
 
 /// @brief Sign of x: -1, 0 or 1.
@@ -106,7 +117,8 @@ namespace mstd {
 		return x < edge ? T(0) : T(1);
 	}
 
-/// @brief Maps input from [curr_start, curr_end] to [expected_start, expected_end].
+/// @brief Maps input from [curr_start, curr_end] to [expected_start, expected_end]. Integers are rounded towards
+/// expected_start, the product of the distances has to fit in 64 bits (always true for types up to 32 bits).
 #if _MSTD_HAS_CXX20
 	template<arithmetic T>
 #else
@@ -114,27 +126,36 @@ namespace mstd {
 #endif
 	_MSTD_HOST_DEVICE constexpr T remap(const T& input, const T& curr_start, const T& curr_end, const T& expected_start,
 	  const T& expected_end) noexcept {
-		return expected_start + (((expected_end - expected_start) / (curr_end - curr_start)) * (input - curr_start));
+			if constexpr (std::is_integral_v<T>) {
+				const uintmax_t moved = utils::distance(expected_start, expected_end) * utils::distance(curr_start, input) /
+										utils::distance(curr_start, curr_end);
+				const bool backwards  = ((expected_end < expected_start) != (input < curr_start)) != (curr_end < curr_start);
+				const auto start	  = static_cast<uintmax_t>(expected_start);
+				return static_cast<T>(backwards ? start - moved : start + moved);
+			}
+			else { return expected_start + (((expected_end - expected_start) / (curr_end - curr_start)) * (input - curr_start)); }
 	}
 
-/// @brief Degrees to radians.
+/// @brief Degrees to radians (double for an integer).
 #if _MSTD_HAS_CXX20
 	template<arithmetic T>
 #else
 	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool> = true>
 #endif
-	_MSTD_HOST_DEVICE constexpr T deg_to_rad(const T& angle) noexcept {
-		return angle * (pi_v<T> / T(180));
+	_MSTD_HOST_DEVICE constexpr utils::angle_t<T> deg_to_rad(const T& angle) noexcept {
+		using result_type = utils::angle_t<T>;
+		return static_cast<result_type>(angle) * (pi_v<result_type> / result_type(180));
 	}
 
-/// @brief Radians to degrees.
+/// @brief Radians to degrees (double for an integer).
 #if _MSTD_HAS_CXX20
 	template<arithmetic T>
 #else
 	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool> = true>
 #endif
-	_MSTD_HOST_DEVICE constexpr T rad_to_deg(const T& rad) noexcept {
-		return rad * (T(180) / pi_v<T>);
+	_MSTD_HOST_DEVICE constexpr utils::angle_t<T> rad_to_deg(const T& rad) noexcept {
+		using result_type = utils::angle_t<T>;
+		return static_cast<result_type>(rad) * (result_type(180) / pi_v<result_type>);
 	}
 
 /// @brief Checks if |a - b| < epsilon.

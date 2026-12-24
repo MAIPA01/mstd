@@ -33,6 +33,13 @@ namespace mstd {
 				else { std::move_backward(first + to, first + from, first + from + 1); }
 			first[to] = std::move(value);
 		}
+
+		/// @brief Throws std::out_of_range for the missing key (or value), the message has it if it can be formatted.
+		template<class K>
+		[[noreturn]] void throw_not_found([[maybe_unused]] const K& key) {
+				if constexpr (fmt::is_formattable<K>::value) { throw std::out_of_range(fmt::format("'{}' not found", key)); }
+				else { throw std::out_of_range("key not found"); }
+		}
 	} // namespace utils
 
 #pragma region HETEROGENEOUS_LOOKUP

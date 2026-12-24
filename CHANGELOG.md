@@ -23,6 +23,24 @@
   `MSTD_ENABLE_CLONE_FUNC_MACROS` and the component `clone_func_macros` are removed: write `Clone()` with the copy
   constructor (`return new type(*this);`).
 - `to_string(flags)` of the set of every bit of `All` is `"All"`.
+- `bimap::operator[]` works like `at()`: it throws `std::out_of_range` for a missing key. It inserted a default value,
+  which could replace the pair of another key.
+- Values of `ordered_set` are read-only (iterators, `front()`, `at()`, `operator[]`, results of `insert`), like in
+  `std::set`: a changed value was not found any more.
+- `ordered_set` and `ordered_map`: `insert` and `emplace` move an existing element right before `where` (it was one
+  position further when it came from the left), constructors of `ordered_set` skip repeated values
+  (`ordered_set { 1, 2, 1 }` is `1, 2`, it was `2, 1`).
+- `vec` and `mat` convert to `const T*` only explicitly, use `data()`: `v < w`, `if (v)` and `v + 1` used addresses.
+- `operator|` of every enum in the namespace `mstd` is removed, use `MSTD_FLAGS_OPERATORS(E)` or `flags<E>(a) | b`. With
+  `using namespace mstd;` it was also chosen for the enums of other libraries (e.g. fmt).
+- `stable_vector::erase` returns an iterator to the value moved into the gap (it was always `end()`), so
+  `it = values.erase(it);` works in a loop.
+- `function_view` is trivially copyable, a moved-from view is not empty.
+- `deg_to_rad` and `rad_to_deg` of integers return `double`.
+- `refract` returns the zero vector for total internal reflection, like in GLSL.
+- `mstd_assert` writes the message to `stderr`. Debug builds of GCC and Clang (without `NDEBUG`) stop at a failed
+  assert, like the ones of MSVC, it did nothing there before.
+- `at()` of `ordered_map` and `bimap` only throws `std::out_of_range` with the key, without an assert before it.
 - Names of the tests are `snake_case` (`TEST(vec, size_names)`), filters of test names have to be changed.
 
 ### Added
@@ -77,6 +95,21 @@
 - `event_handler` is movable: a move copied the callbacks and left them in the source.
 - Copies of `id_manager` are not `noexcept`: they allocate, so `std::bad_alloc` terminated the program.
 - `~flags` of an enum with a signed underlying type keeps the highest bit.
+- `stable_vector`: `push_back` is amortized O(1) (it was O(n), 100 thousand values took seconds), vectors of floating
+  points can be compared in C++20, `insert_at(id, v[0], count)` and `resize(count, v[0])` do not read a freed value,
+  `erase(first, last)` erases exactly the values of the range, `try_at` and `try_get` do not assert.
+- `v /= v[0]`, `m *= m[0][0]`, `v.set_swizzle<'y', 'x'>(v)` and other operations with a component of the changed `vec`,
+  `mat` or `quat` use its value from before the operation.
+- `quat::to_radians()` and `to_euler_angles()` for a pitch of 90 degrees (it was NaN or a wrong rotation).
+- `remap` of integers does not divide first (`remap(5, 0, 10, 0, 5)` was 0) and does not overflow.
+- `strtofp` is correctly rounded (the last bits were wrong for half of the numbers), a number too big for the type gives
+  `false` instead of an infinity.
+- Hashes of `vec`, `mat`, `quat` and `hash_append`: close values had equal hashes (65 thousand different ones for a
+  million points of a grid).
+- `ordered_map[key]` and `emplace` with values which can only be moved (`std::unique_ptr`).
+- `add_overflow` and the others with NaN or a too big floating point: the conversion to the integer was undefined, now
+  the function returns `true` and the result is clamped (0 for NaN).
+- `concat` and `concat_to`: `nullptr` is an empty string (it crashed), appending in a loop is amortized O(1).
 
 ## 2.1.2
 

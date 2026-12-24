@@ -44,6 +44,23 @@ namespace {
 				require(mstd::strxtonum(str, hex) == ok && (!ok || hex == num));
 			}
 	}
+
+	template<class N>
+	void check_floating_point(const std::string_view str) {
+		N num		  = N(0.5);
+		const bool ok = mstd::strtofp(str, num);
+		require(ok ? mstd::isstrfp(str) : num == N(0.5));
+#if _MSTD_HAS_FLOAT_FROM_CHARS
+			if (mstd::isstrfp(str)) { // without the signs at the beginning
+				const char* const begin = str.data() + str.find_first_not_of("+-");
+				N expected				= 0;
+				const auto result		= std::from_chars(begin, str.data() + str.size(), expected, std::chars_format::fixed);
+				const N value			= num < 0 ? -num : num;
+				// numbers out of range: too big ones do not fit, too small ones are close to 0
+				require(result.ec == std::errc() ? ok && value == expected : !ok || value < N(1));
+			}
+#endif
+	}
 } // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
@@ -53,8 +70,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 	check_integer<uint16_t>(str);
 	check_integer<uint64_t>(str);
 
-	double value  = 0.5;
-	const bool ok = mstd::strtofp(str, value);
-	require(ok == mstd::isstrfp(str) && (ok || value == 0.5));
+	check_floating_point<float>(str);
+	check_floating_point<double>(str);
 	return 0;
 }

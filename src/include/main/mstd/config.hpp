@@ -129,6 +129,13 @@
 		#define _MSTD_HAS_BYTESWAP 0
 	#endif
 
+	// std::from_chars of floating points (GCC 11, MSVC 2019, not in libc++)
+	#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+		#define _MSTD_HAS_FLOAT_FROM_CHARS 1
+	#else
+		#define _MSTD_HAS_FLOAT_FROM_CHARS 0
+	#endif
+
 	#if defined(__cpp_multidimensional_subscript) && __cpp_multidimensional_subscript >= 202110L
 		#define _MSTD_HAS_MULTIDIMENSIONAL_SUBSCRIPT 1
 	#else

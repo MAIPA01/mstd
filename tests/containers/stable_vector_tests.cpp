@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
+#include <limits>
 #include <mstd/stable_vector.hpp>
 #include <pch.hpp>
+#include <string>
+#include <type_traits>
 
 namespace mstd::test {
 
@@ -154,7 +157,7 @@ namespace mstd::test {
 	}
 
 	TEST_F(stable_vector_test, get_id_throws_or_asserts_on_end_iterator) {
-#ifdef _DEBUG
+#if _MSTD_DEBUG_BUILD
 		EXPECT_DEATH(std::ignore = container.get_id(container.end()), "Pos out of bounds");
 #endif
 	}
@@ -787,16 +790,11 @@ namespace mstd::test {
 		EXPECT_EQ(values.active_slots(), 2u);
 	}
 
-// a failed assert stops the program in debug builds (_DEBUG) outside Windows
-#if !defined(_DEBUG) || defined(_WIN32)
+// a failed assert stops the program in debug builds outside Windows
+#if !_MSTD_DEBUG_BUILD || defined(_WIN32)
 	TEST(stable_vector_regression, id_out_of_range) {
-		stable_vector<int> values		   = { 1, 2 };
-		const stable_vector<int>& constant = values;
+		stable_vector<int> values = { 1, 2 };
 		EXPECT_EQ(values.erase(5), values.end());
-		EXPECT_EQ(values.try_at(5), nullptr);
-		EXPECT_EQ(constant.try_at(5), nullptr);
-		EXPECT_EQ(values.try_get(5), values.end());
-		EXPECT_EQ(constant.try_get(5), constant.cend());
 		EXPECT_EQ(values.size(), 2u);
 	}
 
@@ -813,4 +811,90 @@ namespace mstd::test {
 		EXPECT_EQ(constant.get_id(constant.cbegin()), 0u);
 	}
 #endif
+
+	TEST(stable_vector_regression, push_back_doubles_the_capacity) {
+		stable_vector<int> values;
+		size_t reallocations = 0;
+			for (int i = 0; i != 10'000; ++i) {
+				const size_t capacity = values.capacity();
+				values.push_back(i);
+				reallocations += values.capacity() != capacity ? 1u : 0u;
+			}
+		EXPECT_LE(reallocations, 20u); // it was 10000: every push_back() copied the ids
+		EXPECT_EQ(values[9999], 9999);
+	}
+
+	TEST(stable_vector_regression, erase_returns_the_value_moved_into_the_gap) {
+		stable_vector<int> values = { 1, 2, 3, 4, 5, 6 };
+			for (auto it = values.begin(); it != values.end();) {
+					if (*it % 2 == 0) { it = values.erase(it); }
+					else { ++it; }
+			}
+		EXPECT_EQ(values.active_slots(), 3u);
+			for (const int value : values) { EXPECT_EQ(value % 2, 1); }
+
+		values = { 1, 2, 3, 4 };
+		EXPECT_EQ(*values.erase(1), 4);
+		EXPECT_EQ(*values.erase(3), 3);
+		auto it = values.erase(2);
+		EXPECT_EQ(it, values.end());
+		it = values.erase(values.cbegin());
+		EXPECT_EQ(it, values.end());
+		EXPECT_TRUE(values.empty());
+	}
+
+	TEST(stable_vector_regression, erase_of_a_range_returns_its_position) {
+		stable_vector<int> values = { 0, 1, 2, 3, 4, 5, 6 };
+		auto it					  = values.erase(values.begin() + 1, values.begin() + 3);
+		EXPECT_EQ(std::distance(values.begin(), it), 1);
+		EXPECT_EQ(values.active_slots(), 5u);
+			for (const size_t id : { 0u, 3u, 4u, 5u, 6u }) { EXPECT_EQ(values[id], static_cast<int>(id)); }
+			for (const size_t id : { 1u, 2u }) { EXPECT_FALSE(values.has_value(id)); }
+
+		// the rest of the values, also the ones which were moved into the range
+		it = values.erase(values.cbegin() + 1, values.cend());
+		EXPECT_EQ(it, values.end());
+		EXPECT_EQ(values.active_slots(), 1u);
+		EXPECT_EQ(values.size(), 1u);
+		values = { 0, 1, 2, 3 };
+		values.erase(1, 100); // ids
+		EXPECT_EQ(values.size(), 1u);
+	}
+
+	TEST(stable_vector_regression, comparison_of_floating_points) {
+		const stable_vector<double> a = { 1., 2. }, b = { 1., 3. }, nan = { 1., std::numeric_limits<double>::quiet_NaN() };
+		EXPECT_TRUE(a < b);
+		EXPECT_TRUE(b >= a);
+		EXPECT_FALSE(a < a);
+		EXPECT_FALSE(a < nan);
+#if _MSTD_HAS_CXX20
+		static_assert(std::is_same_v<decltype(a <=> b), std::partial_ordering>);
+		static_assert(std::is_same_v<decltype(stable_vector<int>() <=> stable_vector<int>()), std::strong_ordering>);
+#endif
+	}
+
+	TEST(stable_vector_regression, value_of_the_same_vector) {
+		const std::string text(40, 'a');
+		stable_vector<std::string> values = { text, "b" };
+		values.insert_at(5, values[0], 4);
+			for (const size_t id : { 5u, 6u, 7u, 8u }) { EXPECT_EQ(values[id], text); }
+		values = { text, "b" };
+		values.insert(values[0], 10);
+		EXPECT_EQ(values[11], text);
+
+		values = { "a", text, "c" };
+		values.erase(0);
+		values.resize(2, values[1]);
+		EXPECT_EQ(values[0], text);
+		EXPECT_EQ(values[1], text);
+	}
+
+	TEST(stable_vector_regression, try_functions_with_id_out_of_range) {
+		stable_vector<int> values		   = { 1, 2 };
+		const stable_vector<int>& constant = values;
+		EXPECT_EQ(values.try_at(5), nullptr);
+		EXPECT_EQ(constant.try_at(5), nullptr);
+		EXPECT_EQ(values.try_get(5), values.end());
+		EXPECT_EQ(constant.try_get(5), constant.cend());
+	}
 } // namespace mstd::test

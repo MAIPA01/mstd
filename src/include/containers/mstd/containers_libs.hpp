@@ -13,7 +13,7 @@
 
 #include <mstd/config.hpp>
 
-#include <fmt/base.h>
+#include <fmt/format.h>
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -21,6 +21,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>

@@ -14,6 +14,8 @@ enum class TestEnum : uint8_t {
 	All	 = 0xFF
 };
 
+MSTD_FLAGS_OPERATORS(TestEnum)
+
 using Flags = mstd::flags<TestEnum>;
 
 class flags_test : public ::testing::Test {
@@ -54,7 +56,6 @@ TEST_F(flags_test, equality_operators) {
 }
 
 TEST_F(flags_test, contains_logic) {
-	using mstd::operator|;
 	constexpr Flags complex = TestEnum::Bit1 | TestEnum::Bit2;
 
 	EXPECT_TRUE(complex.contains(TestEnum::Bit1));
@@ -101,8 +102,6 @@ TEST_F(flags_test, bitwise_not_with_limits) {
 }
 
 TEST(flags_global, friend_operator_or_between_enums) {
-	using mstd::operator|;
-	// [[nodiscard]] friend flags operator|(const bits_type bit, const bits_type other_bit)
 	auto result = TestEnum::Bit1 | TestEnum::Bit3;
 
 	static_assert(std::is_same_v<decltype(result), Flags>, "Should return flags object");
@@ -126,15 +125,7 @@ TEST(flags_constexpr, is_compile_time_ready) {
 	static_assert(has, "Constexpr contains failed");
 }
 
-template<class T, class = void>
-struct has_or_operator : std::false_type {};
-
-template<class T>
-struct has_or_operator<T, std::void_t<decltype(mstd::operator|(std::declval<T>(), std::declval<T>()))>> : std::true_type {};
-
-TEST(flags_global, or_operator_only_for_enums) {
-	static_assert(has_or_operator<TestEnum>::value);
-	static_assert(!has_or_operator<std::string>::value);
+TEST(flags_global, complement_of_empty_set) {
 	constexpr Flags all = ~Flags(TestEnum::None);
 	static_assert(all.value() == 0xFF && all.contains(TestEnum::Bit3));
 }

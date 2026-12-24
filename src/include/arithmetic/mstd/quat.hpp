@@ -126,16 +126,22 @@ namespace mstd {
 		/// @brief Inverse quaternion.
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat inverted() const noexcept { return quat(*this).invert(); }
 
-		/// @brief Euler angles (roll, pitch, yaw) in radians.
+		/// @brief Euler angles (roll, pitch, yaw) in radians. For the pitch of +-90 degrees (gimbal lock) many angles give the
+		/// same rotation, the result has yaw 0.
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec_type to_radians() const noexcept {
-			const quat q	  = magnitude() != T(0) ? normalized() : *this;
+			const quat q = magnitude() != T(0) ? normalized() : *this;
+
+			// pitch (y-axis rotation), rounding can give a sine outside of [-1, 1]
+			const T sinp = utils::clamp(T(2) * ((q.s * q.v[1]) - (q.v[0] * q.v[2])), T(-1), T(1));
+				if (T(1) - (sinp < T(0) ? -sinp : sinp) <= std::numeric_limits<T>::epsilon()) {
+					const T half_pi = pi_v<T> / T(2);
+					return vec_type(static_cast<T>(std::atan2(T(2) * q.s * q.v[0], (q.s * q.s) - (q.v[0] * q.v[0]))),
+					  sinp < T(0) ? -half_pi : half_pi, T(0));
+				}
 
 			// roll (x-axis rotation)
 			const T sinx_cosp = T(2) * ((q.s * q.v[0]) + (q.v[1] * q.v[2]));
 			const T cosx_cosp = T(1) - (T(2) * ((q.v[0] * q.v[0]) + (q.v[1] * q.v[1])));
-
-			// pitch (y-axis rotation)
-			const T sinp	  = T(2) * ((q.s * q.v[1]) - (q.v[0] * q.v[2]));
 
 			// yaw (z-axis rotation)
 			const T sinz_cosp = T(2) * ((q.s * q.v[2]) + (q.v[0] * q.v[1]));
@@ -146,7 +152,7 @@ namespace mstd {
 			  static_cast<T>(std::atan2(sinz_cosp, cosz_cosp)));
 		}
 
-		/// @brief Euler angles (roll, pitch, yaw) in degrees.
+		/// @brief Euler angles (roll, pitch, yaw) in degrees (see to_radians()).
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec_type to_euler_angles() const noexcept {
 			const vec_type res = to_radians();
 			return vec_type(rad_to_deg(res[0]), rad_to_deg(res[1]), rad_to_deg(res[2]));
@@ -189,7 +195,7 @@ namespace mstd {
 		}
 
 		/// @brief Multiplies by a scalar.
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator*=(const T& other) noexcept {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator*=(const T other) noexcept {
 			s *= other;
 			v *= other;
 			return *this;
@@ -199,7 +205,7 @@ namespace mstd {
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator/=(const quat& other) noexcept { return *this *= other.inverted(); }
 
 		/// @brief Divides by a scalar, division by zero leaves the quaternion unchanged.
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator/=(const T& other) noexcept {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator/=(const T other) noexcept {
 				if (other == T(0)) { return *this; }
 			s /= other;
 			v /= other;

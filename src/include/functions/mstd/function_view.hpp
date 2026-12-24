@@ -202,15 +202,14 @@ namespace mstd {
 			/// @brief Empty view.
 			_MSTD_CONSTEXPR_VOID_CAST base_function_view(std::nullptr_t) noexcept : base_function_view() {}
 
-			/// @brief Copy constructor.
+			/// @brief Copy and move constructors (a view is trivially copyable, so it can be passed in registers).
+			/// @{
 			base_function_view(const base_function_view& other) noexcept = default;
-
-			/// @brief Move constructor, other becomes empty.
-			_MSTD_CONSTEXPR_VOID_CAST base_function_view(base_function_view&& other) noexcept
-				: _storage(std::exchange(other._storage, {})), _invoker(std::exchange(other._invoker, nullptr)) {}
+			base_function_view(base_function_view&& other) noexcept		 = default;
+			/// @}
 
 			/// @brief Destructor.
-			~base_function_view() noexcept = default;
+			~base_function_view() noexcept								 = default;
 
 			/// @brief Empties the view.
 			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(std::nullptr_t) noexcept {
@@ -218,15 +217,11 @@ namespace mstd {
 				return *this;
 			}
 
-			/// @brief Copy assignment.
+			/// @brief Copy and move assignment.
+			/// @{
 			base_function_view& operator=(const base_function_view& other) noexcept = default;
-
-			/// @brief Move assignment, other becomes empty.
-			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(base_function_view&& other) noexcept {
-				_storage = std::exchange(other._storage, {});
-				_invoker = std::exchange(other._invoker, nullptr);
-				return *this;
-			}
+			base_function_view& operator=(base_function_view&& other) noexcept		= default;
+			/// @}
 
 #pragma region FREE_FUNCTIONS
 			/// @brief View of a free function (pointer or reference), empty for a null pointer.

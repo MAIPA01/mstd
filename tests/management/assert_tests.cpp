@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <mstd/assert.hpp>
 #include <pch.hpp>
+#include <string>
 
 namespace mstd::test {
 	struct TestLogger {
@@ -98,6 +99,23 @@ namespace mstd::test {
 		EXPECT_STREQ(MSTD_VERSION, MSTD_VERSION_STRING);
 #if __cplusplus >= 202'002l || (defined(_MSVC_LANG) && _MSVC_LANG >= 202'002l)
 		static_assert(_MSTD_HAS_CXX20);
+#endif
+	}
+
+	// mstd_assert did nothing outside MSVC
+	TEST(assert_regression, failed_assert_writes_to_stderr) {
+#if !_MSTD_DEBUG_BUILD && !defined(MSTD_DISABLE_ASSERT_ON_RELEASE)
+		testing::internal::CaptureStderr();
+		mstd_assert(1 == 2, "value: {}", 42);
+		mstd_assert(2 == 3);
+		const std::string text = testing::internal::GetCapturedStderr();
+		EXPECT_NE(text.find("1 == 2\nmessage: value: 42\n"), std::string::npos) << text;
+		EXPECT_NE(text.find("2 == 3\n"), std::string::npos) << text;
+#elif _MSTD_DEBUG_BUILD && !defined(_MSC_VER)
+		// debug builds stop
+		EXPECT_DEATH(mstd_assert(1 == 2, "value: {}", 42), "1 == 2\nmessage: value: 42");
+#else
+		GTEST_SKIP() << "a window of the C runtime library or a disabled assert";
 #endif
 	}
 } // namespace mstd::test

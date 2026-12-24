@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cmath>
 #include <mstd/mat.hpp>
 #include <mstd/quat.hpp>
 #include <pch.hpp>
@@ -204,4 +205,38 @@ namespace mstd::test {
 		SUCCEED();
 	}
 #endif
+
+	TEST(quat_regression, scalar_of_the_same_quaternion) {
+		fquat q(2.f, 4.f, 6.f, 8.f);
+		q /= q.s;
+		EXPECT_EQ(q, fquat(1.f, 2.f, 3.f, 4.f));
+		q *= q.v[0];
+		EXPECT_EQ(q, fquat(2.f, 4.f, 6.f, 8.f));
+	}
+
+	// the pitch was NaN, when rounding gave a sine greater than 1
+	template<class T>
+	void check_angles_near_gimbal_lock(const T tolerance) {
+			for (const T pitch : { T(-90), T(90), T(89.99), T(-89.99), T(89), T(-45), T(0) }) {
+					for (int roll = -180; roll <= 180; roll += 15) {
+							for (int yaw = -180; yaw <= 180; yaw += 15) {
+								const quat<T> q	  = quat<T>::from_euler_angles(vec<3, T>(roll, pitch, yaw));
+								const auto angles = q.to_euler_angles();
+								EXPECT_NEAR(angles[1], pitch, T(0.05));
+								// other angles can give the same rotation: q and -q are equal rotations
+								const quat<T> same = quat<T>::from_euler_angles(angles);
+								EXPECT_NEAR(std::abs(same.scalar(q)), T(1), tolerance) << roll << ' ' << pitch << ' ' << yaw;
+							}
+					}
+			}
+	}
+
+	TEST(quat_regression, euler_angles_of_gimbal_lock) {
+		check_angles_near_gimbal_lock(1e-5f);
+		check_angles_near_gimbal_lock(1e-12);
+		const vec3 angles = fquat::from_euler_angles(vec3(0.f, 90.f, 0.f)).to_euler_angles();
+		EXPECT_NEAR(angles[0], 0.f, 0.01f);
+		EXPECT_NEAR(angles[1], 90.f, 0.01f);
+		EXPECT_EQ(angles[2], 0.f);
+	}
 } // namespace mstd::test

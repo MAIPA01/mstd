@@ -34,4 +34,21 @@ namespace mstd::test {
 		std::string result = concat(arr, " ", ptr, " ", str, c);
 		EXPECT_EQ(result, "Array Pointer StdString!");
 	}
+
+	TEST(strconcat_regression, null_pointer_is_an_empty_string) {
+		const char* null = nullptr;
+		EXPECT_EQ(concat("a", null, std::string("b"), 'c'), "abc");
+	}
+
+	TEST(strconcat_regression, capacity_grows_geometrically) {
+		std::string text;
+		size_t reallocations = 0;
+			for (int i = 0; i != 10'000; ++i) {
+				const size_t capacity = text.capacity();
+				concat_to(text, "ab", 'c');
+				reallocations += text.capacity() != capacity ? 1u : 0u;
+			}
+		EXPECT_LE(reallocations, 20u);
+		EXPECT_EQ(text.size(), 30'000u);
+	}
 } // namespace mstd::test

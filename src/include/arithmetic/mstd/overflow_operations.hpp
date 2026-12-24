@@ -50,18 +50,10 @@ namespace mstd {
 		/// @brief Converts wide_int to N (wrapped), returns true if it does not fit.
 		template<class N>
 		_MSTD_HOST_DEVICE constexpr bool from_wide(const wide_int value, N& out) noexcept {
-			using limits = std::numeric_limits<N>;
-				if (!value.neg || value.mag == 0) {
-						if (value.mag > static_cast<uintmax_t>(limits::max())) { return true; }
-					out = static_cast<N>(value.mag);
-					return false;
-				}
-				if constexpr (std::is_signed_v<N>) {
-						if (value.mag - 1 > static_cast<uintmax_t>(limits::max())) { return true; }
-					out = static_cast<N>(-static_cast<intmax_t>(value.mag - 1) - 1);
-					return false;
-				}
-				else { return true; }
+			constexpr auto max = static_cast<uintmax_t>(std::numeric_limits<N>::max());
+			out				   = static_cast<N>(value.neg ? static_cast<uintmax_t>(0) - value.mag : value.mag);
+				if (!value.neg || value.mag == 0) { return value.mag > max; }
+			return !std::is_signed_v<N> || value.mag - 1 > max;
 		}
 
 		/// @brief Adds wide integers, returns true if the magnitude overflowed.
@@ -86,11 +78,24 @@ namespace mstd {
 #pragma warning(push)
 #pragma warning(disable : 4756)
 #endif
-		/// @brief Stores res in out, returns true (and clamps) if it does not fit into N.
+		/// @brief Stores res in out, returns true if it does not fit into N (out is clamped, 0 for NaN in an integer).
 		template<class N>
 		_MSTD_HOST_DEVICE constexpr bool fp_overflow(const widest_float res, N& out) noexcept {
-			using limits = std::numeric_limits<N>;
-				if (res > static_cast<widest_float>(limits::max()) || res < static_cast<widest_float>(limits::lowest())) {
+			using limits	   = std::numeric_limits<N>;
+			constexpr auto max = static_cast<widest_float>(limits::max());
+				if constexpr (std::is_integral_v<N>) {
+						if (res != res) { // NOLINT(misc-redundant-expression): true for NaN
+							out = N(0);
+							return true;
+						}
+				}
+				// the highest 64-bit integer converted to double is rounded up, so it does not fit
+				if (res > max || (res == max && limits::digits > std::numeric_limits<widest_float>::digits)) {
+					out = limits::max();
+					return true;
+				}
+				if (res < static_cast<widest_float>(limits::lowest())) {
+					out = limits::lowest();
 					return true;
 				}
 			out = static_cast<N>(res);
@@ -114,7 +119,7 @@ namespace mstd {
  * @brief Computes a + b into out.
  * @tparam N type of the result
  * @param a,b operands
- * @param out result (wrapped or clamped when overflow happened)
+ * @param out result, when it does not fit: wrapped for integers, clamped for floating point operands (0 for NaN)
  * @return true if the result does not fit into N
  */
 #if _MSTD_HAS_CXX20
@@ -131,7 +136,8 @@ namespace mstd {
 #endif
 			else {
 				utils::wide_int res {};
-				return utils::wide_add(utils::to_wide(a), utils::to_wide(b), res) || utils::from_wide(res, out);
+				const bool overflow = utils::wide_add(utils::to_wide(a), utils::to_wide(b), res);
+				return utils::from_wide(res, out) || overflow;
 			}
 	}
 
@@ -139,7 +145,7 @@ namespace mstd {
  * @brief Computes a - b into out.
  * @tparam N type of the result
  * @param a,b operands
- * @param out result (wrapped or clamped when overflow happened)
+ * @param out result, when it does not fit: wrapped for integers, clamped for floating point operands (0 for NaN)
  * @return true if the result does not fit into N
  */
 #if _MSTD_HAS_CXX20
@@ -155,9 +161,10 @@ namespace mstd {
 			else if constexpr (utils::use_builtin_v<N, Na, Nb>) { return __builtin_sub_overflow(a, b, &out); }
 #endif
 			else {
-				utils::wide_int nb = utils::to_wide(b), res {};
-				nb.neg			   = !nb.neg;
-				return utils::wide_add(utils::to_wide(a), nb, res) || utils::from_wide(res, out);
+				utils::wide_int nb	= utils::to_wide(b), res {};
+				nb.neg				= !nb.neg;
+				const bool overflow = utils::wide_add(utils::to_wide(a), nb, res);
+				return utils::from_wide(res, out) || overflow;
 			}
 	}
 
@@ -165,7 +172,7 @@ namespace mstd {
  * @brief Computes a * b into out.
  * @tparam N type of the result
  * @param a,b operands
- * @param out result (wrapped or clamped when overflow happened)
+ * @param out result, when it does not fit: wrapped for integers, clamped for floating point operands (0 for NaN)
  * @return true if the result does not fit into N
  */
 #if _MSTD_HAS_CXX20
@@ -182,8 +189,8 @@ namespace mstd {
 #endif
 			else {
 				const utils::wide_int wa = utils::to_wide(a), wb = utils::to_wide(b);
-					if (wa.mag != 0 && wb.mag > std::numeric_limits<uintmax_t>::max() / wa.mag) { return true; }
-				return utils::from_wide(utils::wide_int { wa.mag * wb.mag, wa.neg != wb.neg }, out);
+				const bool overflow = wa.mag != 0 && wb.mag > std::numeric_limits<uintmax_t>::max() / wa.mag;
+				return utils::from_wide(utils::wide_int { wa.mag * wb.mag, wa.neg != wb.neg }, out) || overflow;
 			}
 	}
 
@@ -191,7 +198,7 @@ namespace mstd {
  * @brief Computes a / b into out, division by zero gives the max (min for negative a) value of N.
  * @tparam N type of the result
  * @param a,b operands
- * @param out result (wrapped or clamped when overflow happened)
+ * @param out result, when it does not fit: wrapped for integers, clamped for floating point operands (0 for NaN)
  * @return true if the result does not fit into N
  */
 #if _MSTD_HAS_CXX20

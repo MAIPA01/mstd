@@ -84,8 +84,12 @@ namespace mstd {
 		_MSTD_CONSTEXPR20 void _append_indexes(size_type count) {
 			size_type new_size = _to_data.size() + count;
 
-			_to_id.reserve(new_size);
-			_to_data.reserve(new_size);
+				// the capacity at least doubles (reserve() alone gives exactly the asked one), so push_back() is amortized O(1)
+				if (new_size > _to_data.capacity()) {
+					const size_type new_capacity = std::max(new_size, 2 * _to_data.capacity());
+					_to_id.reserve(new_capacity);
+					_to_data.reserve(new_capacity);
+				}
 
 				for (size_type i = _to_data.size(); i < new_size; ++i) {
 					_to_data.push_back(i);
@@ -134,11 +138,14 @@ namespace mstd {
 			_insert(std::forward<U>(value));
 		}
 
-		/// @brief Erases values with the given ids.
-		_MSTD_CONSTEXPR20 iterator _erase(const _to_id_type& indexes) {
-			auto iter = end();
-				for (const auto& idx : indexes) { iter = erase(idx); }
-			return iter;
+		/// @brief Erases values in the range.
+		_MSTD_CONSTEXPR20 iterator _erase(const_iterator first, const_iterator last) {
+			// erasing changes only the order of the values from first
+			const auto position = std::distance(_data.cbegin(), first);
+			const _to_id_type ids(std::next(_to_id.cbegin(), position),
+			  std::next(_to_id.cbegin(), std::distance(_data.cbegin(), last)), _to_id.get_allocator());
+				for (const size_type id : ids) { erase(id); }
+			return std::next(_data.begin(), position);
 		}
 
 		/// @brief Erases ids >= count, every id < count has a value after resize.
@@ -265,8 +272,10 @@ namespace mstd {
 
 		/// @brief Inserts count copies of value at ids id, id + 1, ...
 		_MSTD_CONSTEXPR20 iterator insert_at(const size_type id, const value_type& value, const size_type count) {
+			// NOLINTNEXTLINE(performance-unnecessary-copy-initialization): value can be a reference to a value of this vector
+			const value_type copy(value);
 			iterator iter = end();
-				for (size_type i = 0; i < count; ++i) { iter = _insert_at(id + i, value); }
+				for (size_type i = 0; i < count; ++i) { iter = _insert_at(id + i, copy); }
 			return iter;
 		}
 
@@ -388,7 +397,8 @@ namespace mstd {
 		/**
 		 * @brief Erases the value with the id, its id becomes free.
 		 * @note Asserts that the id is in range
-		 * @return iterator to the value moved into the gap
+		 * @return iterator to the value moved into the gap, end() if it was the last value (in storage order) or the id has no
+		 * value; it = v.erase(it) visits every value
 		 */
 		_MSTD_CONSTEXPR20 iterator erase(const size_type id) {
 			mstd_assert(id < size(), "Index out of bounds");
@@ -410,9 +420,6 @@ namespace mstd {
 			// update indexes (update to data pointers)
 			std::swap(_to_data[_to_id[data_index]], _to_data[id]);
 
-				// // if last id was not freed then we don't need to shrink to_data and to_id
-				// if (id != _to_data.size() - 1) { return end(); }
-
 				// shrink to_data and to_id to last possible id
 				while (!_to_data.empty() && !has_value(_to_data.size() - 1)) {
 					size_type last_id			= _to_data.size() - 1;
@@ -431,13 +438,13 @@ namespace mstd {
 					_to_id.pop_back();
 				}
 
-			return end();
+			return std::next(_data.begin(), static_cast<difference_type>(data_index));
 		}
 
-		/// @brief Erases values with ids in [first_id, end_id).
+		/// @brief Erases values with ids in [first_id, end_id), returns the result of the last erase(id).
 		_MSTD_CONSTEXPR20 iterator erase(const size_type first_id, const size_type end_id) {
 			iterator iter = end();
-				for (size_type i = first_id; i < end_id; ++i) { iter = erase(i); }
+				for (size_type i = first_id; i < end_id && i < size(); ++i) { iter = erase(i); }
 			return iter;
 		}
 
@@ -455,32 +462,18 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Erases values in the range.
+		/// @brief Erases values in the range, returns an iterator to the values moved into the gap.
 		/// @{
-		_MSTD_CONSTEXPR20 iterator erase(iterator first, iterator last) {
-			_to_id_type ids_to_erase(_to_id.get_allocator());
-			ids_to_erase.reserve(std::distance(first, last));
+		_MSTD_CONSTEXPR20 iterator erase(iterator first, iterator last) { return _erase(first, last); }
 
-				for (auto it = first; it != last; ++it) { ids_to_erase.push_back(get_id(it)); }
-
-			return _erase(ids_to_erase);
-		}
-
-		_MSTD_CONSTEXPR20 iterator erase(const_iterator first, const_iterator last) {
-			_to_id_type ids_to_erase(_to_id.get_allocator());
-			ids_to_erase.reserve(std::distance(first, last));
-
-				for (const_iterator it = first; it != last; ++it) { ids_to_erase.push_back(get_id(it)); }
-
-			return _erase(ids_to_erase);
-		}
+		_MSTD_CONSTEXPR20 iterator erase(const_iterator first, const_iterator last) { return _erase(first, last); }
 
 		/// @}
 
 		/// @brief Reserves memory for new_capacity values.
 		_MSTD_CONSTEXPR20 void reserve(const size_type new_capacity) {
-			_to_data.reserve(new_capacity);
 			_to_id.reserve(new_capacity);
+			_to_data.reserve(new_capacity);
 			_data.reserve(new_capacity);
 		}
 
@@ -488,7 +481,7 @@ namespace mstd {
 		/// @{
 		_MSTD_CONSTEXPR20 void resize(const size_type count) { _resize(count); }
 
-		_MSTD_CONSTEXPR20 void resize(const size_type count, const value_type& value) { _resize(count, value); }
+		_MSTD_CONSTEXPR20 void resize(const size_type count, const value_type& value) { _resize(count, value_type(value)); }
 
 		/// @}
 
@@ -543,13 +536,11 @@ namespace mstd {
 		/// @brief Iterator to the value with the id or end().
 		/// @{
 		[[nodiscard]] _MSTD_CONSTEXPR20 iterator try_get(const size_type id) {
-			mstd_assert(id < size(), "Index out of bounds");
 				if (has_value(id)) { return get(id); }
 			return end();
 		}
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator try_get(const size_type id) const {
-			mstd_assert(id < size(), "Index out of bounds");
 				if (has_value(id)) { return get(id); }
 			return cend();
 		}
@@ -577,13 +568,11 @@ namespace mstd {
 		/// @brief Pointer to the value with the id or nullptr.
 		/// @{
 		[[nodiscard]] _MSTD_CONSTEXPR20 value_type* try_at(const size_type id) {
-			mstd_assert(id < size(), "Index out of bounds");
 				if (has_value(id)) { return &at(id); }
 			return nullptr;
 		}
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const value_type* try_at(const size_type id) const {
-			mstd_assert(id < size(), "Index out of bounds");
 				if (has_value(id)) { return &at(id); }
 			return nullptr;
 		}
@@ -709,9 +698,11 @@ namespace mstd {
 #if _MSTD_HAS_CXX20
 		/// @brief Lexicographical comparison of values, then ids.
 		[[nodiscard]] constexpr auto operator<=>(const stable_vector& other) const {
-				if (auto cmp = _data <=> other._data; cmp != 0) { return cmp; }
+			// values can have a weaker ordering than ids (std::partial_ordering of double)
+			using category = std::common_comparison_category_t<decltype(_data <=> other._data), std::strong_ordering>;
+				if (const category cmp = _data <=> other._data; cmp != 0) { return cmp; }
 
-			return _to_id <=> other._to_id; // _to_data is the inverse of _to_id
+			return category(_to_id <=> other._to_id); // _to_data is the inverse of _to_id
 		}
 #else
 		/// @brief Lexicographical comparison of values, then ids.

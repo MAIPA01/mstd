@@ -36,14 +36,22 @@ namespace mstd {
 		[[nodiscard]] size_t operator()(const std::string_view str) const noexcept { return std::hash<std::string_view>()(str); }
 	};
 
-	/// @brief Mixes hashes of the values into hash_value (boost::hash_combine formula).
+	namespace utils {
+		/// @brief Mixes the bits (hash_mix of Boost 1.81), so hashes of close integers differ in every bit.
+		[[nodiscard]] constexpr uint64_t hash_mix(uint64_t bits) noexcept {
+			bits ^= bits >> 32u;
+			bits *= 0x0E98'46AF'9B1A'615Dull;
+			bits ^= bits >> 32u;
+			bits *= 0x0E98'46AF'9B1A'615Dull;
+			return bits ^ (bits >> 28u);
+		}
+	} // namespace utils
+
+	/// @brief Mixes hashes of the values into hash_value (like boost::hash_combine).
 	template<class T, class... Ts>
 	void hash_append(size_t& hash_value, const T& value, const Ts&... values) {
-		static constexpr size_t left_shift	 = 6;
-		static constexpr size_t right_shift	 = 2;
-		static constexpr size_t magic_number = 0x9E37'79B9;
-
-		hash_value ^= std::hash<T>()(value) + magic_number + (hash_value << left_shift) + (hash_value >> right_shift);
+		// the constant changes also hashes equal to 0
+		hash_value = static_cast<size_t>(utils::hash_mix(uint64_t { hash_value } + 0x9E37'79B9u + std::hash<T>()(value)));
 
 			if constexpr (sizeof...(Ts) != 0) { hash_append(hash_value, values...); }
 	}

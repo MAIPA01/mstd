@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
+#include <memory>
 #include <mstd/hash.hpp>
 #include <mstd/ordered_map.hpp>
 #include <pch.hpp>
+#include <stdexcept>
+#include <string>
 
 namespace mstd::test {
 	class ordered_map_test : public ::testing::Test {
@@ -435,14 +438,50 @@ namespace mstd::test {
 		 }));
 	}
 
-// a failed assert stops the program in debug builds (_DEBUG) outside Windows
-#if !defined(_DEBUG) || defined(_WIN32)
-	TEST(ordered_map_test_missing, at_throws_after_the_assert) {
+	TEST(ordered_map_test_missing, at_throws) {
 		const ordered_map<int, int> map = {
 			{ 1, 10 }
 		};
 		EXPECT_THROW(std::ignore = map.at(2), std::out_of_range);
 		EXPECT_EQ(map.at(1), 10);
 	}
-#endif
+
+	TEST(ordered_map_regression, existing_key_is_moved_before_where) {
+		using map_type = ordered_map<int, int>;
+		using pair	   = map_type::value_type;
+		map_type map   = { pair(1, 1), pair(2, 2), pair(3, 3) };
+		EXPECT_EQ(map.insert(map.find(3), pair(1, 10)), 10);
+		EXPECT_TRUE(map == (map_type { pair(2, 2), pair(1, 10), pair(3, 3) }));
+		map.insert(map.find(3), { pair(2, 20), pair(5, 5), pair(1, 1) });
+		EXPECT_TRUE(map == (map_type { pair(2, 20), pair(5, 5), pair(1, 1), pair(3, 3) }));
+		EXPECT_EQ(map.at(1), 1);
+		EXPECT_EQ(map.at(5), 5);
+	}
+
+	TEST(ordered_map_regression, values_which_can_only_be_moved) {
+		ordered_map<int, std::unique_ptr<int>> map;
+		const int key = 1;
+		map[key]	  = std::make_unique<int>(10);
+		map[2]		  = std::make_unique<int>(20);
+		map.emplace_back(key, std::make_unique<int>(11));
+		const int first = 3;
+		map.emplace(map.begin(), first, std::make_unique<int>(30));
+		EXPECT_EQ(*map.at(1), 11);
+		EXPECT_EQ(map.begin()->first, 3);
+		EXPECT_EQ(map.size(), 3u);
+	}
+
+	TEST(ordered_map_regression, exception_of_a_missing_key) {
+		const ordered_map<std::string, int> map;
+			try {
+				std::ignore = map.at("name");
+				ADD_FAILURE();
+			}
+			catch (const std::out_of_range& error) {
+				EXPECT_STREQ(error.what(), "'name' not found");
+			}
+		// a key which cannot be formatted
+		const ordered_map<std::unique_ptr<int>, int> pointers;
+		EXPECT_THROW(std::ignore = pointers.at(std::unique_ptr<int>()), std::out_of_range);
+	}
 } // namespace mstd::test

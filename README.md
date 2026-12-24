@@ -174,10 +174,11 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 - **Extended String Manipulation**: Additional functions for modifying and handling strings.
 - **Terminal Utilities**: Functions for clearing the terminal and retrieving its dimensions.
 - **New Data Structures**:
-    - `ordered_map`: A map that preserves the insertion order, similar to `vector`.
-    - `ordered_set`: A set that maintains insertion order, like `vector`.
+    - `ordered_map`: A map that preserves the insertion order, similar to `vector` (do not change keys through iterators).
+    - `ordered_set`: A set that maintains insertion order, like `vector`, with read-only values.
     - `bimap`, `unordered_bimap`, `ordered_bimap`: Maps with lookup by key and by value (over `std::map`,
-      `std::unordered_map` and `ordered_map`, with separate comparison or hash of keys and values).
+      `std::unordered_map` and `ordered_map`, with separate comparison or hash of keys and values), `map[key]` works like
+      `map.at(key)`.
     - heterogeneous lookup: `ordered_map<std::string, int, mstd::string_hash, std::equal_to<>>` finds a
       `std::string_view` without a temporary `std::string` (C++20, or C++17 with `bimap<K, V, std::less<>, std::less<>>`)
     - allocators like in the STL: `Allocator` template parameter, `allocator_type`, `get_allocator()` and constructors
@@ -208,7 +209,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
       and their number. The properties `enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and
       `enum_values<E>` can be specialized for a hand-written enum, see [Flags and enums](#flags-and-enums)
     - `id_manager`: Manager which helps with managing ids
-    - `assert`: Macros for easy defining your own assert
+    - `assert`: `mstd_assert(expression, "format {}", value)`, which writes to `stderr` and stops in the debugger in debug
+      builds, and macros for easy defining your own assert
 - **Events**:
     - `event_handler`: List of callbacks called on an event, they can add and remove callbacks (also themselves)
 

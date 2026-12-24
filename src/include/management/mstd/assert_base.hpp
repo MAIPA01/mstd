@@ -17,6 +17,9 @@
 #include <source_location>
 #endif
 
+#include <cstdio>
+#include <string_view>
+
 #include <fmt/format.h>
 
 #include <mstd/function_view.hpp>
@@ -28,8 +31,15 @@
  * @{
  */
 #pragma region DEBUGBREAK
-#ifdef _DEBUG
-#ifdef _WIN32
+// 1 in debug builds: _DEBUG (MSVC, /MDd or /MTd), without NDEBUG for other compilers (like assert)
+#if defined(_DEBUG) || (!defined(_MSC_VER) && !defined(NDEBUG))
+#define _MSTD_DEBUG_BUILD 1
+#else
+#define _MSTD_DEBUG_BUILD 0
+#endif
+
+#if _MSTD_DEBUG_BUILD
+#ifdef _MSC_VER
 #include <crtdbg.h>
 #define _MSTD_DEBUGBREAK() __debugbreak()
 #elif defined(__GNUC__) || defined(__clang__)
@@ -121,14 +131,17 @@ namespace mstd {
 		return full_message;
 	}
 
-#ifdef _DEBUG
-	inline bool report_to_system([[maybe_unused]] _MSTD_SOURCE_LOCATION_ARG, [[maybe_unused]] const std::string_view message) {
-#ifdef _WIN32
+	/// @brief Writes the message to stderr (logger of mstd_assert).
+	inline void log_to_stderr(const std::string_view message) noexcept {
+		std::fwrite(message.data(), 1, message.size(), stderr);
+		std::fputc('\n', stderr);
+	}
+
+#if defined(_MSC_VER) && _MSTD_DEBUG_BUILD
+	/// @brief Shows the assertion window of the C runtime library, returns true for "Retry" (break in the debugger).
+	inline bool report_to_system(_MSTD_SOURCE_LOCATION_ARG, const std::string_view message) {
 		return _CrtDbgReport(_CRT_ASSERT, _MSTD_GET_SOURCE_FILE_NAME, static_cast<int>(_MSTD_GET_SOURCE_LINE),
 				 _MSTD_GET_SOURCE_FUNC_NAME, "%s", std::string(message).c_str()) == 1;
-#else
-		return true;
-#endif
 	}
 #endif
 
@@ -149,7 +162,7 @@ namespace mstd {
 		const std::string msg =
 		  format_log(expression, _MSTD_PASS_SOURCE_LOCATION, fmt::format(fmt_format, std::forward<Args>(args)...));
 		error_logger(msg);
-#ifdef _DEBUG
+#if defined(_MSC_VER) && _MSTD_DEBUG_BUILD
 		return report_to_system(_MSTD_PASS_SOURCE_LOCATION, msg);
 #else
 		return true;

@@ -421,4 +421,18 @@ namespace mstd::test {
 		oss << imat2x3(1, 2, 3, 4, 5, 6) << '\n' << mat<2, 1, int>(7, 8);
 		EXPECT_EQ(oss.str(), "/ 1 4 \\\n| 2 5 |\n\\ 3 6 /\n[ 7 8 ]");
 	}
+
+	TEST(mat_regression, scalar_of_the_same_matrix) {
+		mat2 m(2.f, 4.f, 6.f, 8.f);
+		m /= m[0][0];
+		EXPECT_EQ(m, mat2(1.f, 2.f, 3.f, 4.f));
+		m *= m[0][1];
+		EXPECT_EQ(m, mat2(2.f, 4.f, 6.f, 8.f));
+		m += m[0][0];
+		EXPECT_EQ(m, mat2(4.f, 6.f, 8.f, 10.f));
+		m -= m[0][0];
+		EXPECT_EQ(m, mat2(0.f, 2.f, 4.f, 6.f));
+		m.clamp(m[0][1], m[1][0]);
+		EXPECT_EQ(m, mat2(2.f, 2.f, 4.f, 4.f));
+	}
 } // namespace mstd::test

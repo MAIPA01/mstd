@@ -3,6 +3,8 @@
 #include <mstd/vec.hpp>
 #include <pch.hpp>
 #include <sstream>
+#include <type_traits>
+#include <utility>
 
 namespace mstd::test {
 	TEST(vec, all) {
@@ -113,12 +115,13 @@ namespace mstd::test {
 		ASSERT_FLOAT_NEAR(v3.z(), 0.57735026f);
 
 		// refracted
-		v3 = v3.refracted(mstd::vec3(0.f, 1.f, 0.f), 20.f);
-		ASSERT_FLOAT_NEAR(v3.x(), 11.547005f);
-		ASSERT_FLOAT_NEAR(v3.y(), -16.299284f);
-		ASSERT_FLOAT_NEAR(v3.z(), 11.547005f);
+		v3 = v3.refracted(mstd::vec3(0.f, 1.f, 0.f), 0.5f);
+		ASSERT_FLOAT_NEAR(v3.x(), 0.28867513f);
+		ASSERT_FLOAT_NEAR(v3.y(), -0.91287093f);
+		ASSERT_FLOAT_NEAR(v3.z(), 0.28867513f);
 
 		// saturated
+		v3 = mstd::vec3(11.5f, -16.f, 11.5f);
 		v3 = v3.saturated();
 		ASSERT_FLOAT_NEAR(v3.x(), 1.f);
 		ASSERT_FLOAT_NEAR(v3.y(), 0.f);
@@ -463,5 +466,62 @@ namespace mstd::test {
 		EXPECT_EQ(divided, vec3(2.f, 4.f, 6.f));
 		divided /= vec3(2.f, 4.f, 6.f);
 		EXPECT_EQ(divided, vec3(1.f, 1.f, 1.f));
+	}
+
+	// scalars can be references to components of the changed vector
+	TEST(vec_regression, scalar_of_the_same_vector) {
+		vec3 v(2.f, 4.f, 8.f);
+		v /= v[0];
+		EXPECT_EQ(v, vec3(1.f, 2.f, 4.f));
+		v *= v.z();
+		EXPECT_EQ(v, vec3(4.f, 8.f, 16.f));
+		v -= v[0];
+		EXPECT_EQ(v, vec3(0.f, 4.f, 12.f));
+		v += v[1];
+		EXPECT_EQ(v, vec3(4.f, 8.f, 16.f));
+		v.clamp(v[1], v[1]);
+		EXPECT_EQ(v, vec3(8.f, 8.f, 8.f));
+
+		ivec3 i(3, 7, 8);
+		i.mod(i[0]);
+		EXPECT_EQ(i, ivec3(0, 1, 2));
+		vec2 p(2.f, 3.f);
+		p.pow(p[0]);
+		EXPECT_EQ(p, vec2(4.f, 9.f));
+		vec2 s(0.5f, 0.25f);
+		s.step(s[0]);
+		EXPECT_EQ(s, vec2(1.f, 0.f));
+	}
+
+	TEST(vec_regression, swizzle_of_the_same_vector) {
+		vec3 v(1.f, 2.f, 3.f);
+		v.set_swizzle<'z', 'x', 'y'>(v);
+		EXPECT_EQ(v, vec3(2.f, 3.f, 1.f));
+	}
+
+	template<class T, class = void>
+	struct is_less_comparable : std::false_type {};
+
+	template<class T>
+	struct is_less_comparable<T, std::void_t<decltype(std::declval<const T&>() < std::declval<const T&>())>> : std::true_type {};
+
+	// an implicit conversion to a pointer compared addresses
+	TEST(vec_regression, no_implicit_conversion_to_pointer) {
+		static_assert(!is_less_comparable<vec3>::value && !is_less_comparable<mat3>::value);
+		static_assert(!std::is_convertible_v<vec3, const float*> && !std::is_convertible_v<mat3, const float*>);
+		static_assert(!std::is_constructible_v<bool, vec3> && !std::is_constructible_v<bool, mat3>);
+		const vec3 v(1.f, 2.f, 3.f);
+		EXPECT_EQ(static_cast<const float*>(v), v.data());
+		const mat3 m = mat3::identity();
+		EXPECT_EQ(static_cast<const float*>(m), m.data());
+	}
+
+	TEST(vec_regression, total_internal_reflection) {
+		const vec2 normal(0.f, 1.f);
+		EXPECT_EQ(refract(vec2(0.8f, -0.6f), normal, 1.5f), vec2());
+		EXPECT_FALSE(refract(vec2(0.8f, -0.6f), normal, 1.2f).is_zero());
+		const vec2 straight = refract(vec2(0.f, -1.f), normal, 1.5f);
+		EXPECT_FLOAT_NEAR(straight[0], 0.f);
+		EXPECT_FLOAT_NEAR(straight[1], -1.f);
 	}
 } // namespace mstd::test

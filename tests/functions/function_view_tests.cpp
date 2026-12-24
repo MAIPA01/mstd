@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <mstd/function_view.hpp>
 #include <pch.hpp>
+#include <type_traits>
 
 namespace mstd::tests {
 	int free_func(const int x) { return x * 2; }
@@ -345,4 +346,13 @@ namespace mstd::tests {
 		EXPECT_EQ(constexpr_view::call_all(), 50);
 	}
 #endif
+
+	// a view with an own move constructor was passed in memory
+	TEST(function_view_regression, is_trivially_copyable) {
+		static_assert(std::is_trivially_copyable_v<function_view<int(int)>>);
+		static_assert(std::is_trivially_copyable_v<function_view<void() const>>);
+		static_assert(std::is_trivially_copyable_v<function_view<void(int) noexcept>>);
+		static_assert(std::is_trivially_destructible_v<function_view<int(int)>>);
+		SUCCEED();
+	}
 } // namespace mstd::tests

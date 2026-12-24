@@ -13,7 +13,6 @@
 
 #include <mstd/config.hpp>
 
-#include <mstd/assert.hpp>
 #include <mstd/containers_types.hpp>
 
 /**
@@ -64,7 +63,8 @@ namespace mstd {
 		using pointer				 = typename std::allocator_traits<allocator_type>::pointer;
 		using const_pointer			 = typename std::allocator_traits<allocator_type>::const_pointer;
 		/// @}
-		/// @brief Iterators over pairs in insertion order.
+		/// @brief Iterators over pairs in insertion order. Change only the value (it->second): the map does not find a pair
+		/// with a key changed by an iterator.
 		/// @{
 		using iterator				 = typename _data_type::iterator;
 		using const_iterator		 = typename _data_type::const_iterator;
@@ -106,7 +106,7 @@ namespace mstd {
 		/// @brief Inserts the pair before where.
 		template<class UK, class U>
 		_MSTD_CONSTEXPR20 mapped_type& _emplace(const_iterator where, UK&& key, U&& value) {
-			return _insert(where, std::make_pair(std::forward<UK>(key), std::forward<U>(value)));
+			return _ordered_elements[_insert(where, value_type(std::forward<UK>(key), std::forward<U>(value)))].second;
 		}
 
 		/// @brief Inserts the pair at the end (see _insert()).
@@ -115,36 +115,30 @@ namespace mstd {
 			return _emplace(cend(), std::forward<UK>(key), std::forward<U>(value));
 		}
 
-		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced.
+		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced. Returns its index.
 		template<class U>
-		_MSTD_CONSTEXPR20 mapped_type& _insert(const_iterator where, U&& value) {
+		_MSTD_CONSTEXPR20 size_type _insert(const_iterator where, U&& value) {
 			const auto where_offset = static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where));
 			const auto it			= _elements_map.find(value.first);
 				if (it == _elements_map.end()) {
 					_ordered_elements.insert(where, std::forward<U>(value));
 					_update_indexes(where_offset);
-					return _ordered_elements[where_offset].second;
+					return where_offset;
 				}
 
 			// existing pair gets the new value and is moved to where (no reallocation, value can be a reference to it)
-			const size_type from = it->second, to = std::min(where_offset, _ordered_elements.size() - 1);
+			const size_type from = it->second, to = from < where_offset ? where_offset - 1 : where_offset;
 			_ordered_elements[from] = std::forward<U>(value);
 			utils::move_element(_ordered_elements.begin(), from, to);
 			_update_indexes(std::min(from, to));
-			return _ordered_elements[to].second;
-		}
-
-		/// @brief Inserts the pair at the end, an existing key is moved there and gets the new value.
-		template<class U>
-		_MSTD_CONSTEXPR20 mapped_type& _insert_back(U&& value) {
-			return _insert(cend(), std::forward<U>(value));
+			return to;
 		}
 
 		/// @brief Value of the key, inserts a default value if the key is missing.
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& _at_with_construct(UK&& key) {
 			auto it = find(key);
-				if (it == end()) { return emplace_back(std::forward<UK>(key), mapped_type()); }
+				if (it == end()) { return _emplace_back(std::forward<UK>(key), mapped_type()); }
 			return it->second;
 		}
 
@@ -174,7 +168,7 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Map of the pairs in the given order.
+		/// @brief Map of the pairs in the given order (a repeated key is moved to the end and gets the new value).
 		_MSTD_CONSTEXPR20 ordered_map(std::initializer_list<value_type> init, const allocator_type& alloc = allocator_type())
 			: ordered_map(alloc) {
 			insert_back(init.begin(), init.end());
@@ -205,6 +199,10 @@ namespace mstd {
 			return _emplace(where, key, value);
 		}
 
+		_MSTD_CONSTEXPR20 mapped_type& emplace(const_iterator where, const key_type& key, mapped_type&& value) {
+			return _emplace(where, key, std::move(value));
+		}
+
 		_MSTD_CONSTEXPR20 mapped_type& emplace(const_iterator where, key_type&& key, mapped_type&& value) {
 			return _emplace(where, std::move(key), std::move(value));
 		}
@@ -217,6 +215,10 @@ namespace mstd {
 			return _emplace_back(key, value);
 		}
 
+		_MSTD_CONSTEXPR20 mapped_type& emplace_back(const key_type& key, mapped_type&& value) {
+			return _emplace_back(key, std::move(value));
+		}
+
 		_MSTD_CONSTEXPR20 mapped_type& emplace_back(key_type&& key, mapped_type&& value) {
 			return _emplace_back(std::move(key), std::move(value));
 		}
@@ -225,12 +227,15 @@ namespace mstd {
 
 		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced.
 		/// @{
-		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, const value_type& value) { return _insert(where, value); }
+		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, const value_type& value) {
+			return _ordered_elements[_insert(where, value)].second;
+		}
 
 		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, value_type&& value) {
-			/// @}
-			return _insert(where, std::move(value));
+			return _ordered_elements[_insert(where, std::move(value))].second;
 		}
+
+		/// @}
 
 		/// @brief Inserts the pairs from the range before where.
 #if _MSTD_HAS_CXX20
@@ -239,10 +244,10 @@ namespace mstd {
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
-			size_type curr_where_offset = std::distance(_ordered_elements.cbegin(), where);
-				for (Iter iter = begin; iter != end; ++iter, ++curr_where_offset) {
-					curr_where_offset = std::clamp<size_type>(curr_where_offset, 0, _ordered_elements.size());
-					insert(std::next(_ordered_elements.begin(), curr_where_offset), *iter);
+			auto offset = std::distance(_ordered_elements.cbegin(), where);
+				for (Iter iter = begin; iter != end; ++iter) {
+					offset =
+					  static_cast<difference_type>(_insert(std::next(_ordered_elements.cbegin(), offset), value_type(*iter))) + 1;
 				}
 		}
 
@@ -253,9 +258,9 @@ namespace mstd {
 
 		/// @brief Inserts the pair at the end, an existing key is moved there and gets the new value.
 		/// @{
-		_MSTD_CONSTEXPR20 mapped_type& insert_back(const value_type& value) { return _insert_back(value); }
+		_MSTD_CONSTEXPR20 mapped_type& insert_back(const value_type& value) { return insert(cend(), value); }
 
-		_MSTD_CONSTEXPR20 mapped_type& insert_back(value_type&& value) { return _insert_back(std::move(value)); }
+		_MSTD_CONSTEXPR20 mapped_type& insert_back(value_type&& value) { return insert(cend(), std::move(value)); }
 
 		/// @}
 
@@ -284,15 +289,14 @@ namespace mstd {
 			_update_indexes(element_offset);
 		}
 
-		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing (K: see erase()).
+		/// @brief Value of the key, throws std::out_of_range if it is missing (K: see erase()).
 		/// @{
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const K& key) const {
 			const size_type idx = _index_of(key);
-				if constexpr (fmt::is_formattable<K>::value) { mstd_assert(idx != size(), "Key '{}' not found", key); }
-				else { mstd_assert(idx != size(), "Key not found"); }
-			return _ordered_elements.at(idx).second;
+				if (idx == size()) { utils::throw_not_found(key); }
+			return _ordered_elements[idx].second;
 		}
 
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
@@ -389,7 +393,7 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing.
+		/// @brief Value of the key, throws std::out_of_range if it is missing.
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.

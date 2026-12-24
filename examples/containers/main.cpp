@@ -11,6 +11,7 @@
 #include <iostream>
 #include <string>
 
+// NOLINTNEXTLINE(bugprone-exception-escape): at() throws only for a missing key
 int main() {
 	const mstd::ordered_map<std::string, int> map {
 		{ "c", 3 },

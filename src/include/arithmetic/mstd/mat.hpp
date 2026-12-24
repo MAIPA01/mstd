@@ -35,8 +35,9 @@
 		}
 
 // generates compound (mat @= scalar) and binary (mat @ scalar) operators
+// (the scalar by value: in m /= m[0][0] a reference would change during the operation)
 #define _MSTD_MAT_SCALAR_OPERATOR(op, compound_op)                                                     \
-	_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat& operator compound_op(const T& other) noexcept {           \
+	_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat& operator compound_op(const T other) noexcept {            \
 			for (size_t x = 0; x != C; ++x) { _values[x] compound_op other; }                          \
 		return *this;                                                                                  \
 	}                                                                                                  \
@@ -323,7 +324,7 @@ namespace mstd {
 			  column_type(T(0), T(0), T(0), T(1)));
 		}
 
-		/// @brief Rotation matrix of the quaternion.
+		/// @brief Rotation matrix of the (normalized) quaternion.
 		_MSTD_MAT4
 		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 mat rot(const quat<T>& quaternion) noexcept _MSTD_REQUIRES(
 		  C == R && C == 4
@@ -432,7 +433,7 @@ namespace mstd {
 			return orthographic(-right, right, -top, top, near, far, -res_right, res_right, -res_top, res_top, res_near, res_far);
 		}
 
-		/// @brief Right-handed view matrix, the camera looks at -forward.
+		/// @brief Right-handed view matrix, the camera looks along forward (-Z in the view space).
 		_MSTD_MAT4
 		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 mat view(const vec<3, T>& pos, const vec<3, T>& right,
 		  const vec<3, T>& forward, const vec<3, T>& up) noexcept _MSTD_REQUIRES(C == R && C == 4) {
@@ -533,7 +534,7 @@ namespace mstd {
 		}
 
 		/// @brief Clamps values to [min_val, max_val].
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat& clamp(const T& min_val, const T& max_val) noexcept {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat& clamp(const T min_val, const T max_val) noexcept {
 				for (size_t x = 0; x != C; ++x) { _values[x].clamp(min_val, max_val); }
 			return *this;
 		}
@@ -648,7 +649,7 @@ namespace mstd {
 		/// @}
 
 		/// @brief Divides every value by a scalar, division by zero leaves the matrix unchanged.
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat& operator/=(const T& other) noexcept {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat& operator/=(const T other) noexcept {
 				for (size_t x = 0; x != C; ++x) { _values[x] /= other; }
 			return *this;
 		}
@@ -714,8 +715,8 @@ namespace mstd {
 		/// @brief Pointer to values in column-major order.
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T* data() noexcept { return _values[0].data(); }
 
-		/// @brief Pointer to values in column-major order.
-		[[nodiscard]] _MSTD_HOST_DEVICE constexpr operator const T*() const noexcept { return data(); }
+		/// @brief Pointer to values in column-major order (explicit, see vec).
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr explicit operator const T*() const noexcept { return data(); }
 
 		/// @brief Column at index (unchecked).
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr column_type& operator[](const size_t column) noexcept {

@@ -61,11 +61,11 @@ namespace mstd {
 		using pointer				 = typename std::allocator_traits<allocator_type>::pointer;
 		using const_pointer			 = typename std::allocator_traits<allocator_type>::const_pointer;
 		/// @}
-		/// @brief Iterators over values in insertion order.
+		/// @brief Read-only iterators over values in insertion order (like in std::set, a changed value would not be found).
 		/// @{
-		using iterator				 = typename _data_type::iterator;
+		using iterator				 = typename _data_type::const_iterator;
 		using const_iterator		 = typename _data_type::const_iterator;
-		using reverse_iterator		 = typename _data_type::reverse_iterator;
+		using reverse_iterator		 = typename _data_type::const_reverse_iterator;
 		using const_reverse_iterator = typename _data_type::const_reverse_iterator;
 		/// @}
 
@@ -101,28 +101,31 @@ namespace mstd {
 				for (size_type i = from; i != _ordered_elements.size(); ++i) { _elements_map[_ordered_elements[i]] = i; }
 		}
 
-		/// @brief Inserts the value before where, an existing value is moved there.
+		/// @brief Inserts the value before where, an existing value is moved there. Returns its index.
 		template<class U>
-		_MSTD_CONSTEXPR20 value_type& _insert(const_iterator where, U&& item) {
+		_MSTD_CONSTEXPR20 size_type _insert(const_iterator where, U&& item) {
 			const auto where_offset = static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where));
 			const auto it			= _elements_map.find(item);
 				if (it == _elements_map.end()) {
 					_ordered_elements.insert(where, std::forward<U>(item));
 					_update_indexes(where_offset);
-					return _ordered_elements[where_offset];
+					return where_offset;
 				}
 
 			// existing value is moved to where (no reallocation, item can be a reference to an element)
-			const size_type from = it->second, to = std::min(where_offset, _ordered_elements.size() - 1);
+			const size_type from = it->second, to = from < where_offset ? where_offset - 1 : where_offset;
 			utils::move_element(_ordered_elements.begin(), from, to);
 			_update_indexes(std::min(from, to));
-			return _ordered_elements[to];
+			return to;
 		}
 
-		/// @brief Inserts the value at the end, an existing value is moved there.
-		template<class U>
-		_MSTD_CONSTEXPR20 value_type& _insert_back(U&& item) {
-			return insert(cend(), std::forward<U>(item));
+		/// @brief Appends the values which are not in the set yet.
+		template<class Iter>
+		_MSTD_CONSTEXPR20 void _append_new(Iter begin, Iter end) {
+				for (Iter iter = begin; iter != end; ++iter) {
+					value_type value(*iter); // once, a std::move_iterator moves from the element
+						if (!contains(value)) { insert_back(std::move(value)); }
+				}
 		}
 
 	public:
@@ -151,20 +154,20 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Set of the values in the given order (duplicates are skipped).
+		/// @brief Set of the values in the given order (repeated values are skipped, insert_back() would move them).
 		_MSTD_CONSTEXPR20 ordered_set(std::initializer_list<value_type> init, const allocator_type& alloc = allocator_type())
 			: ordered_set(alloc) {
-			insert_back(init.begin(), init.end());
+			_append_new(init.begin(), init.end());
 		}
 
-		/// @brief Set of the values from the range (duplicates are skipped).
+		/// @brief Set of the values from the range (repeated values are skipped).
 #if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
 #else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
 		_MSTD_CONSTEXPR20 ordered_set(Iter begin, Iter end, const allocator_type& alloc = allocator_type()) : ordered_set(alloc) {
-			insert_back(begin, end);
+			_append_new(begin, end);
 		}
 
 		/// @brief Destructor.
@@ -182,9 +185,9 @@ namespace mstd {
 #else
 		template<class... Args, std::enable_if_t<std::is_constructible_v<value_type, Args...>, bool> = true>
 #endif
-		_MSTD_CONSTEXPR20 value_type& emplace(const_iterator where,
+		_MSTD_CONSTEXPR20 const value_type& emplace(const_iterator where,
 		  Args&&... args) _MSTD_REQUIRES((std::constructible_from<value_type, Args...>)) {
-			return _insert(where, value_type(std::forward<Args>(args)...));
+			return _ordered_elements[_insert(where, value_type(std::forward<Args>(args)...))];
 		}
 
 		/// @brief Constructs a value at the end (an existing value is moved there).
@@ -193,7 +196,7 @@ namespace mstd {
 #else
 		template<class... Args, std::enable_if_t<std::is_constructible_v<value_type, Args...>, bool> = true>
 #endif
-		_MSTD_CONSTEXPR20 value_type& emplace_back(
+		_MSTD_CONSTEXPR20 const value_type& emplace_back(
 		  Args&&... args
 		) _MSTD_REQUIRES((std::constructible_from<value_type, Args...>)) {
 			return emplace(cend(), std::forward<Args>(args)...);
@@ -201,9 +204,13 @@ namespace mstd {
 
 		/// @brief Inserts the value before where (an existing value is moved there).
 		/// @{
-		_MSTD_CONSTEXPR20 value_type& insert(const_iterator where, value_type&& item) { return _insert(where, std::move(item)); }
+		_MSTD_CONSTEXPR20 const value_type& insert(const_iterator where, value_type&& item) {
+			return _ordered_elements[_insert(where, std::move(item))];
+		}
 
-		_MSTD_CONSTEXPR20 value_type& insert(const_iterator where, const value_type& item) { return _insert(where, item); }
+		_MSTD_CONSTEXPR20 const value_type& insert(const_iterator where, const value_type& item) {
+			return _ordered_elements[_insert(where, item)];
+		}
 
 		/// @}
 
@@ -214,10 +221,10 @@ namespace mstd {
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
-			size_type curr_where_offset = std::distance(_ordered_elements.cbegin(), where);
-				for (Iter iter = begin; iter != end; ++iter, ++curr_where_offset) {
-					curr_where_offset = std::clamp<size_type>(curr_where_offset, 0, _ordered_elements.size());
-					insert(std::next(_ordered_elements.begin(), curr_where_offset), *iter);
+			auto offset = std::distance(_ordered_elements.cbegin(), where);
+				for (Iter iter = begin; iter != end; ++iter) {
+					offset =
+					  static_cast<difference_type>(_insert(std::next(_ordered_elements.cbegin(), offset), value_type(*iter))) + 1;
 				}
 		}
 
@@ -228,9 +235,9 @@ namespace mstd {
 
 		/// @brief Inserts the value at the end, an existing value is moved there.
 		/// @{
-		_MSTD_CONSTEXPR20 value_type& insert_back(const value_type& item) { return _insert_back(item); }
+		_MSTD_CONSTEXPR20 const value_type& insert_back(const value_type& item) { return insert(cend(), item); }
 
-		_MSTD_CONSTEXPR20 value_type& insert_back(value_type&& item) { return _insert_back(std::move(item)); }
+		_MSTD_CONSTEXPR20 const value_type& insert_back(value_type&& item) { return insert(cend(), std::move(item)); }
 
 		/// @}
 
@@ -266,20 +273,11 @@ namespace mstd {
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains(const K& item) const { return _index_of(item) != size(); }
 
 		/// @brief Iterator to the value or end() (K: see erase()).
-		/// @{
-		_MSTD_ENABLE_IF_TEMPLATE(K = value_type, _is_key_v<K>)
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator find(const K& item) {
-			return std::next(_ordered_elements.begin(), static_cast<difference_type>(_index_of(item)));
-		}
-
 		_MSTD_ENABLE_IF_TEMPLATE(K = value_type, _is_key_v<K>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const K& item) const {
 			return std::next(_ordered_elements.cbegin(), static_cast<difference_type>(_index_of(item)));
 		}
-
-		/// @}
 
 		/// @brief Allocator of values.
 		[[nodiscard]] _MSTD_CONSTEXPR20 allocator_type get_allocator() const noexcept {
@@ -305,35 +303,16 @@ namespace mstd {
 		}
 
 		/// @brief First value.
-		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 value_type& front() { return _ordered_elements.front(); }
-
 		[[nodiscard]] _MSTD_CONSTEXPR20 const value_type& front() const { return _ordered_elements.front(); }
 
-		/// @}
-
 		/// @brief Last value.
-		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 value_type& back() { return _ordered_elements.back(); }
-
 		[[nodiscard]] _MSTD_CONSTEXPR20 const value_type& back() const { return _ordered_elements.back(); }
 
-		/// @}
-
 		/// @brief Value at the index (bounds checked).
-		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 value_type& at(const size_type idx) { return _ordered_elements.at(idx); }
-
 		[[nodiscard]] _MSTD_CONSTEXPR20 const value_type& at(const size_type idx) const { return _ordered_elements.at(idx); }
 
-		/// @}
-
-		/// @brief Iterators over values in insertion order.
+		/// @brief Read-only iterators over values in insertion order.
 		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator begin() { return _ordered_elements.begin(); }
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator end() { return _ordered_elements.end(); }
-
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator begin() const { return _ordered_elements.cbegin(); }
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator end() const { return _ordered_elements.cend(); }
@@ -341,10 +320,6 @@ namespace mstd {
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator cbegin() const { return _ordered_elements.cbegin(); }
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator cend() const { return _ordered_elements.cend(); }
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 reverse_iterator rbegin() { return _ordered_elements.rbegin(); }
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 reverse_iterator rend() { return _ordered_elements.rend(); }
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator rbegin() const { return _ordered_elements.crbegin(); }
 
@@ -384,12 +359,7 @@ namespace mstd {
 #endif
 
 		/// @brief Value at the index (unchecked).
-		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 value_type& operator[](const size_type idx) { return _ordered_elements[idx]; }
-
 		[[nodiscard]] _MSTD_CONSTEXPR20 const value_type& operator[](const size_type idx) const { return _ordered_elements[idx]; }
-
-		/// @}
 	};
 } // namespace mstd
 

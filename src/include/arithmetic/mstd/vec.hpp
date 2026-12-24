@@ -34,12 +34,13 @@
 	_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 const T& name() const noexcept _MSTD_REQUIRES(N > (idx)) { return _values[idx]; }
 
 // generates compound (vec @= vec, vec @= scalar) and binary (vec @ vec, vec @ scalar) operators
+// scalars are passed by value: in v /= v[0] a reference would change during the operation
 #define _MSTD_VEC_OPERATOR(op, compound_op)                                                              \
 	_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator compound_op(const vec& other) noexcept {           \
 			for (size_t i = 0; i != N; ++i) { _values[i] compound_op other._values[i]; }                 \
 		return *this;                                                                                    \
 	}                                                                                                    \
-	_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator compound_op(const T& other) noexcept {             \
+	_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator compound_op(const T other) noexcept {              \
 			for (size_t i = 0; i != N; ++i) { _values[i] compound_op other; }                            \
 		return *this;                                                                                    \
 	}                                                                                                    \
@@ -353,7 +354,7 @@ namespace mstd {
 		 * @tparam Cs components (see swizzle()), each at most once
 		 */
 		template<auto... Cs>
-		_MSTD_HOST_DEVICE constexpr vec& set_swizzle(const vec<sizeof...(Cs), T>& values) noexcept {
+		_MSTD_HOST_DEVICE constexpr vec& set_swizzle(const vec<sizeof...(Cs), T> values) noexcept {
 			static_assert(sizeof...(Cs) > 0, "swizzle needs at least one component");
 			static_assert(_unique_swizzle<Cs...>(), "every swizzle component can be set only once");
 			size_t i = 0;
@@ -410,7 +411,8 @@ namespace mstd {
 		}
 
 		/**
-		 * @brief Refracts the direction through the surface with the normal.
+		 * @brief Refracts the direction through the surface with the normal, zero vector for a total internal reflection
+		 * (like in GLSL).
 		 * @param normal normalized surface normal
 		 * @param eta ratio of refraction indices
 		 */
@@ -420,10 +422,10 @@ namespace mstd {
 
 		/// @brief Refracted copy (see refract()).
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec refracted(const vec& normal, const T& eta) const noexcept {
-			const T cos_theta	 = utils::min((-*this).dot(normal), T(1));
-			const vec r_out_perp = (*this + normal * cos_theta) * eta;
-			const T perp_len	 = r_out_perp.length();
-			return r_out_perp - normal * static_cast<T>(std::sqrt(std::abs(T(1) - (perp_len * perp_len))));
+			const T cos_theta = utils::min((-*this).dot(normal), T(1));
+			const T parallel  = T(1) - (eta * eta * (T(1) - (cos_theta * cos_theta))); // squared length of the parallel part
+				if (parallel < T(0)) { return vec(); }
+			return ((*this + (normal * cos_theta)) * eta) - (normal * static_cast<T>(std::sqrt(parallel)));
 		}
 
 		// clang-format off
@@ -437,7 +439,7 @@ namespace mstd {
 		/// @}
 		/// @brief Modulo of components by divisor, floored for floats (in place / copy).
 		/// @{
-		_MSTD_VEC_ELEMENT_WISE(mod, modded, (const T& divisor), (divisor), _mod(_values[i], divisor))
+		_MSTD_VEC_ELEMENT_WISE(mod, modded, (const T divisor), (divisor), _mod(_values[i], divisor))
 		/// @}
 		/// @brief Component-wise modulo, floored for floats (in place / copy).
 		/// @{
@@ -445,7 +447,7 @@ namespace mstd {
 		/// @}
 		/// @brief Raises components to exponent (in place / copy).
 		/// @{
-		_MSTD_VEC_ELEMENT_WISE(pow, powed, (const T& exponent), (exponent), std::pow(_values[i], exponent))
+		_MSTD_VEC_ELEMENT_WISE(pow, powed, (const T exponent), (exponent), std::pow(_values[i], exponent))
 		/// @}
 		/// @brief Component-wise power (in place / copy).
 		/// @{
@@ -453,7 +455,7 @@ namespace mstd {
 		/// @}
 		/// @brief Clamps components to [min_val, max_val] (in place / copy).
 		/// @{
-		_MSTD_VEC_ELEMENT_WISE(clamp, clamped, (const T& min_val, const T& max_val), (min_val, max_val),
+		_MSTD_VEC_ELEMENT_WISE(clamp, clamped, (const T min_val, const T max_val), (min_val, max_val),
 			utils::clamp(_values[i], min_val, max_val))
 		/// @}
 		/// @brief Component-wise clamp (in place / copy).
@@ -463,7 +465,7 @@ namespace mstd {
 		/// @}
 		/// @brief 0 for components below edge, 1 otherwise (in place / copy).
 		/// @{
-		_MSTD_VEC_ELEMENT_WISE(step, stepped, (const T& edge), (edge), ::mstd::step(edge, _values[i]))
+		_MSTD_VEC_ELEMENT_WISE(step, stepped, (const T edge), (edge), ::mstd::step(edge, _values[i]))
 		/// @}
 		/// @brief Component-wise step (in place / copy).
 		/// @{
@@ -522,7 +524,7 @@ namespace mstd {
 		}
 
 		/// @brief Division by scalar, division by zero leaves the vector unchanged.
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator/=(const T& other) noexcept {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator/=(const T other) noexcept {
 				if (other == T(0)) { return *this; }
 				for (size_t i = 0; i != N; ++i) { _values[i] /= other; }
 			return *this;
@@ -587,8 +589,8 @@ namespace mstd {
 			return !(*this == other);
 		}
 
-		/// @brief Pointer to the components.
-		[[nodiscard]] _MSTD_HOST_DEVICE constexpr operator const T*() const noexcept { return _values; }
+		/// @brief Pointer to the components (explicit: an implicit one would compare addresses in a < b).
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr explicit operator const T*() const noexcept { return _values; }
 
 		/// @brief Component at idx (unchecked).
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr T& operator[](const size_t idx) noexcept { return _values[idx]; }

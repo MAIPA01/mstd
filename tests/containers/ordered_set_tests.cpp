@@ -1,7 +1,12 @@
 #include <gtest/gtest.h>
+#include <iterator>
 #include <mstd/hash.hpp>
 #include <mstd/ordered_set.hpp>
 #include <pch.hpp>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace mstd::test {
 	class ordered_set_test : public ::testing::Test {
@@ -18,7 +23,7 @@ namespace mstd::test {
 		mstd::ordered_set<int> s = { 1, 2, 3, 2, 1 };
 		EXPECT_EQ(s.size(), 3);
 
-		std::vector<int> expected = { 3, 2, 1 };
+		std::vector<int> expected = { 1, 2, 3 };
 		size_t i				  = 0;
 			for (const auto& val : s) { EXPECT_EQ(val, expected[i++]); }
 	}
@@ -351,5 +356,52 @@ namespace mstd::test {
 		EXPECT_TRUE(a <= a);
 		EXPECT_TRUE(a >= a);
 		EXPECT_FALSE(a < a);
+	}
+
+	TEST(ordered_set_regression, values_are_read_only) {
+		using set_type = ordered_set<int>;
+		static_assert(std::is_same_v<set_type::iterator, set_type::const_iterator>);
+		static_assert(std::is_same_v<decltype(*std::declval<set_type&>().begin()), const int&>);
+		static_assert(std::is_same_v<decltype(*std::declval<set_type&>().find(1)), const int&>);
+		static_assert(std::is_same_v<decltype(*std::declval<set_type&>().rbegin()), const int&>);
+		static_assert(std::is_same_v<decltype(std::declval<set_type&>()[0]), const int&>);
+		static_assert(std::is_same_v<decltype(std::declval<set_type&>().at(0)), const int&>);
+		static_assert(std::is_same_v<decltype(std::declval<set_type&>().front()), const int&>);
+		static_assert(std::is_same_v<decltype(std::declval<set_type&>().back()), const int&>);
+		static_assert(std::is_same_v<decltype(std::declval<set_type&>().insert_back(1)), const int&>);
+		SUCCEED();
+	}
+
+	TEST(ordered_set_regression, constructor_skips_repeated_values) {
+		const ordered_set<int> expected = { 1, 2, 3 };
+		EXPECT_TRUE((ordered_set<int> { 1, 2, 1, 3, 2 }) == expected);
+		const std::vector<int> values = { 1, 2, 1, 3, 2 };
+		EXPECT_EQ(ordered_set<int>(values.begin(), values.end()), expected);
+	}
+
+	TEST(ordered_set_regression, constructor_moves_every_value_once) {
+		std::vector<std::string> values = { "a", "b", "a", std::string(40, 'c') };
+		const ordered_set<std::string> set(std::make_move_iterator(values.begin()), std::make_move_iterator(values.end()));
+		EXPECT_EQ(set.size(), 3u);
+		EXPECT_EQ(set.front(), "a");
+		EXPECT_EQ(set.back(), std::string(40, 'c'));
+	}
+
+	TEST(ordered_set_regression, existing_value_is_moved_before_where) {
+		ordered_set<int> set = { 1, 2, 3, 4 };
+		EXPECT_EQ(set.insert(set.find(3), 1), 1); // from the left
+		EXPECT_TRUE(set == (ordered_set<int> { 2, 1, 3, 4 }));
+		set.insert(set.find(1), 4); // from the right
+		EXPECT_TRUE(set == (ordered_set<int> { 2, 4, 1, 3 }));
+		set.insert(set.find(1), 1); // before itself
+		set.insert(set.find(1), 4); // already there
+		EXPECT_TRUE(set == (ordered_set<int> { 2, 4, 1, 3 }));
+		set.insert(set.end(), 2);
+		EXPECT_TRUE(set == (ordered_set<int> { 4, 1, 3, 2 }));
+
+		// a range stays together
+		set.insert(set.find(3), { 4, 7, 2, 8 });
+		EXPECT_TRUE(set == (ordered_set<int> { 1, 4, 7, 2, 8, 3 }));
+			for (const int value : set) { EXPECT_EQ(*set.find(value), value); }
 	}
 } // namespace mstd::test

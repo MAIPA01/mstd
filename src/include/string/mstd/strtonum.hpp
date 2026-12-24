@@ -71,6 +71,58 @@ namespace mstd {
 				}
 			return parse_number(str, i, 10u, negative, num);
 		}
+
+		/// @brief Decimal number: mantissa * 10^exponent.
+		struct decimal {
+			/// @brief First digits (up to 19, without zeros at the beginning).
+			uint64_t mantissa = 0;
+			/// @brief Power of 10.
+			int64_t exponent  = 0;
+			/// @brief True if the number had more digits.
+			bool cut		  = false;
+
+			/// @brief Adds the next digit.
+			constexpr void append(const unsigned digit, const bool after_point) noexcept {
+				constexpr uint64_t max_mantissa = 1'000'000'000'000'000'000u;
+					if (mantissa < max_mantissa) {
+						mantissa = (mantissa * 10u) + digit;
+						exponent -= after_point ? 1 : 0;
+						return;
+					}
+				cut = cut || digit != 0u;
+				exponent += after_point ? 0 : 1;
+			}
+		};
+
+		/// @brief Value of the decimal number, exact if the mantissa and the power are exact in N, otherwise the last bits can
+		/// be wrong.
+		template<class N>
+		_MSTD_CONSTEXPR20 N decimal_value(const decimal& number) noexcept {
+			N power			= 1;
+			N value			= static_cast<N>(number.mantissa);
+			bool is_divided = number.exponent < 0;
+				if (number.mantissa == 0) { return N(0); }
+				for (int64_t left = is_divided ? -number.exponent : number.exponent; left != 0; --left) {
+						// the power would be infinite
+						if (power > std::numeric_limits<N>::max() / N(10)) {
+							value = is_divided ? value / power : value * power;
+							power = 1;
+								if (value == N(0) || value > std::numeric_limits<N>::max()) { return value; }
+						}
+					power *= N(10);
+				}
+			return is_divided ? value / power : value * power;
+		}
+
+		/// @brief True if decimal_value() is correctly rounded: one rounding of exact numbers (10^e is exact if 5^e is).
+		template<class N>
+		[[nodiscard]] constexpr bool is_exact_decimal(const decimal& number) noexcept {
+			constexpr int digits		   = std::numeric_limits<N>::digits;
+			constexpr int64_t max_exponent = digits * 43 / 100; // digits * log5(2)
+				if (number.cut || number.exponent > max_exponent || number.exponent < -max_exponent) { return false; }
+				if constexpr (digits >= 64) { return true; }
+				else { return number.mantissa <= (uint64_t { 1 } << static_cast<unsigned>(digits)); }
+		}
 	} // namespace utils
 
 /**
@@ -150,6 +202,9 @@ namespace mstd {
 
 /**
  * @brief Parses a floating point number: ("+"|"-")* digits[.digits] or .digits.
+ *
+ * The result is correctly rounded (like std::from_chars) if the number has up to 15 digits (6 for float) or the standard
+ * library has std::from_chars of floating points, otherwise (also in constant evaluation) the last bits can be wrong.
  * @param str parsed string
  * @param num result, changed only on success
  * @return true if the whole string is a valid number which fits into N
@@ -165,20 +220,33 @@ namespace mstd {
 			for (; i != str.size() && (str[i] == '+' || str[i] == '-'); ++i) { negative = negative != (str[i] == '-'); }
 			if (i == str.size()) { return false; }
 
-		N res = 0;
-			for (; i != str.size() && utils::digit_value(str[i]) < 10u; ++i) {
-				res = (res * N(10)) + N(utils::digit_value(str[i]));
-			}
+		const size_t start = i;
+		utils::decimal number;
+			for (; i != str.size() && utils::digit_value(str[i]) < 10u; ++i) { number.append(utils::digit_value(str[i]), false); }
 			if (i != str.size()) {
 					if (str[i] != '.' || i + 1 == str.size()) { return false; }
-				++i;
-				N divisor = 1;
-					for (; i != str.size(); ++i) {
+					for (++i; i != str.size(); ++i) {
 							if (utils::digit_value(str[i]) >= 10u) { return false; }
-						divisor *= N(10);
-						res += N(utils::digit_value(str[i])) / divisor;
+						number.append(utils::digit_value(str[i]), true);
 					}
 			}
+
+		N res = utils::decimal_value<N>(number);
+#if _MSTD_HAS_FLOAT_FROM_CHARS
+#if _MSTD_HAS_CXX20
+			if (!std::is_constant_evaluated() && !utils::is_exact_decimal<N>(number)) {
+#else
+			if (!utils::is_exact_decimal<N>(number)) {
+#endif
+				N rounded = 0;
+				const std::from_chars_result result =
+				  std::from_chars(str.data() + start, str.data() + str.size(), rounded, std::chars_format::fixed);
+					if (result.ec == std::errc()) { res = rounded; }
+					// too big, or too close to 0 (then res is good enough)
+					else if (result.ec == std::errc::result_out_of_range && res > N(1)) { return false; }
+			}
+#endif
+			if (res > std::numeric_limits<N>::max()) { return false; }
 		num = negative ? -res : res;
 		return true;
 	}

@@ -13,7 +13,6 @@
 
 #include <mstd/config.hpp>
 
-#include <mstd/assert.hpp>
 #include <mstd/containers_types.hpp>
 #include <mstd/ordered_map.hpp>
 
@@ -153,13 +152,6 @@ namespace mstd {
 			return _data.back().second;
 		}
 
-		/// @brief Value of the key, inserts a default value if the key is missing.
-		template<class UK>
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& _at_with_construct(UK&& key) {
-				if (!contains(key)) { return _emplace(std::forward<UK>(key), mapped_type()); }
-			return at(key);
-		}
-
 	public:
 		/// @brief Empty map.
 		_MSTD_CONSTEXPR20 base_bimap() = default;
@@ -260,24 +252,22 @@ namespace mstd {
 				if (idx != size()) { _erase_at(idx); }
 		}
 
-		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing (K: see erase()).
+		/// @brief Value of the key, throws std::out_of_range if it is missing (K: see erase()).
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const K& key) const {
 			const size_type idx = _index_of(_map, key);
-				if constexpr (fmt::is_formattable<K>::value) { mstd_assert(idx != size(), "Key '{}' not found", key); }
-				else { mstd_assert(idx != size(), "Key not found"); }
-			return _data.at(idx).second;
+				if (idx == size()) { utils::throw_not_found(key); }
+			return _data[idx].second;
 		}
 
-		/// @brief Key of the value, asserts (and throws std::out_of_range) if it is missing (V: see erase_value()).
+		/// @brief Key of the value, throws std::out_of_range if it is missing (V: see erase_value()).
 		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const key_type& at_value(const V& value) const {
 			const size_type idx = _index_of(_inverted_map, value);
-				if constexpr (fmt::is_formattable<V>::value) { mstd_assert(idx != size(), "Value '{}' not found", value); }
-				else { mstd_assert(idx != size(), "Value not found"); }
-			return _data.at(idx).first;
+				if (idx == size()) { utils::throw_not_found(value); }
+			return _data[idx].first;
 		}
 
 		/// @brief Allocator of pairs.
@@ -350,24 +340,8 @@ namespace mstd {
 
 		/// @}
 
-		/**
-		 * @brief Value of the key, a missing key is inserted with a default value (if it can be constructed).
-		 * @note Values are read-only (changing them would break the inverted map), use insert() to change them.
-		 */
-		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) {
-				if constexpr (std::is_default_constructible_v<mapped_type>) { return _at_with_construct(key); }
-				else { return at(key); }
-		}
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](key_type&& key) {
-				if constexpr (std::is_default_constructible_v<mapped_type>) { return _at_with_construct(std::move(key)); }
-				else { return at(key); }
-		}
-
-		/// @}
-
-		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing.
+		/// @brief Value of the key, throws std::out_of_range if it is missing. It does not insert a default value
+		/// (it would replace another pair with this value), use insert() to add and change pairs.
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.

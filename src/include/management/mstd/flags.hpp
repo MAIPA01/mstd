@@ -145,17 +145,6 @@ namespace mstd {
 		[[nodiscard]] constexpr explicit operator bool() const noexcept { return _flags != 0; }
 	};
 
-/// @brief Set of two enum bits.
-#if _MSTD_HAS_CXX20
-	template<class BitsEnum>
-	requires (std::is_enum_v<BitsEnum>)
-#else
-	template<class BitsEnum, std::enable_if_t<std::is_enum_v<BitsEnum>, bool> = true>
-#endif
-	[[nodiscard]] constexpr flags<BitsEnum> operator|(const BitsEnum bit, const BitsEnum other_bit) noexcept {
-		return flags<BitsEnum>(bit) | other_bit;
-	}
-
 	namespace utils {
 		/// @brief The most bits with one name which are in bits and contain the lowest of them (only this bit if there is no
 		/// such name): all the bits or one of mstd::enum_values.

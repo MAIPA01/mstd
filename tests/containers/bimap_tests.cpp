@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 #include <mstd/bimap.hpp>
 #include <pch.hpp>
+#include <stdexcept>
+#include <tuple>
 
 namespace mstd::test {
 	class bimap_test : public ::testing::Test {
@@ -294,8 +296,8 @@ namespace mstd::test {
 	}
 
 	TEST_F(bimap_test, subscript_and_ordered_bimap) {
-		EXPECT_EQ(bm["new"], 0); // default constructed value is inserted
-		EXPECT_TRUE(bm.contains_value(0));
+		bm.insert({ "new", 5 });
+		EXPECT_EQ(bm["new"], 5);
 		static_assert(std::is_same_v<decltype(bm["new"]), const int&>, "values have to be read-only");
 
 		mstd::ordered_bimap<int, std::string> ordered {
@@ -390,9 +392,7 @@ namespace mstd::test {
 		  }));
 	}
 
-// a failed assert stops the program in debug builds (_DEBUG) outside Windows
-#if !defined(_DEBUG) || defined(_WIN32)
-	TEST(bimap_test_missing, at_throws_after_the_assert) {
+	TEST(bimap_test_missing, at_throws) {
 		const bimap<int, std::string> map = {
 			{ 1, "one" }
 		};
@@ -411,10 +411,20 @@ namespace mstd::test {
 		map.erase_value(std::string("three"));
 		EXPECT_EQ(map.size(), 2u);
 		EXPECT_EQ(map[1], "one");
-		EXPECT_EQ(map[3], ""); // inserted
-		EXPECT_EQ(map.size(), 3u);
+		// not inserted: a default value could replace another pair
+		EXPECT_THROW(std::ignore = map[3], std::out_of_range);
+		EXPECT_EQ(map.size(), 2u);
 		map.erase_value(std::string("two"));
 		EXPECT_FALSE(map.contains(2));
 	}
-#endif
+
+	TEST(bimap_regression, subscript_does_not_change_the_map) {
+		bimap<std::string, int> map = {
+			{ "a", 0 }
+		};
+		EXPECT_THROW(std::ignore = map["b"], std::out_of_range);
+		EXPECT_EQ(map["a"], 0);
+		EXPECT_EQ(map.size(), 1u);
+		EXPECT_EQ(map.at_value(0), "a");
+	}
 } // namespace mstd::test

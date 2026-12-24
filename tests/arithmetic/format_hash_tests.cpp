@@ -2,6 +2,7 @@
 #include <mstd/arithmetic.hpp>
 #include <pch.hpp>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace mstd::test {
 	TEST(arithmetic_format, vec_mat_quat) {
@@ -27,5 +28,16 @@ namespace mstd::test {
 		grid[ivec2(2, 1)] = 4;
 		EXPECT_EQ(grid.size(), 2);
 		EXPECT_EQ(grid.at(ivec2(1, 2)), 3);
+	}
+
+	// hashes of close vectors were often equal (65 thousand different ones of a million)
+	TEST(hash_regression, few_collisions_in_a_grid) {
+		std::unordered_set<size_t> hashes;
+			for (int x = 0; x != 300; ++x) {
+					for (int y = 0; y != 300; ++y) { hashes.insert(std::hash<ivec2>()(ivec2(x, y))); }
+			}
+		EXPECT_GT(hashes.size(), 89'900u);
+		EXPECT_NE(std::hash<ivec2>()(ivec2(1, 2)), std::hash<ivec2>()(ivec2(2, 1)));
+		EXPECT_NE(std::hash<ivec2>()(ivec2(0, 0)), std::hash<ivec3>()(ivec3(0, 0, 0)));
 	}
 } // namespace mstd::test

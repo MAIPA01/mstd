@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cstdint>
 #include <limits>
 #include <mstd/overflow_operations.hpp>
 #include <pch.hpp>
@@ -128,5 +129,44 @@ namespace mstd::test {
 		EXPECT_TRUE(mstd::sub_overflow(0., static_cast<double>(big), f)); // below the lowest value
 		EXPECT_FALSE(mstd::add_overflow(1.5, 2., f));
 		EXPECT_FLOAT_NEAR(f, 3.5f);
+	}
+
+	TEST(overflow_regression, not_a_number_does_not_fit_in_an_integer) {
+		const double nan = std::numeric_limits<double>::quiet_NaN();
+		int result		 = 5;
+		EXPECT_TRUE(add_overflow(nan, 1., result));
+		EXPECT_EQ(result, 0);
+		double number = 0.;
+		EXPECT_FALSE(add_overflow(nan, 1., number)); // it fits in a floating point
+		EXPECT_NE(number, number);
+	}
+
+	TEST(overflow_regression, result_of_an_overflow) {
+		// clamped for floating point operands
+		int integer = 5;
+		EXPECT_TRUE(add_overflow(1e300, 1., integer));
+		EXPECT_EQ(integer, std::numeric_limits<int>::max());
+		EXPECT_TRUE(mul_overflow(-1e300, 2., integer));
+		EXPECT_EQ(integer, std::numeric_limits<int>::lowest());
+		// 2^63 is one more than the highest value
+		int64_t wide = 0;
+		EXPECT_TRUE(add_overflow(9223372036854775808., 0., wide));
+		EXPECT_EQ(wide, std::numeric_limits<int64_t>::max());
+		EXPECT_FALSE(add_overflow(-9223372036854775808., 0., wide));
+		EXPECT_EQ(wide, std::numeric_limits<int64_t>::lowest());
+
+		// wrapped for integers, also without builtins of the compiler
+		uint8_t byte = 0;
+		EXPECT_TRUE(add_overflow(200, 100, byte));
+		EXPECT_EQ(byte, 44);
+		EXPECT_TRUE(sub_overflow(1, 2, byte));
+		EXPECT_EQ(byte, 255);
+		EXPECT_TRUE(div_overflow(1000, 1, byte));
+		EXPECT_EQ(byte, 232);
+		int8_t small = 0;
+		EXPECT_TRUE(utils::from_wide(utils::wide_int { 129, true }, small));
+		EXPECT_EQ(small, 127);
+		EXPECT_FALSE(utils::from_wide(utils::wide_int { 128, true }, small));
+		EXPECT_EQ(small, -128);
 	}
 } // namespace mstd::test
