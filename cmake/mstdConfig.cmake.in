@@ -10,7 +10,7 @@ endif()
 # every component is an INTERFACE target which enables one option of mstd (mstd::<component>), modules creates
 # mstd::modules from the installed module interfaces (compiled in the project that uses them: CMake 3.28+, Ninja or
 # Visual Studio, a compiler with C++20 modules)
-set(_mstd_components no_assert_on_release for_each_macros enums_macros clone_func_macros extra_macros aligned_types)
+set(_mstd_components no_assert_on_release for_each_macros enums_macros extra_macros aligned_types)
 set(_mstd_no_assert_on_release_define MSTD_DISABLE_ASSERT_ON_RELEASE)
 
 foreach(_comp ${mstd_FIND_COMPONENTS})
@@ -51,7 +51,7 @@ foreach(_comp ${mstd_FIND_COMPONENTS})
 		endif()
 
 		# FOR_EACH based macros need the conforming preprocessor in MSVC
-		if(_comp MATCHES "^(for_each|enums|clone_func)_macros$")
+		if(_comp MATCHES "^(for_each|enums)_macros$")
 			set_target_properties(mstd::${_comp} PROPERTIES
 				INTERFACE_COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>"
 			)

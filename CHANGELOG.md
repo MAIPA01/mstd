@@ -12,14 +12,16 @@
   mstd was installed without `MSTD_BUILD_MODULES`.
 - ENUM macros: only `ENUM`, `ENUM_CLASS`, `ENUM_FLAGS` and `ENUM_CLASS_FLAGS` are left, the variants `_BASE`, `_VALUE`,
   `_STRING` and their combinations are arguments: `ENUM_CLASS_BASE_VALUE_STRING(code, int, (Ok, 200, "OK"))` is
-  `ENUM_CLASS((code, int), (Ok, 200, "OK"))`, `ENUM_STRING(side, (Left, "left"))` is `ENUM(side, (Left, , "left"))`.
+  `ENUM_CLASS((code, int), (Ok, 200, "OK"))`, `ENUM_CLASS_STRING(side, (Left, "left"))` is
+  `ENUM_CLASS(side, (Left, , "left"))`.
+- `ENUM` has a prefix of the enumerators as the second argument, it can be empty: `ENUM(color, (Red), (Green))` is
+  `ENUM(color, , Red, Green)`.
 - ENUM macros: `to_string()` is `constexpr` and returns `std::string_view` (`std::string s = to_string(e);` needs
   `std::string(to_string(e))`), the enums have `MinNum` and `MaxNum` (unscoped `ENUM` enums in one scope need different
-  prefixes: `ENUM(name, prefix, (A), ...)`), `size<E>()` is removed: use `mstd::enum_size<E>()`.
-- CLONE macros: the variants `_BASE` and `_ADVANCED` are arguments:
-  `DECLARE_CLONE_BASE_FUNC_WITH_DEFINITION_ADVANCED(derived, base, (field, value))` is
-  `DECLARE_CLONE_FUNC_WITH_DEFINITION((derived, base), (field, value))`, the same in `CLONE_FUNC_DEFINITION`. Copied and
-  `(field, value)` fields can be in one list.
+  prefixes: `ENUM(name, prefix, A, ...)`), `size<E>()` is removed: use `mstd::enum_size<E>()`.
+- CLONE macros (`DECLARE_CLONE_FUNC_WITH_DEFINITION`, `CLONE_FUNC_DEFINITION`, ...), the option
+  `MSTD_ENABLE_CLONE_FUNC_MACROS` and the component `clone_func_macros` are removed: write `Clone()` with the copy
+  constructor (`return new type(*this);`).
 - `to_string(flags)` of the set of every bit of `All` is `"All"`.
 - Names of the tests are `snake_case` (`TEST(vec, size_names)`), filters of test names have to be changed.
 
@@ -29,8 +31,10 @@
   hexadecimal (`"Read | 0x40"`), `"None"` or `"0x0"` for an empty set, `"All"` for every bit of `All`; `operator<<` and `fmt::formatter` of `flags`.
 - `ENUM_FLAGS` and `ENUM_CLASS_FLAGS`: enums of bits with `None`, the bits `1, 2, 4, ...` or given values (also of many
   bits), `All` and the operators of `MSTD_FLAGS_OPERATORS`.
-- Optional prefix in the `ENUM*` macros, added to every enumerator: `ENUM_FLAGS(access, TPBRT, (Read), (Write))` has
-  `TPBRTRead`, `TPBRTWrite`, `TPBRTNone` and `TPBRTAll` (the texts are without the prefix).
+- Prefix of `ENUM` and `ENUM_FLAGS`, added to every enumerator: `ENUM_FLAGS(access, TPBRT, Read, Write)` has `TPBRTRead`,
+  `TPBRTWrite`, `TPBRTNone` and `TPBRTAll` (the texts are without the prefix).
+- Enumerators of the `ENUM*` macros do not need parentheses: `ENUM_CLASS(color, Red, (Green, 5))`.
+- `mstd::enum_items<E>`: values and texts of the enumerators of an enum of the macros.
 - `to_string(flags)` prefers a name of many bits: `(Edit, Read | Write)` of an enum of the macros gives `"Edit | Run"`.
 - `mstd::enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and `enum_values<E>`: properties of an enum
   used by `enum_range`, `enum_size` and `to_string(flags)`, specialize them for hand-written enums with other names. An
@@ -48,6 +52,7 @@
   pack indexing in `function_traits`. With the reflection of GCC 16 (`-freflection`) `<mstd/enum_reflection.hpp>`:
   `mstd::to_string(value)` and `mstd::enum_values<E>` of any enum, `enum_range` of enums without `All`, `MinNum` and
   `MaxNum`.
+- `MSTD_ENABLE_THREAD_SANITIZER` (tests with ThreadSanitizer), its preset and CI job, preset `linux-clang-sanitizers`.
 - Examples (`examples/`, run as tests), presets and CI jobs of C++26 (GCC 16, Clang 23, MSVC `/std:c++latest`), target
   `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
   `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the

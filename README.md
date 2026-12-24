@@ -47,11 +47,10 @@ You can enable option using `#define option_name` or use cmake `set(option_name 
 | `MSTD_DISABLE_ASSERT_ON_RELEASE` | makes every assert in this library (void)0 on release builds |   OFF   |
 | `MSTD_ENABLE_FOR_EACH_MACROS`    | enables FOR_EACH macros                                      |   OFF   |
 | `MSTD_ENABLE_ENUMS_MACROS`       | enables ENUM macros                                          |   OFF   |
-| `MSTD_ENABLE_CLONE_FUNC_MACROS`  | enables CLONE_FUNC macros                                    |   OFF   |
 | `MSTD_ENABLE_EXTRA_MACROS`       | enables external macros                                      |   OFF   |
 | `MSTD_ENABLE_ALIGNED_TYPES`      | aligns vec/mat/quat whose size is a multiple of 16 bytes     |   OFF   |
 
-FOR_EACH, ENUM and CLONE_FUNC macros need the conforming preprocessor in MSVC (`/Zc:preprocessor`, it is added
+FOR_EACH and ENUM macros need the conforming preprocessor in MSVC (`/Zc:preprocessor`, it is added
 automatically by CMake targets of these options).
 
 `MSTD_ENABLE_ALIGNED_TYPES` aligns `vec`, `mat` columns and `quat` with size multiple of 16 bytes (`vec4`, `ivec4`,
@@ -71,22 +70,23 @@ If you want to use external libraries not installed by project using CPM
 
 These options are used while testing or changing code in project
 
-| Cmake option Name          | Description                                                                  |          Default          |
-|:---------------------------|:-----------------------------------------------------------------------------|:-------------------------:|
-| `MSTD_BUILD_TESTS`         | Build mstd tests                                                             | `${PROJECT_IS_TOP_LEVEL}` |
-| `MSTD_BUILD_EXAMPLES`      | Build the examples (`examples/`, run as tests with `MSTD_BUILD_TESTS`)       | `${PROJECT_IS_TOP_LEVEL}` |
-| `MSTD_BUILD_MODULES`       | Build C++20 modules (`import mstd;`)                                         |            OFF            |
-| `MSTD_BUILD_CUDA_TESTS`    | Build tests of vec/mat/quat in CUDA kernels (requires CUDA toolkit)          |            OFF            |
-| `MSTD_BUILD_HIP_TESTS`     | Build the same kernel tests with HIP (requires ROCm)                         |            OFF            |
-| `MSTD_BUILD_COVERAGE`      | Add `coverage_report_mstd-tests` target (clang only)                         |            OFF            |
-| `MSTD_BUILD_FUZZERS`       | Build libFuzzer targets `fuzz_strtonum`, `fuzz_containers` (clang only)      |            OFF            |
-| `MSTD_BUILD_BENCHMARKS`    | Build `mstd-benchmarks` (Google Benchmark, build in Release)                 |            OFF            |
-| `MSTD_ENABLE_SANITIZERS`   | Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang) |            OFF            |
-| `MSTD_BUILD_DOCUMENTATION` | Add `mstd_docs` target (doxygen), output: `<build>/docs/html`                |            OFF            |
-| `MSTD_ENABLE_CLANG_TIDY`   | Run clang-tidy while building tests                                          |            OFF            |
-| `MSTD_ENABLE_CLANG_FORMAT` | Add `mstd_format` and `mstd_format_check` targets                            | `${PROJECT_IS_TOP_LEVEL}` |
-| `MSTD_INSTALL`             | Enables installation of this project                                         | `${PROJECT_IS_TOP_LEVEL}` |
-| `MSTD_INSTALL_TEST`        | Builds tests against installed mstd (`CMAKE_PREFIX_PATH` must point to it)   |            OFF            |
+| Cmake option Name              | Description                                                                  |          Default          |
+|:-------------------------------|:-----------------------------------------------------------------------------|:-------------------------:|
+| `MSTD_BUILD_TESTS`             | Build mstd tests                                                             | `${PROJECT_IS_TOP_LEVEL}` |
+| `MSTD_BUILD_EXAMPLES`          | Build the examples (`examples/`, run as tests with `MSTD_BUILD_TESTS`)       | `${PROJECT_IS_TOP_LEVEL}` |
+| `MSTD_BUILD_MODULES`           | Build C++20 modules (`import mstd;`)                                         |            OFF            |
+| `MSTD_BUILD_CUDA_TESTS`        | Build tests of vec/mat/quat in CUDA kernels (requires CUDA toolkit)          |            OFF            |
+| `MSTD_BUILD_HIP_TESTS`         | Build the same kernel tests with HIP (requires ROCm)                         |            OFF            |
+| `MSTD_BUILD_COVERAGE`          | Add `coverage_report_mstd-tests` target (clang only)                         |            OFF            |
+| `MSTD_BUILD_FUZZERS`           | Build libFuzzer targets `fuzz_strtonum`, `fuzz_containers` (clang only)      |            OFF            |
+| `MSTD_BUILD_BENCHMARKS`        | Build `mstd-benchmarks` (Google Benchmark, build in Release)                 |            OFF            |
+| `MSTD_ENABLE_SANITIZERS`       | Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang) |            OFF            |
+| `MSTD_ENABLE_THREAD_SANITIZER` | Build tests with ThreadSanitizer (GCC/Clang)                                 |            OFF            |
+| `MSTD_BUILD_DOCUMENTATION`     | Add `mstd_docs` target (doxygen), output: `<build>/docs/html`                |            OFF            |
+| `MSTD_ENABLE_CLANG_TIDY`       | Run clang-tidy while building tests                                          |            OFF            |
+| `MSTD_ENABLE_CLANG_FORMAT`     | Add `mstd_format` and `mstd_format_check` targets                            | `${PROJECT_IS_TOP_LEVEL}` |
+| `MSTD_INSTALL`                 | Enables installation of this project                                         | `${PROJECT_IS_TOP_LEVEL}` |
+| `MSTD_INSTALL_TEST`            | Builds tests against installed mstd (`CMAKE_PREFIX_PATH` must point to it)   |            OFF            |
 
 ## Installation
 
@@ -119,7 +119,6 @@ You can also include components `find_package(mstd COMPONENTS comp)`. They work 
 | no_assert_on_release | `MSTD_DISABLE_ASSERT_ON_RELEASE` | mstd::no_assert_on_release |
 | for_each_macros      | `MSTD_ENABLE_FOR_EACH_MACROS`    | mstd::for_each_macros      |
 | enums_macros         | `MSTD_ENABLE_ENUMS_MACROS`       | mstd::enums_macros         |
-| clone_func_macros    | `MSTD_ENABLE_CLONE_FUNC_MACROS`  | mstd::clone_func_macros    |
 | extra_macros         | `MSTD_ENABLE_EXTRA_MACROS`       | mstd::extra_macros         |
 | aligned_types        | `MSTD_ENABLE_ALIGNED_TYPES`      | mstd::aligned_types        |
 | modules              | `MSTD_BUILD_MODULES`             | mstd::modules              |
@@ -233,22 +232,24 @@ In C++20 and newer the macros use `__VA_OPT__` and accept up to 1024 elements, i
   int values[] = { LIST_DO_FOR_EACH(TWICE, 1, 2) }; // { TWICE(1), TWICE(2) }
   ```
 
-- **MSTD_ENABLE_ENUMS_MACROS**: `ENUM` and `ENUM_CLASS` define an enum with `MinNum` and `MaxNum` (the lowest and the
-  highest value), `ENUM_FLAGS` and `ENUM_CLASS_FLAGS` an enum of bits with `None` and `All` (every bit) and the operators
-  of `MSTD_FLAGS_OPERATORS` (include `<mstd/flags.hpp>`). Every enum has constexpr `to_string()` (`std::string_view`,
-  `"UNKNOWN"` for other values), `operator<<` and `from_string<Enum>()`. Arguments: `ENUM(name, prefix, enumerators...)`
+- **MSTD_ENABLE_ENUMS_MACROS**: `ENUM(name, prefix, enumerators...)` and `ENUM_CLASS(name, enumerators...)` define an enum
+  with `MinNum` and `MaxNum` (the lowest and the highest value), `ENUM_FLAGS` and `ENUM_CLASS_FLAGS` (the same arguments)
+  an enum of bits with `None` and `All` (every bit) and the operators of `MSTD_FLAGS_OPERATORS` (include
+  `<mstd/flags.hpp>`). Every enum has constexpr `to_string()` (`std::string_view`, `"UNKNOWN"` for other values),
+  `operator<<` and `from_string<Enum>()`.
 
     - `name` or `(name, underlying type)`;
-    - `prefix` (optional) is added to the name of every enumerator, also `MinNum`, `MaxNum`, `None` and `All`, so many
-      unscoped enums can be in one scope. The texts of `to_string()` are without the prefix;
-    - enumerators: `(name)`, `(name, value)`, `(name, value, "text")` or `(name, , "text")`. Without a value it is the next
+    - `prefix` is added to the name of every enumerator, also `MinNum`, `MaxNum`, `None` and `All`, so many unscoped enums
+      can be in one scope. The texts of `to_string()` are without the prefix. Leave it empty for names without a prefix:
+      `ENUM(name, , A, B)`;
+    - enumerators: `name`, `(name, value)`, `(name, value, "text")` or `(name, , "text")`. Without a value it is the next
       number or, in enums of bits, the next bit (`1, 2, 4, ...`). A value of an enum of bits can have many bits.
 
   ```cpp
-  ENUM_CLASS(Color, (Red), (Green), (Blue))
+  ENUM_CLASS(Color, Red, Green, Blue)
   ENUM_CLASS((HttpCode, int), (Ok, 200, "OK"), (NotFound, 404, "Not Found"))
-  ENUM(Shape, TPBRTShape, (Circle), (Square))  // TPBRTShapeCircle, TPBRTShapeSquare, TPBRTShapeMinNum, TPBRTShapeMaxNum
-  ENUM_CLASS_FLAGS((Permission, uint8_t), (Read), (Write), (Edit, Read | Write), (Run)) // 1, 2, 3, 4, All = 7
+  ENUM(Shape, TPBRTShape, Circle, Square)  // TPBRTShapeCircle, TPBRTShapeSquare, TPBRTShapeMinNum, TPBRTShapeMaxNum
+  ENUM_CLASS_FLAGS((Permission, uint8_t), Read, Write, (Edit, Read | Write), Run) // 1, 2, 3, 4, All = 7
 
   to_string(Color::Red);                   // "Red"
   to_string(TPBRTShapeCircle);             // "Circle"
@@ -256,30 +257,7 @@ In C++20 and newer the macros use `__VA_OPT__` and accept up to 1024 elements, i
   from_string<HttpCode>("Not Found");      // HttpCode::NotFound
   to_string(Permission::Read | Permission::Write); // "Edit" (mstd::flags<Permission>)
   to_string(Permission::Read | Permission::Run);   // "Read | Run"
-  ```
-
-  clang-format with `RemoveParentheses` changes `(Red)` to `Red`: use `// clang-format off` for these macros.
-
-- **MSTD_ENABLE_CLONE_FUNC_MACROS**: `DECLARE_CLONE_FUNC_WITH_DEFINITION(class, fields...)` defines `Clone()` and
-  `CloneTo()` of a polymorphic class. The class is `name` or `(name, base class)`, a field is `field` (copied) or
-  `(field, value)`, e.g. `POINTER_DEEP_CLONE(field, type)`. `DECLARE_CLONE_FUNC`, `DECLARE_OVERRIDED_CLONE_FUNC` and
-  `DECLARE_ABSTRACT_CLONE_FUNC` only declare them, `CLONE_FUNC_DEFINITION` (the same arguments) is the definition out of
-  the class.
-
-  ```cpp
-  class Weapon {
-  public:
-      std::string name;
-      int damage = 0;
-      virtual ~Weapon() = default;
-      DECLARE_CLONE_FUNC_WITH_DEFINITION(Weapon, name, damage)
-  };
-
-  class Staff : public Weapon {
-  public:
-      int* mana = nullptr;
-      DECLARE_CLONE_FUNC_WITH_DEFINITION((Staff, Weapon), POINTER_DEEP_CLONE(mana, int))
-  };
+  for (const auto& [value, text] : mstd::enum_items<HttpCode>) {} // values and texts in the order of the definition
   ```
 
 - **MSTD_ENABLE_EXTRA_MACROS**: `VAR_TO_STRING(var)`.
@@ -289,7 +267,6 @@ To enable these macros, define them before including `mstd.hpp`:
 ```cpp
 #define MSTD_ENABLE_FOR_EACH_MACROS
 #define MSTD_ENABLE_ENUMS_MACROS
-#define MSTD_ENABLE_CLONE_FUNC_MACROS
 #include <mstd/mstd.hpp>
 ```
 
@@ -415,8 +392,8 @@ int main() {
 ## Development
 
 Presets for every supported platform and standard (C++17 to C++26) are available in `CMakePresets.json`
-(`cmake --list-presets`), also `linux-gcc-sanitizers`, `linux-clang-fuzzers`, `linux-clang-benchmarks` and
-`linux-gcc-reflection` (GCC 16 with `-freflection`). MSVC presets of C++26 use `cmake/msvc_cxx26.cmake` (CMake knows
+(`cmake --list-presets`), also `linux-gcc-sanitizers`, `linux-clang-thread-sanitizer`, `linux-clang-fuzzers`,
+`linux-clang-benchmarks` and `linux-gcc-reflection` (GCC 16 with `-freflection`). MSVC presets of C++26 use `cmake/msvc_cxx26.cmake` (CMake knows
 no option of MSVC for `CMAKE_CXX_STANDARD=26`). Visual Studio uses the IntelliSense mode of the compiler of the preset.
 
 ```shell
@@ -426,8 +403,8 @@ ctest --preset linux-clang-debug-cpp23
 ```
 
 - **All checks of CI locally**: `python3 tools/verify/verify.py quick` (format, GCC with C++17, module interface,
-  version) or `full` (also Clang with C++26, modules, sanitizers, coverage, clang-tidy, fuzzers, installation tests and
-  documentation), the same CMake presets as in CI. `--only bench` (benchmarks) and `--only reflection` (GCC 16) run only
+  version) or `full` (also Clang with C++26, modules, sanitizers, ThreadSanitizer, coverage, clang-tidy, fuzzers, installation
+  tests and documentation), the same CMake presets as in CI. `--only bench` (benchmarks) and `--only reflection` (GCC 16) run only
   these steps, also `--skip`, `--keep-going`, `--jobs`; logs in `build/verify/<step>.log`.
 - **Examples**: `examples/<name>/main.cpp`, every one is a test (`ctest -L examples`) which checks the output written in
   its first comment ([examples](https://maipa01.github.io/mstd/examples.html)).
@@ -438,7 +415,8 @@ ctest --preset linux-clang-debug-cpp23
   test programs and examples in one report, `python3 tools/coverage/check_coverage.py <build> 95 95 90` checks the
   minimal values (CI), the report of `main` is published with the documentation ([coverage](https://maipa01.github.io/mstd/coverage/)).
 - **Installation test**: `./install_test.sh` (`install_test.bat` on Windows) installs mstd and builds tests against it.
-- **Sanitizers**: `-DMSTD_ENABLE_SANITIZERS=ON` builds the tests with ASan and UBSan.
+- **Sanitizers**: `-DMSTD_ENABLE_SANITIZERS=ON` builds the tests with ASan and UBSan, `-DMSTD_ENABLE_THREAD_SANITIZER=ON`
+  (preset `linux-clang-thread-sanitizer`) with TSan.
 - **Fuzzing**: `-DMSTD_BUILD_FUZZERS=ON` (clang), then e.g. `<build>/tests/fuzz_containers -max_total_time=60`. Fuzz
   targets compare number parsing with `std::from_chars` and containers with simple reference models.
 - **Benchmarks**: `-DMSTD_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`, then `<build>/benchmarks/mstd-benchmarks`

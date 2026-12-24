@@ -11,18 +11,25 @@ else()
 	target_compile_options(mstd_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-if(MSTD_ENABLE_SANITIZERS)
+if(MSTD_ENABLE_SANITIZERS OR MSTD_ENABLE_THREAD_SANITIZER)
 	if(MSVC)
-		message(FATAL_ERROR "MSTD_ENABLE_SANITIZERS requires GCC or Clang")
+		message(FATAL_ERROR "MSTD_ENABLE_SANITIZERS and MSTD_ENABLE_THREAD_SANITIZER require GCC or Clang")
 	endif()
-	set(MSTD_SANITIZER_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+	if(MSTD_ENABLE_SANITIZERS AND MSTD_ENABLE_THREAD_SANITIZER)
+		message(FATAL_ERROR "ThreadSanitizer cannot be combined with AddressSanitizer")
+	endif()
+	if(MSTD_ENABLE_THREAD_SANITIZER)
+		set(MSTD_SANITIZER_FLAGS -fsanitize=thread -fno-omit-frame-pointer)
+	else()
+		set(MSTD_SANITIZER_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+	endif()
 	target_compile_options(mstd_warnings INTERFACE ${MSTD_SANITIZER_FLAGS})
 	target_link_options(mstd_warnings INTERFACE ${MSTD_SANITIZER_FLAGS})
 endif()
 
 # tests check every optional feature of mstd
 target_compile_definitions(mstd_warnings INTERFACE MSTD_ENABLE_FOR_EACH_MACROS MSTD_ENABLE_ENUMS_MACROS
-	MSTD_ENABLE_CLONE_FUNC_MACROS MSTD_ENABLE_EXTRA_MACROS
+	MSTD_ENABLE_EXTRA_MACROS
 	# the version macros of config.hpp are compared with the version of the project
 	MSTD_TEST_VERSION_STRING="${PROJECT_VERSION}" MSTD_TEST_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
 	MSTD_TEST_VERSION_MINOR=${PROJECT_VERSION_MINOR} MSTD_TEST_VERSION_PATCH=${PROJECT_VERSION_PATCH}
@@ -31,10 +38,9 @@ target_compile_definitions(mstd_warnings INTERFACE MSTD_ENABLE_FOR_EACH_MACROS M
 
 # region MSTD_TARGET
 if(MSTD_INSTALL_TEST)
-	find_package(mstd ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS no_assert_on_release for_each_macros enums_macros clone_func_macros extra_macros)
+	find_package(mstd ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS no_assert_on_release for_each_macros enums_macros extra_macros)
 	add_library(mstd_tested INTERFACE)
-	target_link_libraries(mstd_tested INTERFACE mstd::mstd mstd::for_each_macros mstd::enums_macros mstd::clone_func_macros
-		mstd::extra_macros
+	target_link_libraries(mstd_tested INTERFACE mstd::mstd mstd::for_each_macros mstd::enums_macros mstd::extra_macros
 	)
 	if(MSTD_ENABLE_ALIGNED_TYPES)
 		find_package(mstd ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS aligned_types)

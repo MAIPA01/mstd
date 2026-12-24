@@ -52,10 +52,8 @@ namespace app {
 
 	// the same with macros (MSTD_ENABLE_ENUMS_MACROS or the CMake target mstd::enums_macros): the prefix is added to the
 	// names of the enumerators (AccessRead), not to the texts
-	// clang-format off
-	ENUM_FLAGS((access_right, uint8_t), Access, (Read), (Write), (ReadWrite, AccessRead | AccessWrite), (Run), (Remove))
-	ENUM((shape, uint8_t), Shape, (Circle), (Square))
-	// clang-format on
+	ENUM_FLAGS((access_right, uint8_t), Access, Read, Write, (ReadWrite, AccessRead | AccessWrite), Run, Remove)
+	ENUM((shape, uint8_t), Shape, Circle, Square)
 } // namespace app
 
 template<>

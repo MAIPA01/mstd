@@ -100,10 +100,8 @@ namespace enums_test_types {
 
 	[[nodiscard]] constexpr std::string_view to_string(const unscoped value) noexcept { return value == UnscopedA ? "A" : "B"; }
 
-	// clang-format off
-	ENUM_CLASS_FLAGS((macro_bits, uint8_t), (Read), (Write), (Edit, Read | Write))
-	ENUM_CLASS(macro_numbers, (High, 9), (Low, -2), (Middle))
-	// clang-format on
+	ENUM_CLASS_FLAGS((macro_bits, uint8_t), Read, Write, (Edit, Read | Write))
+	ENUM_CLASS(macro_numbers, (High, 9), (Low, -2), Middle)
 } // namespace enums_test_types
 
 template<>
@@ -241,6 +239,7 @@ TEST(enum_properties, defaults_of_every_kind_of_enum) {
 	EXPECT_EQ((mstd::utils::default_enum_limit<macro_numbers, true>()), macro_numbers::High);
 	const std::array expected { macro_numbers::Low, macro_numbers::Middle, macro_numbers::High };
 	EXPECT_EQ(mstd::utils::default_enum_values<macro_numbers>(), expected);
+	EXPECT_EQ(mstd::utils::default_enum_items<macro_numbers>()[1].text, "Low");
 	EXPECT_EQ(mstd::utils::enum_min_value(3, 1, 2), 1);
 	EXPECT_EQ(mstd::utils::enum_max_value(1, 3, 2), 3);
 	// different types
@@ -251,5 +250,6 @@ TEST(enum_properties, defaults_of_every_kind_of_enum) {
 	static_assert(!mstd::utils::enum_known_v<decltype(mstd::utils::default_enum_all<code>())>);
 	static_assert(!mstd::utils::enum_known_v<decltype(mstd::utils::default_enum_none<code>())>);
 	static_assert(!mstd::utils::enum_known_v<decltype(mstd::utils::default_enum_values<code>())>);
+	static_assert(!mstd::utils::enum_known_v<decltype(mstd::utils::default_enum_items<code>())>);
 	static_assert(!mstd::utils::enum_known_v<decltype(mstd::utils::default_enum_limit<plain, true>())>);
 }

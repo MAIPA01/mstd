@@ -37,6 +37,7 @@
  * skipped. For an enum with other names of these enumerators or with values out of this range specialize the variables
  * mstd::enum_all, mstd::enum_none, mstd::enum_min_num, mstd::enum_max_num or mstd::enum_values right after its
  * definition, in the global namespace: template<> inline constexpr auto mstd::enum_max_num<app::code> = app::code::Last;
+ * mstd::enum_items has the values with their texts (enums of the ENUM macros).
  * @{
  */
 namespace mstd {
@@ -112,17 +113,28 @@ namespace mstd {
 			return count;
 		}
 
+		/// @brief Default of mstd::enum_items.
+		template<class E>
+		[[nodiscard]] constexpr auto default_enum_items() noexcept {
+				if constexpr (has_enum_items<E>::value) { return mstd_enum_items(static_cast<const E*>(nullptr)); }
+				else { return enum_unknown {}; }
+		}
+	} // namespace utils
+
+	/// @brief Enumerators of an enum of the ENUM macros with their texts, in the order of the definition (std::array of
+	/// value and text, utils::enum_unknown for other enums): for (const auto& [value, text] : mstd::enum_items<E>).
+	template<class E>
+	inline constexpr auto enum_items = utils::default_enum_items<E>();
+
+	namespace utils {
 		/// @brief Kinds of enums: of the ENUM macros, of the ENUM_FLAGS macros and other ones.
 		enum class enum_kind : uint8_t { Other, Numbers, Bits };
 
 		/// @brief Kind of the enum.
 		template<class E>
 		[[nodiscard]] constexpr enum_kind kind_of_enum() noexcept {
-				if constexpr (!has_enum_items<E>::value) { return enum_kind::Other; }
-				else {
-					return decltype(mstd_enum_items(std::declval<const E*>()))::value_type::is_bits ? enum_kind::Bits :
-																									  enum_kind::Numbers;
-				}
+				if constexpr (!enum_known_v<decltype(enum_items<E>)>) { return enum_kind::Other; }
+				else { return enum_items<E>[0].is_bits ? enum_kind::Bits : enum_kind::Numbers; }
 		}
 
 		/// @brief Values of the items, from the lowest.
@@ -143,10 +155,7 @@ namespace mstd {
 		template<class E>
 		[[nodiscard]] constexpr auto default_enum_values() noexcept {
 				if constexpr (kind_of_enum<E>() == enum_kind::Other) { return enum_unknown {}; }
-				else {
-					constexpr auto items = mstd_enum_items(static_cast<const E*>(nullptr));
-					return sorted_values<E>(items, std::make_index_sequence<items.size()>());
-				}
+				else { return sorted_values<E>(enum_items<E>, std::make_index_sequence<enum_items<E>.size()>()); }
 		}
 
 		/// @brief Default of mstd::enum_all.

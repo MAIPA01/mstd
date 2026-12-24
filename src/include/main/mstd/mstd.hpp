@@ -32,7 +32,6 @@ namespace mstd::utils {}
 // #define MSTD_DISABLE_ASSERT_ON_RELEASE	-> makes every assert in this library (void)0 on release builds
 // #define MSTD_ENABLE_FOR_EACH_MACROS		-> enables FOR_EACH macros
 // #define MSTD_ENABLE_ENUMS_MACROS			-> enables ENUM macros
-// #define MSTD_ENABLE_CLONE_FUNC_MACROS	-> enables CLONE_FUNC macros
 // #define MSTD_ENABLE_EXTRA_MACROS			-> enables external macros
 
 #include <mstd/arithmetic.hpp>

@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 #include <array>
-#include <memory>
 #include <mstd/enums.hpp>
 #include <mstd/flags.hpp>
 #include <mstd/macros.hpp>
@@ -39,25 +38,25 @@ namespace mstd::test {
 		EXPECT_STREQ(back_append, "(A, B, C)");
 	}
 
-	// clang-format off
-	ENUM_CLASS(TaskStatus, (Pending), (Running), (Completed))
+	ENUM_CLASS(TaskStatus, Pending, Running, Completed)
 	// every form of an enumerator: value and text, only a value, only a text, nothing (the next number)
-	ENUM_CLASS((HttpCode, int), (Ok, 200, "OK"), (Created, 201), (Accepted, , "202"), (Mixed, (1 + 2) * 100, "a, b"), (Next))
+	ENUM_CLASS((HttpCode, int), (Ok, 200, "OK"), (Created, 201), (Accepted, , "202"), (Mixed, (1 + 2) * 100, "a, b"), Next)
 	ENUM_CLASS((Priority, int8_t), (High, 5), (Low, -3), (Normal, 1))
 
 	// bits: a combination and a bit in another place do not change the bits of the other enumerators
-	ENUM_CLASS_FLAGS((Permission, uint8_t), (Read), (Write), (Edit, Read | Write), (Execute), (Admin, 1u << 7u, "root"))
+	ENUM_CLASS_FLAGS((Permission, uint8_t), Read, Write, (Edit, Read | Write), Execute, (Admin, 1u << 7u, "root"))
 	ENUM_CLASS_FLAGS(Mode, (Fast, , "fast"), (Safe, , "safe"))
 
 	// unscoped enums in one scope: the prefix is added to every enumerator
-	ENUM(Shape, Shape, (Circle), (Square))
+	ENUM(Shape, Shape, Circle, Square)
 	ENUM((Weight, uint16_t), TPBRT, (Heavy, 100), (Light, 10))
-	ENUM_FLAGS(Access, Access, (Read), (Write), (ReadWrite, AccessRead | AccessWrite), (Run))
+	ENUM_FLAGS(Access, Access, Read, Write, (ReadWrite, AccessRead | AccessWrite), Run)
 	ENUM_FLAGS((Layer, uint8_t), TPBRTLayer, (Front, , "front"), (Back, , "back"))
-	// a prefix in an enum class and an empty prefix
-	ENUM_CLASS(Phase, PHASE_, (Solid), (Liquid))
-	ENUM_CLASS(Season, , (Winter), (Summer))
-	ENUM(Single, Single, (Value))
+	ENUM(Single, Single, Value)
+	// an empty prefix
+	ENUM((Season, uint8_t), , Winter, Summer)
+	// clang-format off: a name in parentheses is the same as without them
+	ENUM_CLASS(Phase, (Solid), Liquid)
 	// clang-format on
 
 	TEST(macro_enum, values_and_underlying_type) {
@@ -119,8 +118,8 @@ namespace mstd::test {
 	TEST(macro_enum, prefix_of_every_enumerator) {
 		static_assert(ShapeMinNum == ShapeCircle && ShapeMaxNum == ShapeSquare);
 		static_assert(TPBRTMinNum == TPBRTLight && TPBRTMaxNum == TPBRTHeavy);
-		static_assert(Phase::PHASE_MinNum == Phase::PHASE_Solid && Phase::PHASE_MaxNum == Phase::PHASE_Liquid);
-		static_assert(Season::MinNum == Season::Winter && Season::MaxNum == Season::Summer);
+		static_assert(Phase::MinNum == Phase::Solid && Phase::MaxNum == Phase::Liquid);
+		static_assert(MinNum == Winter && MaxNum == Summer && std::is_same_v<std::underlying_type_t<Season>, uint8_t>);
 		static_assert(SingleMinNum == SingleValue && SingleMaxNum == SingleValue && mstd::enum_size<Single>() == 1);
 		static_assert(AccessNone == 0 && AccessRead == 1 && AccessReadWrite == 3 && AccessRun == 4 && AccessAll == 7);
 		static_assert(TPBRTLayerNone == 0 && TPBRTLayerBack == 2 && TPBRTLayerAll == 3);
@@ -132,7 +131,7 @@ namespace mstd::test {
 
 		// the texts are without the prefix
 		EXPECT_EQ(to_string(ShapeCircle), "Circle");
-		EXPECT_EQ(to_string(Phase::PHASE_Liquid), "Liquid");
+		EXPECT_EQ(to_string(Winter), "Winter");
 		EXPECT_EQ(from_string<Shape>("Square"), ShapeSquare);
 		EXPECT_THROW(from_string<Shape>("ShapeSquare"), std::invalid_argument);
 		EXPECT_EQ(to_string(mstd::flags<Access>()), "None");
@@ -154,6 +153,15 @@ namespace mstd::test {
 		EXPECT_EQ(ss.str(), "OK Circle");
 	}
 
+	TEST(macro_enum, items_in_the_order_of_the_definition) {
+		static_assert(mstd::enum_items<Priority>.size() == 3 && mstd::enum_items<Priority>[0].value == Priority::High);
+		std::string names;
+			for (const auto& [value, text] : mstd::enum_items<Access>) {
+				names += std::to_string(static_cast<int>(value)) + ' ' + std::string(text) + ' ';
+			}
+		EXPECT_EQ(names, "0 None 1 Read 2 Write 3 ReadWrite 4 Run ");
+	}
+
 	TEST(macro_enum, from_string) {
 		EXPECT_EQ(from_string<TaskStatus>("Pending"), TaskStatus::Pending);
 		EXPECT_EQ(from_string<HttpCode>("a, b"), HttpCode::Mixed);
@@ -161,42 +169,6 @@ namespace mstd::test {
 		EXPECT_EQ(from_string<HttpCode>(text), HttpCode::Ok);
 
 		EXPECT_THROW(from_string<HttpCode>("Invalid"), std::invalid_argument);
-	}
-
-	class Weapon {
-	public:
-		std::string name  = "Sword";
-		int damage		  = 10;
-
-		virtual ~Weapon() = default;
-
-		DECLARE_CLONE_FUNC_WITH_DEFINITION(Weapon, name, damage)
-	};
-
-	class EnchantedWeapon : public Weapon {
-	public:
-		int mana_cost = 5;
-
-		DECLARE_CLONE_FUNC_WITH_DEFINITION((EnchantedWeapon, Weapon), MAKE_TUPLE(mana_cost, mana_cost))
-	};
-
-	TEST(macro_clone, deep_copy_validation) {
-		EnchantedWeapon* original = new EnchantedWeapon();
-		original->name			  = "FireStaff";
-		original->mana_cost		  = 50;
-
-		EnchantedWeapon* copy	  = original->Clone();
-
-		ASSERT_NE(copy, nullptr);
-		EXPECT_EQ(copy->name, "FireStaff");
-		EXPECT_EQ(copy->mana_cost, 50);
-		EXPECT_EQ(copy->damage, 10);
-
-		original->mana_cost = 100;
-		EXPECT_EQ(copy->mana_cost, 50);
-
-		delete original;
-		delete copy;
 	}
 
 	TEST(macro_for_each, list_iteration) {
@@ -233,43 +205,4 @@ namespace mstd::test {
 		EXPECT_EQ(size_t(0 DO_FOR_EACH(PLUS)), 0);
 	}
 #endif
-
-	class EmptyClone {
-	public:
-		virtual ~EmptyClone() = default;
-		DECLARE_CLONE_FUNC_WITH_DEFINITION(EmptyClone)
-	};
-
-	class DerivedClone : public EmptyClone {
-	public:
-		int value = 1;
-		DECLARE_CLONE_FUNC_WITH_DEFINITION((DerivedClone, EmptyClone), value)
-	};
-
-	class OutOfClassClone : public EmptyClone {
-	public:
-		int* ptr = nullptr;
-		DECLARE_OVERRIDED_CLONE_FUNC(OutOfClassClone)
-
-		~OutOfClassClone() override { delete ptr; }
-	};
-
-	CLONE_FUNC_DEFINITION((OutOfClassClone, EmptyClone), POINTER_DEEP_CLONE(ptr, int))
-
-	TEST(macro_clone, optional_fields_and_definitions) {
-		const std::unique_ptr<EmptyClone> empty(EmptyClone {}.Clone());
-		EXPECT_NE(empty, nullptr);
-
-		DerivedClone derived;
-		derived.value = 7;
-		const std::unique_ptr<DerivedClone> derived_copy(derived.Clone());
-		EXPECT_EQ(derived_copy->value, 7);
-
-		OutOfClassClone original;
-		original.ptr = new int(5);
-		const std::unique_ptr<OutOfClassClone> copy(original.Clone());
-		ASSERT_NE(copy->ptr, nullptr);
-		EXPECT_NE(copy->ptr, original.ptr);
-		EXPECT_EQ(*copy->ptr, 5);
-	}
 } // namespace mstd::test

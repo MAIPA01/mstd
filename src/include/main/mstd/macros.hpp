@@ -16,13 +16,13 @@
 /**
  * @defgroup mstd_main_macros macros
  * @ingroup mstd_main
- * @brief Optional preprocessor utilities: FOR_EACH, ENUM and CLONE macros (<mstd/macros.hpp>).
+ * @brief Optional preprocessor utilities: FOR_EACH and ENUM macros (<mstd/macros.hpp>).
  * @{
  */
-// define MSTD_ENABLE_FOR_EACH_MACROS or MSTD_ENABLE_ENUMS_MACROS or MSTD_ENABLE_CLONE_FUNC_MACROS to use macros in for each region
+// define MSTD_ENABLE_FOR_EACH_MACROS or MSTD_ENABLE_ENUMS_MACROS to use macros in for each region
 #pragma region FOR_EACH
 
-#if defined(MSTD_ENABLE_FOR_EACH_MACROS) || defined(MSTD_ENABLE_ENUMS_MACROS) || defined(MSTD_ENABLE_CLONE_FUNC_MACROS)
+#if defined(MSTD_ENABLE_FOR_EACH_MACROS) || defined(MSTD_ENABLE_ENUMS_MACROS)
 
 #if _MSTD_HAS_TRADITIONAL_PREPROCESSOR
 #error "mstd macros require the conforming MSVC preprocessor (/Zc:preprocessor)"
@@ -59,12 +59,6 @@
 #define _MSTD_IS_EMPTY(value)	_MSTD_CAT(_MSTD_IS_EMPTY_, _MSTD_IS_TUPLE(value))(value)
 #define _MSTD_IS_EMPTY_0(value) _MSTD_SECOND(_MSTD_PROBE value(), 0)
 #define _MSTD_IS_EMPTY_1(value) 0
-
-// name or (name, base) -> macro(name, base, __VA_ARGS__) with an empty base for a name
-#define _MSTD_WITH_BASE(macro, head, ...)	 _MSTD_CAT(_MSTD_WITH_BASE_, _MSTD_IS_TUPLE(head))(macro, head, __VA_ARGS__)
-#define _MSTD_WITH_BASE_0(macro, name, ...)	 macro(name, , __VA_ARGS__)
-#define _MSTD_WITH_BASE_1(macro, tuple, ...) _MSTD_WITH_BASE_I(macro, BREAK_TUPLE(tuple), __VA_ARGS__)
-#define _MSTD_WITH_BASE_I(macro, ...)		 macro(__VA_ARGS__)
 
 #pragma endregion
 
@@ -279,7 +273,7 @@ namespace mstd::utils {
 
 	/// @brief Items of the array (a function can return std::array).
 	template<class E, bool Bits, size_t N, size_t... Indexes>
-	[[nodiscard]] constexpr std::array<enum_item<E, Bits>, N> enum_items(const enum_item<E, Bits> (&items)[N],
+	[[nodiscard]] constexpr std::array<enum_item<E, Bits>, N> to_enum_items(const enum_item<E, Bits> (&items)[N],
 	  const std::index_sequence<Indexes...>) noexcept {
 		return { items[Indexes]... };
 	}
@@ -323,17 +317,22 @@ namespace mstd::utils {
 	}
 } // namespace mstd::utils
 
-// Every macro of an enumerator gets (enum_name, prefix) and its tuple: (name), (name, value), (name, value, text) or
-// (name, , text). _ENUM_ITEM calls macro(enum_name, prefix, name, value, text, ...) with empty missing elements.
-#define _ENUM_ITEM(macro, context, tuple) _INVOKE(macro, (BREAK_TUPLE(context), BREAK_TUPLE(tuple), , , ~))
+// elements of a tuple, or the argument which is not a tuple
+#define _ENUM_ELEMENTS(argument)   _MSTD_CAT(_ENUM_ELEMENTS_, _MSTD_IS_TUPLE(argument))(argument)
+#define _ENUM_ELEMENTS_0(argument) argument
+#define _ENUM_ELEMENTS_1(tuple)	   BREAK_TUPLE(tuple)
 
-#define _ENUM_NAME(context, tuple)				   _ENUM_ITEM(_ENUM_NAME_I, context, tuple)
+// Every macro of an enumerator gets (enum_name, prefix) and the enumerator: name, (name, value), (name, value, text) or
+// (name, , text). _ENUM_ITEM calls macro(enum_name, prefix, name, value, text, ...) with empty missing elements.
+#define _ENUM_ITEM(macro, context, enumerator) _INVOKE(macro, (BREAK_TUPLE(context), _ENUM_ELEMENTS(enumerator), , , ~))
+
+#define _ENUM_NAME(context, enumerator)			   _ENUM_ITEM(_ENUM_NAME_I, context, enumerator)
 #define _ENUM_NAME_I(enum_name, prefix, name, ...) prefix##name
 
 // name [= value], a value which is not given: the next number (ENUM) or the next bit (ENUM_FLAGS)
-#define _ENUM_NUMBER(context, tuple)						_ENUM_ITEM(_ENUM_NUMBER_I, context, tuple)
+#define _ENUM_NUMBER(context, enumerator)					_ENUM_ITEM(_ENUM_NUMBER_I, context, enumerator)
 #define _ENUM_NUMBER_I(enum_name, prefix, name, value, ...) prefix##name _MSTD_CAT(_ENUM_VALUE_, _MSTD_IS_EMPTY(value))(value, )
-#define _ENUM_BIT(context, tuple)							_ENUM_ITEM(_ENUM_BIT_I, context, tuple)
+#define _ENUM_BIT(context, enumerator)						_ENUM_ITEM(_ENUM_BIT_I, context, enumerator)
 #define _ENUM_BIT_I(enum_name, prefix, name, value, ...)                       \
 	prefix##name _MSTD_CAT(_ENUM_VALUE_, _MSTD_IS_EMPTY(value))(value,         \
 	  = 1ull << static_cast<unsigned>(mstd_bits_of_##enum_name::prefix##name))
@@ -341,30 +340,31 @@ namespace mstd::utils {
 #define _ENUM_VALUE_1(value, next) next
 
 // names without a value in the helper enum mstd_bits_of_<enum>: their numbers are the indexes of the bits
-#define _ENUM_BIT_INDEX(context, tuple)						   _ENUM_ITEM(_ENUM_BIT_INDEX_I, context, tuple)
+#define _ENUM_BIT_INDEX(context, enumerator)				   _ENUM_ITEM(_ENUM_BIT_INDEX_I, context, enumerator)
 #define _ENUM_BIT_INDEX_I(enum_name, prefix, name, value, ...) _MSTD_CAT(_ENUM_BIT_INDEX_, _MSTD_IS_EMPTY(value))(prefix##name)
 #define _ENUM_BIT_INDEX_0(name)
 #define _ENUM_BIT_INDEX_1(name) name,
 
-#define _ENUM_OR(context, tuple) | static_cast<unsigned long long>(_ENUM_NAME(context, tuple))
+#define _ENUM_OR(context, enumerator) | static_cast<unsigned long long>(_ENUM_NAME(context, enumerator))
 
 // text of an enumerator: the given one or its name without the prefix
 #define _ENUM_TEXT(name, text)	 _MSTD_CAT(_ENUM_TEXT_, _MSTD_IS_EMPTY(text))(name, text)
 #define _ENUM_TEXT_0(name, text) text
 #define _ENUM_TEXT_1(name, text) #name
 
-#define _ENUM_CASE(context, tuple) _ENUM_ITEM(_ENUM_CASE_I, context, tuple)
+#define _ENUM_CASE(context, enumerator) _ENUM_ITEM(_ENUM_CASE_I, context, enumerator)
 #define _ENUM_CASE_I(enum_name, prefix, name, value, text, ...)  \
 	case enum_name::prefix##name: return _ENUM_TEXT(name, text);
-#define _ENUM_TABLE_ITEM(context, tuple)							  _ENUM_ITEM(_ENUM_TABLE_ITEM_I, context, tuple)
+#define _ENUM_TABLE_ITEM(context, enumerator)						  _ENUM_ITEM(_ENUM_TABLE_ITEM_I, context, enumerator)
 #define _ENUM_TABLE_ITEM_I(enum_name, prefix, name, value, text, ...) { enum_name::prefix##name, _ENUM_TEXT(name, text) }
 
-// functions of every enum, mstd_enum_items gives the enumerators to <mstd/enums.hpp> (argument-dependent lookup)
+// functions of every enum. mstd_enum_items is the default of mstd::enum_items: a template of mstd cannot be specialized in
+// the namespace of the enum, so it is a function found by argument-dependent lookup
 #define _ENUM_FUNCTIONS(enum_name, prefix, bits, other_values, ...)                                                         \
 	[[nodiscard]] constexpr auto mstd_enum_items(const enum_name*) noexcept {                                               \
 		constexpr ::mstd::utils::enum_item<enum_name, bits> items[] = { _FOR_EACH(_ENUM_TABLE_ITEM, (enum_name, prefix),    \
 		  _COMMA_SEPARATOR, __VA_ARGS__) };                                                                                 \
-		return ::mstd::utils::enum_items(items, ::std::make_index_sequence<sizeof(items) / sizeof(items[0])>());            \
+		return ::mstd::utils::to_enum_items(items, ::std::make_index_sequence<sizeof(items) / sizeof(items[0])>());         \
 	}                                                                                                                       \
 	[[nodiscard]] constexpr ::std::string_view to_string(const enum_name value) noexcept {                                  \
 			switch (value) { DO_FOR_EACH_WITH_CONST(_ENUM_CASE, (enum_name, prefix), __VA_ARGS__) other_values }            \
@@ -392,33 +392,32 @@ namespace mstd::utils {
 	_ENUM_FUNCTIONS(name, prefix, true, default : break;, (None, 0), __VA_ARGS__)                                            \
 	MSTD_FLAGS_OPERATORS(name)
 
-// target(type, name, : base, prefix, tuples...) from (name[, base]) and an optional prefix before the first tuple
-#define _ENUM_DEFINE(target, type, head, ...) _MSTD_WITH_BASE(_ENUM_WITH_BASE, head, target, type, __VA_ARGS__)
-#define _ENUM_WITH_BASE(name, base, target, type, ...)                                     \
-	_MSTD_CAT(_ENUM_PREFIX_, _MSTD_IS_TUPLE(_MSTD_FIRST(__VA_ARGS__)))(target, type, name, \
-	  _MSTD_CAT(_ENUM_BASE_, _MSTD_IS_EMPTY(base))(base), __VA_ARGS__)
-#define _ENUM_BASE_0(base)											 : base
+// target(type, name, : base, prefix, enumerators...) from name or (name, base)
+#define _ENUM_DEFINE(target, type, head, prefix, ...)                                                                     \
+	_ENUM_CALL(target, type, _MSTD_FIRST(_ENUM_ELEMENTS(head)), _ENUM_BASE(_MSTD_SECOND(_ENUM_ELEMENTS(head), )), prefix, \
+	  __VA_ARGS__)
+#define _ENUM_CALL(target, ...) target(__VA_ARGS__)
+#define _ENUM_BASE(base)		_MSTD_CAT(_ENUM_BASE_, _MSTD_IS_EMPTY(base))(base)
+#define _ENUM_BASE_0(base) : base
 #define _ENUM_BASE_1(base)
-#define _ENUM_PREFIX_0(target, type, name, base, prefix, ...) target(type, name, base, prefix, __VA_ARGS__)
-#define _ENUM_PREFIX_1(target, type, name, base, ...)		  target(type, name, base, , __VA_ARGS__)
 
 /**
  * @brief Enum with MinNum and MaxNum, constexpr to_string() (std::string_view, "UNKNOWN" for other values), operator<<
  * and from_string<name>() (std::invalid_argument for an unknown text): ENUM(name, prefix, enumerators...).
  *
- * - name: the name or (name, underlying type), e.g. ENUM((code, uint8_t), (Ok), (Error));
- * - prefix (optional): added to the name of every enumerator, also MinNum and MaxNum: ENUM(shape, Shape, (Circle)) has
- *   ShapeCircle, ShapeMinNum and ShapeMaxNum, so many unscoped enums can be in one scope;
- * - enumerators: tuples (name), (name, value), (name, value, "text") or (name, , "text"). Without a value it is the
- *   next number, without a text to_string() gives the name without the prefix.
+ * - name: the name or (name, underlying type), e.g. ENUM((code, uint8_t), Code, Ok, Error);
+ * - prefix: added to the name of every enumerator, also MinNum and MaxNum: ENUM(shape, Shape, Circle) has ShapeCircle,
+ *   ShapeMinNum and ShapeMaxNum, so many enums can be in one scope. It can be empty: ENUM(shape, , Circle);
+ * - enumerators: name, (name, value), (name, value, "text") or (name, , "text"). Without a value it is the next number,
+ *   without a text to_string() gives the name without the prefix.
  *
- * Values must be different. MinNum and MaxNum are the lowest and the highest one. mstd::enum_range, mstd::enum_size and mstd::enum_values
- * (<mstd/enums.hpp>) know the enumerators.
+ * Values must be different. MinNum and MaxNum are the lowest and the highest one. mstd::enum_range, mstd::enum_size,
+ * mstd::enum_values and mstd::enum_items (<mstd/enums.hpp>) know the enumerators.
  */
 /// @{
-#define ENUM(name, ...) _ENUM_DEFINE(_ENUM_NUMBERS, enum, name, __VA_ARGS__)
-/// @brief ENUM as enum class.
-#define ENUM_CLASS(name, ...) _ENUM_DEFINE(_ENUM_NUMBERS, enum class, name, __VA_ARGS__)
+#define ENUM(name, prefix, ...) _ENUM_DEFINE(_ENUM_NUMBERS, enum, name, prefix, __VA_ARGS__)
+/// @brief ENUM as enum class, without a prefix: ENUM_CLASS(name, enumerators...).
+#define ENUM_CLASS(name, ...) _ENUM_DEFINE(_ENUM_NUMBERS, enum class, name, , __VA_ARGS__)
 /// @}
 
 /**
@@ -427,76 +426,13 @@ namespace mstd::utils {
  *
  * It has None = 0 and All (every bit) instead of MinNum and MaxNum. Enumerators without a value are the bits
  * 1, 2, 4, ... in their order. An enumerator with a value can have many bits, to_string(flags) prefers its name:
- * ENUM_CLASS_FLAGS(rights, (Read), (Write), (Edit, Read | Write), (Run)) gives "Edit" for Read | Write.
+ * ENUM_CLASS_FLAGS(rights, Read, Write, (Edit, Read | Write), Run) gives "Edit" for Read | Write.
  */
 /// @{
-#define ENUM_FLAGS(name, ...) _ENUM_DEFINE(_ENUM_BITS, enum, name, __VA_ARGS__)
-/// @brief ENUM_FLAGS as enum class.
-#define ENUM_CLASS_FLAGS(name, ...) _ENUM_DEFINE(_ENUM_BITS, enum class, name, __VA_ARGS__)
+#define ENUM_FLAGS(name, prefix, ...) _ENUM_DEFINE(_ENUM_BITS, enum, name, prefix, __VA_ARGS__)
+/// @brief ENUM_FLAGS as enum class, without a prefix: ENUM_CLASS_FLAGS(name, enumerators...).
+#define ENUM_CLASS_FLAGS(name, ...) _ENUM_DEFINE(_ENUM_BITS, enum class, name, , __VA_ARGS__)
 /// @}
-
-#endif
-
-#pragma endregion
-
-// define MSTD_ENABLE_CLONE_FUNC_MACROS to use macros in clone func region
-#pragma region CLONE_FUNC
-
-#ifdef MSTD_ENABLE_CLONE_FUNC_MACROS
-
-#define _DECLARE_CLONE_FUNC(class_name, specifier) \
-	virtual class_name* Clone() const specifier;   \
-	void CloneTo(class_name* cloned) const;
-
-/// @brief Declares virtual Clone() and CloneTo() (plain, override or pure virtual).
-/// @{
-#define DECLARE_CLONE_FUNC(class_name)			 _DECLARE_CLONE_FUNC(class_name, )
-#define DECLARE_OVERRIDED_CLONE_FUNC(class_name) _DECLARE_CLONE_FUNC(class_name, override)
-#define DECLARE_ABSTRACT_CLONE_FUNC(class_name)	 _DECLARE_CLONE_FUNC(class_name, = 0)
-/// @}
-
-/// @brief Tuple deep copying the pointed value of the field.
-#define POINTER_DEEP_CLONE(field_name, value_type) MAKE_TUPLE(field_name, new value_type(*field_name))
-
-// field (copied) or (field, value)
-#define _CLONE_FIELD(field)				 _MSTD_CAT(_CLONE_FIELD_, _MSTD_IS_TUPLE(field))(field)
-#define _CLONE_FIELD_0(field)			 _CLONE_FIELD_VALUE(field, field)
-#define _CLONE_FIELD_1(tuple)			 _INVOKE(_CLONE_FIELD_VALUE, (BREAK_TUPLE(tuple)))
-#define _CLONE_FIELD_VALUE(field, value) cloned->field = value;
-// (skipped, fields...)
-#define _CLONE_FIELDS(...) _MSTD_CAT(_CLONE_FIELDS_, _MSTD_IS_MANY(__VA_ARGS__))(__VA_ARGS__)
-#define _CLONE_FIELDS_0(skipped)
-#define _CLONE_FIELDS_1(skipped, ...) DO_FOR_EACH(_CLONE_FIELD, __VA_ARGS__)
-#define _CLONE_BASE(base_class)		  _MSTD_CAT(_CLONE_BASE_, _MSTD_IS_EMPTY(base_class))(base_class)
-#define _CLONE_BASE_0(base_class)	  base_class::CloneTo(cloned);
-#define _CLONE_BASE_1(base_class)
-#define _CLONE_OVERRIDE(base_class) _MSTD_CAT(_CLONE_OVERRIDE_, _MSTD_IS_EMPTY(base_class))
-#define _CLONE_OVERRIDE_0			override
-#define _CLONE_OVERRIDE_1
-
-// both functions: in the class (virtual, no scope, override) or out of it (class_name::)
-#define _CLONE_FUNCS(class_name, base_class, declaration, scope, specifier, ...)                                         \
-	declaration class_name* scope Clone() const specifier {                                                              \
-		auto* cloned = new class_name();                                                                                 \
-		CloneTo(cloned);                                                                                                 \
-		return cloned;                                                                                                   \
-	}                                                                                                                    \
-	void scope CloneTo([[maybe_unused]] class_name* cloned) const { _CLONE_BASE(base_class) _CLONE_FIELDS(__VA_ARGS__) }
-
-#define _CLONE_FUNCS_IN_CLASS(class_name, base_class, ...)                                    \
-	_CLONE_FUNCS(class_name, base_class, virtual, , _CLONE_OVERRIDE(base_class), __VA_ARGS__)
-#define _CLONE_FUNCS_OUT_OF_CLASS(class_name, base_class, ...) _CLONE_FUNCS(class_name, base_class, , class_name::, , __VA_ARGS__)
-
-/**
- * @brief Defines Clone() and CloneTo() in the class: (class_name[, fields...]).
- *
- * - class_name: the name or (name, base class): the base is cloned too and Clone() is an override;
- * - fields: field (copied) or a tuple (field, value), e.g. POINTER_DEEP_CLONE(field, type).
- */
-#define DECLARE_CLONE_FUNC_WITH_DEFINITION(...) _MSTD_WITH_BASE(_CLONE_FUNCS_IN_CLASS, _MSTD_FIRST(__VA_ARGS__), __VA_ARGS__)
-/// @brief Out-of-class definition of Clone() and CloneTo() (declared by DECLARE_*CLONE_FUNC), with the same arguments as
-/// DECLARE_CLONE_FUNC_WITH_DEFINITION.
-#define CLONE_FUNC_DEFINITION(...) _MSTD_WITH_BASE(_CLONE_FUNCS_OUT_OF_CLASS, _MSTD_FIRST(__VA_ARGS__), __VA_ARGS__)
 
 #endif
 

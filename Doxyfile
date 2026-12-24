@@ -2539,7 +2539,6 @@ INCLUDE_FILE_PATTERNS  =
 PREDEFINED             = __cplusplus=202302L \
                          MSTD_ENABLE_FOR_EACH_MACROS \
                          MSTD_ENABLE_ENUMS_MACROS \
-                         MSTD_ENABLE_CLONE_FUNC_MACROS \
                          MSTD_ENABLE_EXTRA_MACROS \
                          __cpp_concepts=202002L \
                          __cpp_lib_byteswap=202110L \

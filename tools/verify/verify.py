@@ -2,7 +2,7 @@
 """Runs the checks of CI locally with the same CMake presets and prints only a short summary.
 
 quick: clang-format, GCC C++17 debug build with tests, module interface and version consistency.
-full: quick and clang C++26 release, modules, sanitizers (GCC and clang), coverage, clang-tidy, fuzzers, installation
+full: quick and clang C++26 release, modules, sanitizers (GCC and clang), ThreadSanitizer, coverage, clang-tidy, fuzzers, installation
 tests and documentation. Only when asked for: benchmarks (--only bench) and the reflection of C++26 (--only reflection,
 MSTD_VERIFY_GCC has to be GCC 16 or newer).
 
@@ -106,6 +106,10 @@ def step_sanitizers(log, args):
 
 def step_sanitizers_clang(log, args):
     preset(log, args, 'linux-clang-sanitizers')
+
+
+def step_tsan(log, args):
+    preset(log, args, 'linux-clang-thread-sanitizer')
 
 
 def step_coverage(log, args):
