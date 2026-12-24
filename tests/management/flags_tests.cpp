@@ -2,6 +2,7 @@
 #include <mstd/flags.hpp>
 #include <pch.hpp>
 
+#include <limits>
 #include <sstream>
 #include <string_view>
 
@@ -136,6 +137,20 @@ TEST(flags_global, or_operator_only_for_enums) {
 	static_assert(!has_or_operator<std::string>::value);
 	constexpr Flags all = ~Flags(TestEnum::None);
 	static_assert(all.value() == 0xFF && all.contains(TestEnum::Bit3));
+}
+
+namespace {
+	enum class signed_bits : int32_t { None = 0, Low = 1, High = std::numeric_limits<int32_t>::min(), All = High + 1 };
+} // namespace
+
+TEST(flags_global, complement) {
+	// also the highest bit of a signed type
+	constexpr mstd::flags<signed_bits> low = signed_bits::Low;
+	static_assert((~low).contains(signed_bits::High) && !(~low).contains(signed_bits::Low));
+	static_assert(~~low == low && (~low & signed_bits::All) == signed_bits::High);
+	// bits without a name are set too
+	constexpr Flags bit = TestEnum::Bit1;
+	static_assert((~bit).value() == 0xFE && (~bit & TestEnum::All).value() == 0xFE);
 }
 
 namespace flags_names {

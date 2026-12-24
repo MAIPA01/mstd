@@ -201,7 +201,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 - **Management Utilities**:
     - `flags`: A set of bits of an enum, `to_string(flags)` gives `"Read | Write | 0x40"` (names from `to_string` of the
       enum, bits without a name in hexadecimal), also `operator<<` and `fmt::formatter`; `MSTD_FLAGS_OPERATORS(E)`
-      gives `E::A | E::B` (and `&`, `^`, `~`) as `flags<E>`. A name of many bits is preferred to the names of its bits:
+      gives `E::A | E::B` (and `&`, `^`, `~`) as `flags<E>`; `~` sets also bits without a name, `~set & E::All` only the
+      named ones. A name of many bits is preferred to the names of its bits:
       `"ReadWrite | Run"` (in a bigger set when `mstd::enum_values<E>` is known, see below)
     - `enum_range<E>` and `enum_size<E>()`: named values of an enum (`for (const auto value : mstd::enum_range<E>)`)
       and their number. The properties `enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and
@@ -209,7 +210,7 @@ larger and they give wrong results for big arguments. Enable them for the whole 
     - `id_manager`: Manager which helps with managing ids
     - `assert`: Macros for easy defining your own assert
 - **Events**:
-    - `event_handler`: Event handler
+    - `event_handler`: List of callbacks called on an event, they can add and remove callbacks (also themselves)
 
 ## Macros
 

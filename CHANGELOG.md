@@ -66,8 +66,17 @@
   called directly.
 - `operator==` of `bimap`, `ordered_map` and `stable_vector` and the order of `stable_vector` compare only the values and
   their order (or ids), not the internal maps, which always agree with them.
+- `event_handler::invoke()` does not copy the callbacks and does not allocate. A callback with a state (`mutable` lambda)
+  keeps it between invocations (a copy was called before). `event_handler` is not marked `constexpr` (`std::function` is
+  not).
 - The coverage report has every test program and example, the test of the version compares `config.hpp` with the
   version of the CMake project.
+
+### Fixed
+
+- `event_handler` is movable: a move copied the callbacks and left them in the source.
+- Copies of `id_manager` are not `noexcept`: they allocate, so `std::bad_alloc` terminated the program.
+- `~flags` of an enum with a signed underlying type keeps the highest bit.
 
 ## 2.1.2
 

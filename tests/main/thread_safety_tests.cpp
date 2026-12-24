@@ -38,15 +38,23 @@ TEST(thread_safety, constant_objects_from_many_threads) {
 	const mstd::mat4 rotation			 = mstd::mat4::rot_z(mstd::pi_v<float> / 2.f);
 	const mstd::flags<permission> rights = mstd::flags<permission>(permission::Read) | permission::Write;
 	const mstd::function_view<int(int)> view(mstd::member<&twice>);
+	const auto event = [] {
+		mstd::event_handler<int&> handler;
+		handler += [](int& value) { ++value; };
+		handler += [](int& value) { value *= 2; };
+		return handler;
+	}();
 
 	std::atomic<int> failures { 0 };
 	std::vector<std::thread> threads;
 		for (int t = 0; t != 8; ++t) {
 			threads.emplace_back([&] {
 				for (int i = 0; i != 1000; ++i) {
+					int value = i;
+					event(value);
 					const bool ok = map.at("a") == 1 && names.at_value("two") == 2 && values.size() == 3 &&
 									std::abs((rotation * mstd::vec4(1.f, 0.f, 0.f, 1.f)).y() - 1.f) < 1e-5f &&
-									to_string(rights) == "All" && view(i) == 2 * i;
+									to_string(rights) == "All" && view(i) == 2 * i && value == 2 * (i + 1);
 						if (!ok) { ++failures; }
 				}
 			});

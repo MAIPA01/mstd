@@ -45,6 +45,23 @@ namespace mstd::test {
 		EXPECT_FALSE(manager.return_id(100));
 	}
 
+	TEST_F(id_manager_test, copy_and_move) {
+		// a copy allocates, so it can throw
+		static_assert(!std::is_nothrow_copy_constructible_v<id32_manager> && !std::is_nothrow_copy_assignable_v<id32_manager>);
+		static_assert(std::is_nothrow_move_constructible_v<id32_manager> && std::is_nothrow_move_assignable_v<id32_manager>);
+			for (int i = 0; i < 3; ++i) { std::ignore = manager.get_next_id(); }
+		manager.return_id(1);
+
+		id32_manager copy(manager);
+		EXPECT_EQ(copy.get_next_id(), 1);
+		EXPECT_EQ(copy.get_next_id(), 3);
+		EXPECT_EQ(manager.get_next_id(), 1);
+
+		const id32_manager moved(std::move(copy));
+		manager = moved;
+		EXPECT_EQ(manager.get_next_id(), 4);
+	}
+
 	TEST(id_manager_static, bad_id_definition) {
 		EXPECT_EQ(id8_manager::bad_id(), 255);
 		EXPECT_EQ(id16_manager::bad_id(), 65535);

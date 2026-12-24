@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
+#include <memory>
 #include <mstd/event_handler.hpp>
 #include <pch.hpp>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace mstd::test {
@@ -121,5 +124,133 @@ namespace mstd::test {
 		handler(std::string("event"));
 		ASSERT_EQ(received.size(), 3);
 			for (const auto& value : received) { EXPECT_EQ(value, "event"); }
+	}
+
+	// counts its copies
+	class counting_callback {
+	public:
+		explicit counting_callback(int& copies) noexcept : _copies(&copies) {}
+
+		counting_callback(const counting_callback& other) noexcept : _copies(other._copies) { ++*_copies; }
+
+		counting_callback(counting_callback&&) noexcept			   = default;
+		counting_callback& operator=(const counting_callback&)	   = delete;
+		counting_callback& operator=(counting_callback&&) noexcept = delete;
+		~counting_callback()									   = default;
+
+		void operator()() const {}
+
+	private:
+		int* _copies;
+	};
+
+	TEST(event_handler, invoke_does_not_copy_callbacks) {
+		mstd::method_event_handler handler;
+		int copies = 0;
+		handler += counting_callback(copies);
+		handler += counting_callback(copies);
+
+		copies = 0;
+		handler();
+		handler();
+		EXPECT_EQ(copies, 0);
+	}
+
+	TEST(event_handler, callback_keeps_its_state) {
+		mstd::event_handler<int&> handler;
+		handler += [calls = 0](int& result) mutable { result = ++calls; };
+
+		int result = 0;
+		handler(result);
+		handler(result);
+		EXPECT_EQ(result, 2);
+	}
+
+	TEST(event_handler, move_takes_the_callbacks) {
+		static_assert(std::is_nothrow_move_constructible_v<mstd::method_event_handler>);
+		static_assert(std::is_nothrow_move_assignable_v<mstd::method_event_handler>);
+		mstd::method_event_handler handler;
+		int copies = 0;
+		int calls  = 0;
+		handler += counting_callback(copies);
+		const auto id = handler += [&calls] { ++calls; };
+
+		copies		  = 0;
+		mstd::method_event_handler moved(std::move(handler));
+		EXPECT_EQ(copies, 0);
+		handler(); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move): no callbacks after a move
+		EXPECT_EQ(calls, 0);
+		moved();
+		EXPECT_EQ(calls, 1);
+
+		handler = std::move(moved);
+		EXPECT_EQ(copies, 0);
+		EXPECT_TRUE(handler.remove_callback(id));
+		handler();
+		EXPECT_EQ(calls, 1);
+	}
+
+	TEST(event_handler, copy_has_its_own_callbacks) {
+		mstd::event_handler<int&> handler;
+		const auto id = handler += [calls = 0](int& result) mutable { result = ++calls; };
+
+		mstd::event_handler<int&> copy(handler);
+		int result = 0;
+		handler(result);
+		handler(result);
+		copy(result);
+		EXPECT_EQ(result, 1);
+
+		EXPECT_TRUE(copy.remove_callback(id));
+		handler(result);
+		EXPECT_EQ(result, 3);
+
+		copy = handler;
+		copy(result);
+		EXPECT_EQ(result, 4);
+		const auto& same = copy;
+		copy			 = same;
+		copy(result);
+		EXPECT_EQ(result, 5);
+		copy = mstd::event_handler<int&>();
+		copy(result);
+		EXPECT_EQ(result, 5);
+	}
+
+	TEST(event_handler, changes_from_a_callback) {
+		mstd::method_event_handler handler;
+		int added = 0;
+		int last  = 0;
+		handler += [&] { handler += [&added] { ++added; }; };
+		handler += [&last] { ++last; };
+
+		// a callback added in an invocation is called by the next one
+		handler();
+		EXPECT_EQ(added, 0);
+		handler();
+		EXPECT_EQ(added, 1);
+		EXPECT_EQ(last, 2);
+
+		// every callback registered at the start is called
+		handler.remove_all_callbacks();
+		handler += [&handler] { handler.remove_all_callbacks(); };
+		handler += [&last] { ++last; };
+		handler();
+		EXPECT_EQ(last, 3);
+		handler();
+		EXPECT_EQ(last, 3);
+	}
+
+	TEST(event_handler, handler_destroyed_by_a_callback) {
+		auto handler = std::make_unique<mstd::method_event_handler>();
+		int calls	 = 0;
+		*handler += [&handler, &calls] {
+			handler.reset();
+			++calls;
+		};
+		*handler += [&calls] { ++calls; };
+		(*handler)();
+		EXPECT_EQ(handler, nullptr);
+		EXPECT_EQ(calls, 2);
 	}
 } // namespace mstd::test

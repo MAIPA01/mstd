@@ -14,7 +14,10 @@
 
 /**
  * @defgroup mstd mstd
- * @brief Maipa's Standard Library: header-only C++17/20/23 extensions of the standard library (<mstd/mstd.hpp>).
+ * @brief Maipa's Standard Library: header-only extensions of the standard library (<mstd/mstd.hpp>) for C++17, 20, 23 and 26.
+ * @details The interface is the same in every standard, newer ones only add to it (concepts, constexpr, reflection).
+ * This header includes every other one except <mstd/enum_reflection.hpp> (reflection of C++26). They can be included
+ * separately: a header of a folder (e.g. <mstd/containers.hpp>) or a single one (e.g. <mstd/bimap.hpp>).
  */
 
 /**

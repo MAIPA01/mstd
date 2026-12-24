@@ -17,6 +17,11 @@
 #include <mstd/functions.hpp>
 #include <mstd/stable_vector.hpp>
 
+#include <iterator>
+#include <memory>
+#include <type_traits>
+#include <utility>
+
 /**
  * @defgroup mstd_events_event_handler event_handler
  * @ingroup mstd_events
@@ -26,6 +31,8 @@
 namespace mstd {
 	/**
 	 * @brief List of callbacks called with the event arguments.
+	 *
+	 * Many threads can invoke one constant handler at once if its callbacks allow it.
 	 * @tparam Args arguments of the event
 	 */
 	template<class... Args>
@@ -43,43 +50,73 @@ namespace mstd {
 		using id_type			   = typename events_type::size_type;
 
 	private:
-		/// @brief Registered callbacks.
-		events_type _events = {};
+		/// @brief Registered callbacks (nullptr without callbacks). invoke() shares the list while it calls them.
+		std::shared_ptr<events_type> _events;
+
+		/// @brief Copy of the list.
+		[[nodiscard]] static std::shared_ptr<events_type> _copy(const std::shared_ptr<events_type>& events) {
+			return events ? std::make_shared<events_type>(*events) : nullptr;
+		}
+
+		/// @brief List which can be changed: a copy of the list if invoke() uses it now.
+		[[nodiscard]] events_type& _editable_events() {
+				if (!_events) { _events = std::make_shared<events_type>(); }
+				else if (_events.use_count() != 1) { _events = _copy(_events); }
+			return *_events;
+		}
 
 		/// @brief Argument for a callback that is not the last one: a copy if the callback can move from it (Arg is an
 		/// rvalue reference), otherwise the argument itself.
 		template<class Arg, class InvokeArg>
-		[[nodiscard]] static _MSTD_CONSTEXPR20 decltype(auto) _shared_arg(InvokeArg& arg) {
+		[[nodiscard]] static constexpr decltype(auto) _shared_arg(InvokeArg& arg) {
 				if constexpr (std::is_rvalue_reference_v<Arg>) { return remove_cvref_t<Arg>(arg); }
 				else { return arg; }
 		}
 
 	public:
 		/// @brief Handler without callbacks.
-		_MSTD_CONSTEXPR20 event_handler() noexcept	= default;
+		event_handler() noexcept = default;
+
+		/// @brief Copy constructor, also copies the callbacks.
+		event_handler(const event_handler& other) : _events(_copy(other._events)) {}
+
+		/// @brief Move constructor, other has no callbacks after it.
+		event_handler(event_handler&& other) noexcept = default;
+
 		/// @brief Destructor.
-		_MSTD_CONSTEXPR20 ~event_handler() noexcept = default;
+		~event_handler() noexcept					  = default;
+
+		/// @brief Copy assignment, also copies the callbacks.
+		event_handler& operator=(const event_handler& other) {
+				if (this != &other) { _events = _copy(other._events); }
+			return *this;
+		}
+
+		/// @brief Move assignment, other has no callbacks after it.
+		event_handler& operator=(event_handler&& other) noexcept = default;
 
 		/// @brief Registers the callback, returns its id.
-		_MSTD_CONSTEXPR20 id_type add_callback(const event_action_handler& callback) {
-			_events.push_back(callback);
-			return _events.back_id();
+		id_type add_callback(const event_action_handler& callback) {
+			events_type& events = _editable_events();
+			events.push_back(callback);
+			return events.back_id();
 		}
 
 		/// @brief Removes the callback with the id, returns false if there was none.
-		_MSTD_CONSTEXPR20 bool remove_callback(const id_type callback_id) {
-				if (!_events.has_value(callback_id)) { return false; }
-			_events.erase(callback_id);
+		bool remove_callback(const id_type callback_id) {
+				if (!_events || !_events->has_value(callback_id)) { return false; }
+			_editable_events().erase(callback_id);
 			return true;
 		}
 
 		/// @brief Removes all callbacks.
-		_MSTD_CONSTEXPR20 void remove_all_callbacks() { _events.clear(); }
+		void remove_all_callbacks() noexcept { _events.reset(); }
 
 		/**
 		 * @brief Calls every callback with the arguments.
 		 *
-		 * Callbacks may remove themselves, every callback except the last one gets its own copy of copyable arguments.
+		 * It calls the callbacks registered when it starts: they can add and remove callbacks (also themselves) or destroy
+		 * the handler. Callbacks are not copied. Every callback except the last one gets its own copy of copyable arguments.
 		 */
 #if _MSTD_HAS_CXX20
 		template<class... InvokeArgs>
@@ -87,26 +124,27 @@ namespace mstd {
 #else
 		template<class... InvokeArgs, std::enable_if_t<std::is_invocable_v<event_type, InvokeArgs...>, bool> = true>
 #endif
-		_MSTD_CONSTEXPR20 void invoke(InvokeArgs&&... args) const {
-				if (_events.empty()) { return; }
+		void invoke(InvokeArgs&&... args) const {
+				if (!_events || _events->empty()) { return; }
 
-			// copy of callbacks makes it safe for callback to remove itself
-			const std::vector<event_action_handler> callbacks(_events.begin(), _events.end());
-				for (size_t i = 0; i + 1 < callbacks.size(); ++i) {
+			// the list and its callbacks live until the end of the invocation, a change of the handler makes a new list
+			const std::shared_ptr<const events_type> events = _events;
+			const auto last									= std::prev(events->end());
+				for (auto callback = events->begin(); callback != last; ++callback) {
 						// every callback (except the last one) gets its own copy of arguments, so moving them is safe
 						if constexpr ((std::is_copy_constructible_v<remove_cvref_t<Args>> && ...)) {
-							callbacks[i](_shared_arg<Args>(args)...);
+							(*callback)(_shared_arg<Args>(args)...);
 						}
-						else { callbacks[i](std::forward<InvokeArgs>(args)...); }
+						else { (*callback)(std::forward<InvokeArgs>(args)...); }
 				}
-			callbacks.back()(std::forward<InvokeArgs>(args)...);
+			(*last)(std::forward<InvokeArgs>(args)...);
 		}
 
 		/// @brief Same as add_callback().
-		_MSTD_CONSTEXPR20 id_type operator+=(const event_action_handler& callback) { return add_callback(callback); }
+		id_type operator+=(const event_action_handler& callback) { return add_callback(callback); }
 
 		/// @brief Same as remove_callback().
-		_MSTD_CONSTEXPR20 bool operator-=(const id_type callback_id) { return remove_callback(callback_id); }
+		bool operator-=(const id_type callback_id) { return remove_callback(callback_id); }
 
 		/// @brief Same as invoke().
 #if _MSTD_HAS_CXX20
@@ -115,7 +153,7 @@ namespace mstd {
 #else
 		template<class... InvokeArgs, std::enable_if_t<std::is_invocable_v<event_type, InvokeArgs...>, bool> = true>
 #endif
-		_MSTD_CONSTEXPR20 void operator()(InvokeArgs&&... args) const {
+		void operator()(InvokeArgs&&... args) const {
 			invoke(std::forward<InvokeArgs>(args)...);
 		}
 	};

@@ -55,19 +55,19 @@ namespace mstd {
 
 	public:
 		/// @brief Manager without used ids.
-		_MSTD_CONSTEXPR20 base_id_manager() noexcept										= default;
+		_MSTD_CONSTEXPR20 base_id_manager() noexcept								   = default;
 		/// @brief Copy and move constructors.
 		/// @{
-		_MSTD_CONSTEXPR20 base_id_manager(const base_id_manager& other) noexcept			= default;
-		_MSTD_CONSTEXPR20 base_id_manager(base_id_manager&& other) noexcept					= default;
+		_MSTD_CONSTEXPR20 base_id_manager(const base_id_manager& other)				   = default;
+		_MSTD_CONSTEXPR20 base_id_manager(base_id_manager&& other) noexcept			   = default;
 		/// @}
 		/// @brief Destructor.
-		_MSTD_CONSTEXPR20 ~base_id_manager() noexcept										= default;
+		_MSTD_CONSTEXPR20 ~base_id_manager() noexcept								   = default;
 
 		/// @brief Copy and move assignment.
 		/// @{
-		_MSTD_CONSTEXPR20 base_id_manager& operator=(const base_id_manager& other) noexcept = default;
-		_MSTD_CONSTEXPR20 base_id_manager& operator=(base_id_manager&& other) noexcept		= default;
+		_MSTD_CONSTEXPR20 base_id_manager& operator=(const base_id_manager& other)	   = default;
+		_MSTD_CONSTEXPR20 base_id_manager& operator=(base_id_manager&& other) noexcept = default;
 		/// @}
 
 		/// @brief Next free id (smallest returned id first), bad_id() if all ids are used.

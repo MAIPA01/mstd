@@ -82,9 +82,7 @@ namespace mstd {
 #pragma endregion
 
 		/// @brief Checks if all bits of other are set.
-		[[nodiscard]] constexpr bool contains(const flags other) const noexcept {
-			return (_flags & other._flags) == other._flags;
-		}
+		[[nodiscard]] constexpr bool contains(const flags other) const noexcept { return (*this & other) == other; }
 
 		/// @brief Raw bits.
 		[[nodiscard]] constexpr value_type value() const noexcept { return _flags; }
@@ -134,10 +132,10 @@ namespace mstd {
 		/// @brief Negation of operator==.
 		[[nodiscard]] constexpr bool operator!=(const flags other) const noexcept { return !(*this == other); }
 
-		/// @brief Complement of the set.
+		/// @brief Complement of the set: every other bit of the underlying type, also bits without a name (~set & E::All has
+		/// only the named ones).
 		[[nodiscard]] constexpr flags operator~() const noexcept {
-			return flags(static_cast<value_type>(~static_cast<uintmax_t>(_flags) &
-												 static_cast<uintmax_t>(std::numeric_limits<value_type>::max())));
+			return flags(static_cast<value_type>(static_cast<_unsigned_type>(~static_cast<_unsigned_type>(_flags))));
 		}
 
 		/// @brief True if no bit is set.
