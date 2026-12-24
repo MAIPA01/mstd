@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <functional>
 #include <mstd/function_view.hpp>
 #include <pch.hpp>
 #include <type_traits>
@@ -354,5 +355,65 @@ namespace mstd::tests {
 		static_assert(std::is_trivially_copyable_v<function_view<void(int) noexcept>>);
 		static_assert(std::is_trivially_destructible_v<function_view<int(int)>>);
 		SUCCEED();
+	}
+
+	namespace {
+		int doubled(const int value) noexcept { return 2 * value; }
+
+		struct counter {
+			int count = 0;
+
+			int increase(const int value) { return count += value; }
+		};
+
+		// the view given as the argument is destroyed at the end of the call
+		function_view<int(int)> without_noexcept(const function_view<int(int) noexcept> view) { return view; }
+
+		struct static_functor {
+#if _MSTD_HAS_CXX23 && defined(__cpp_static_call_operator)
+			static int operator()(const int value) { return value; }
+#else
+			int operator()(const int value) const { return value; }
+#endif
+		};
+	} // namespace
+
+	// it was accepted by the constraints and did not compile
+	TEST(function_view_regression, result_can_be_dropped) {
+		counter object;
+		auto lambda = [&object](const int value) { return object.increase(value); };
+		const function_view<void(int)> functor(lambda);
+		functor(1);
+		const function_view<void(int)> member_function(member<&counter::increase>, &object);
+		member_function(2);
+		EXPECT_EQ(object.count, 3);
+		const function_view<void(int)> pointer(&doubled);
+		pointer(1);
+		const function_view<void(int)> constant(member<&doubled>);
+		constant(1);
+	}
+
+	TEST(function_view_regression, view_of_another_view) {
+		const function_view<int(int)> view = without_noexcept(&doubled);
+		EXPECT_EQ(view(4), 8);
+
+		// the same callable, not the view
+		function_view<int(int) const> source(&doubled);
+		function_view<int(int)> copy = source;
+		source						 = nullptr;
+		EXPECT_EQ(copy(3), 6);
+		copy = source;
+		EXPECT_FALSE(static_cast<bool>(copy));
+		static_assert(!std::is_constructible_v<function_view<int(int) noexcept>, function_view<int(int)>>);
+	}
+
+	TEST(function_view_regression, functors_called_as_const) {
+		static_assert(std::is_constructible_v<function_view<int(int) const>, static_functor&>);
+		static_assert(std::is_constructible_v<function_view<int(int) const>, const static_functor&>);
+		const std::function<int(int)> function = &doubled;
+		const function_view<int(int) const> view(function);
+		EXPECT_EQ(view(4), 8);
+		const static_functor functor;
+		EXPECT_EQ(function_view<int(int) const>(functor)(5), 5);
 	}
 } // namespace mstd::tests

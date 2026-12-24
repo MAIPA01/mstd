@@ -171,14 +171,26 @@ namespace mstd {
 				for (size_t i = 0; i != (count < N ? count : N); ++i) { _values[i] = static_cast<T>(values[i]); }
 		}
 
-		/// @brief Vector from a vector of other size or type, missing components are zero.
+		/// @brief Vector from a vector of the same size and other type.
+#if _MSTD_HAS_CXX20
+		template<arithmetic OT>
+		requires (!std::is_same_v<OT, T>)
+#else
+		template<class OT, std::enable_if_t<!std::is_same_v<OT, T>, bool> = true>
+#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const vec<N, OT>& other) noexcept {
+			_copy_values_from<N>(other.data());
+		}
+
+		/// @brief Vector from a vector of other size, missing components are zero (explicit: mat4 * vec3 would skip the
+		/// translation).
 #if _MSTD_HAS_CXX20
 		template<size_t ON, arithmetic OT>
-		requires (ON != N || !std::is_same_v<OT, T>)
+		requires (ON != N)
 #else
-		template<size_t ON, class OT, std::enable_if_t<(ON != N || !std::is_same_v<OT, T>), bool> = true>
+		template<size_t ON, class OT, std::enable_if_t<ON != N, bool> = true>
 #endif
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec(const vec<ON, OT>& other) noexcept {
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 explicit vec(const vec<ON, OT>& other) noexcept {
 			_copy_values_from<ON>(other.data());
 		}
 
@@ -405,9 +417,14 @@ namespace mstd {
 
 		/// @brief Angle to other vector in radians (0 if any of them is zero).
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T angle_between(const vec& other) const noexcept {
-			const T lengths = length() * other.length();
-				if (lengths == T(0)) { return T(0); }
-			return static_cast<T>(std::acos(utils::clamp(dot(other) / lengths, T(-1), T(1))));
+			using real = utils::angle_t<T>;
+			vec<N, real> a(*this), b(other);
+			const real a_length = a.length(), b_length = b.length();
+				if (a_length == real(0) || b_length == real(0)) { return T(0); }
+			a /= a_length;
+			b /= b_length;
+			// acos of the dot product would lose small angles
+			return static_cast<T>(real(2) * std::atan2((a - b).length(), (a + b).length()));
 		}
 
 		/// @brief Reflects the direction around the (normalized) normal.

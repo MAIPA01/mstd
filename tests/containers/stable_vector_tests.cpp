@@ -909,4 +909,25 @@ namespace mstd::test {
 		EXPECT_EQ(values.active_slots(), 4u);
 			for (size_t id = 0; id != 4; ++id) { EXPECT_EQ(values.at(id), static_cast<int>(id)); }
 	}
+
+	TEST(stable_vector_regression, value_moved_to_itself) {
+		stable_vector<std::vector<int>> values;
+		values.push_back({ 1, 2, 3 });
+		values.insert_at(0, std::move(values[0]));
+		EXPECT_EQ(values[0].size(), 3u);
+	}
+
+	TEST(stable_vector_regression, insert_at_end) {
+		stable_vector<int> values = { 1, 2 };
+		EXPECT_EQ(*values.insert_at(values.cend(), 3), 3); // it read an id outside of the table
+		EXPECT_EQ(values.at(2), 3);
+		values.erase(0);
+		values.insert_at(values.cend(), 4); // the free id
+		EXPECT_EQ(values.at(0), 4);
+		values.insert_at(values.cend(), 5, 2);
+		values.insert_at(values.cend(), { 6, 7 });
+		EXPECT_EQ(values.at(4), 5);
+		EXPECT_EQ(values.at(6), 7);
+		EXPECT_EQ(values.size(), 7u);
+	}
 } // namespace mstd::test

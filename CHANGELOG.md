@@ -41,7 +41,7 @@
 - `mstd_assert` writes the message to `stderr`. Debug builds of GCC and Clang (without `NDEBUG`) stop at a failed
   assert, like the ones of MSVC, it did nothing there before.
 - `at()` of `ordered_map` and `bimap` only throws `std::out_of_range` with the key, without an assert before it.
-- `event_handler::add_callback` returns `mstd::event_id` (the place of the callback and a unique version) instead of
+- `event_handler::add_callback` returns `mstd::event_id` (the place of the callback and its version) instead of
   `size_t`: an id of a removed callback does not remove another one which was added in its place. `if (id)` is false for
   the id of no callback.
 - `event_handler::add_callback(nullptr)` does not add the callback and returns an empty `event_id` (`invoke()` threw
@@ -50,6 +50,12 @@
   `(2, 0, 0)`. `vec3 v = 2.f;` does not compile.
 - `mat` from one scalar is `explicit` and fills the diagonal, like in GLSL: `mat4(1.f)` is identity, it had only the first
   value. `mat4 m = 1.f;` does not compile.
+- Conversions which change the size of `vec` and `mat` (also a `vec` to a `mat` with one column) are `explicit`:
+  `mat4 * vec3` used `w = 0` and skipped the translation, use `mat4 * vec4(v, 1.f)`. Values missing in a smaller matrix
+  are the ones of the identity matrix, like in GLSL: `mat4(mat3)` has 1 in the last place, it was 0.
+- `mat::orthographic` takes `near` and `far` with their signs (negative: behind the camera), it used absolute values:
+  `near = -1`, `far = 1` gave the depth 0.
+- `div_overflow` returns `true` for the division by zero, the result is still the highest or the lowest value.
 - `mat::scale(factor)` is the same as `scale(vec(factor))`: it leaves the last value of the diagonal equal to 1 (`w` was
   also scaled, so the division by `w` cancelled the scale). `fill_identity(factor)` gives the old matrix.
 - `operator<<` of `vec` and `quat` writes numbers in the format of the stream (`[1, 2.5]`, `std::setprecision`) instead of
@@ -120,6 +126,15 @@
 - Hashes of `vec`, `mat`, `quat` and `hash_append`: close values had equal hashes (65 thousand different ones for a
   million points of a grid).
 - `ordered_map[key]` and `emplace` with values which can only be moved (`std::unique_ptr`).
+- Values moved from the same container: `map.insert(where, std::move(*map.find(key)))` and
+  `stable_vector::insert_at(id, std::move(v[id]))` cleared the value. `stable_vector::insert_at(end(), value)` uses the
+  first free id, it read an id outside of the table.
+- `function_view<void(Args...)>` of a function which returns a value compiles (the result is dropped, like in
+  `std::function`). A view created from another view with the same arguments (e.g. `function_view<int(int)>` from
+  `function_view<int(int) noexcept>`) refers to its function and not to the view. `std::function` and functors with a
+  static `operator()` (C++23) can be called by a view with a `const` signature.
+- `angle_between` is exact for small angles (an angle of 0.0001 was 0 for `float`).
+- `is_equal` of equal infinities is `true` and of `-1` and the highest unsigned integer `false`.
 - `add_overflow` and the others with NaN or a too big floating point: the conversion to the integer was undefined, now
   the function returns `true` and the result is clamped (0 for NaN).
 - `concat` and `concat_to`: `nullptr` is an empty string (it crashed), appending in a loop is amortized O(1), they accept

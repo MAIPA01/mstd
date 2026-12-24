@@ -540,4 +540,13 @@ namespace mstd::test {
 		EXPECT_EQ(map.size(), 1900u);
 		EXPECT_EQ(map.find(500)->second, 500);
 	}
+
+	TEST(ordered_map_regression, pair_moved_from_the_same_map) {
+		ordered_map<int, std::vector<int>> map;
+		map[1] = { 1 };
+		map[2] = { 2, 2 };
+		map.insert(map.begin(), std::move(*map.find(2))); // a move of the pair to itself cleared the value
+		EXPECT_EQ(map.begin()->first, 2);
+		EXPECT_EQ(map.at(2).size(), 2u);
+	}
 } // namespace mstd::test

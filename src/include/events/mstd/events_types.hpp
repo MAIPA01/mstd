@@ -23,14 +23,14 @@
  */
 namespace mstd {
 	/**
-	 * @brief Id of a callback of event_handler, different for every added callback.
+	 * @brief Id of a callback of event_handler, different for every callback added to it.
 	 *
 	 * An id of a removed callback stays invalid also when its place is used by a new callback.
 	 */
 	struct event_id {
 		/// @brief Place of the callback in the handler, reused after removing the callback.
 		size_t id		 = 0;
-		/// @brief Number of the added callback, unique in the program (0: no callback).
+		/// @brief Number of the added callback, different for every callback of the handler (0: no callback).
 		uint64_t version = 0;
 
 		/// @brief True if it is an id of an added callback (it could be removed later).

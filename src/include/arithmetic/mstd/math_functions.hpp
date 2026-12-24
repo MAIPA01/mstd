@@ -84,6 +84,13 @@ namespace mstd {
 			return static_cast<T>(T(1) / std::sqrt(x));
 		}
 
+		/// @brief True if x < 0 (without warnings for unsigned types).
+		template<class T>
+		[[nodiscard]] _MSTD_HOST_DEVICE constexpr bool is_negative(const T x) noexcept {
+				if constexpr (std::is_signed_v<T>) { return x < T(0); }
+				else { return false; }
+		}
+
 		/// @brief Distance between integers.
 		template<class T>
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr uintmax_t distance(const T a, const T b) noexcept {
@@ -160,14 +167,14 @@ namespace mstd {
 		return static_cast<result_type>(rad) * (result_type(180) / pi_v<result_type>);
 	}
 
-/// @brief Checks if |a - b| < epsilon.
+/// @brief Checks if |a - b| < epsilon (true also for equal infinities).
 #if _MSTD_HAS_CXX20
 	template<floating_point AT, floating_point BT, floating_point EpsT = float>
 #else
 	template<class AT, class BT, class EpsT = float, std::enable_if_t<mstd::are_floating_points_v<AT, BT, EpsT>, bool> = true>
 #endif
 	_MSTD_HOST_DEVICE constexpr bool epsilon_equal(const AT& a, const BT& b, const EpsT& epsilon = default_epsilon) noexcept {
-		return (a < b ? b - a : a - b) < epsilon;
+		return a == b || (a < b ? b - a : a - b) < epsilon;
 	}
 
 /// @brief Equality with epsilon for floating points, exact for integers.
@@ -182,7 +189,10 @@ namespace mstd {
 				using common_type = std::common_type_t<AT, BT, float>;
 				return epsilon_equal(static_cast<common_type>(a), static_cast<common_type>(b), eps);
 			}
-			else { return a == b; }
+			// a negative number converted to unsigned can be equal to a positive one
+			else {
+				return utils::is_negative(a) == utils::is_negative(b) && static_cast<uintmax_t>(a) == static_cast<uintmax_t>(b);
+			}
 	}
 
 /// @brief Negation of is_equal().

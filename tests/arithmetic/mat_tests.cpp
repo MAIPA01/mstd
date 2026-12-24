@@ -234,7 +234,7 @@ namespace mstd::test {
 		EXPECT_EQ(imat2(columns), imat2(1, 2, 4, 5));
 
 		const mat3 converted(imat2(1, 2, 3, 4));
-		EXPECT_EQ(converted, mat3(1.f, 2.f, 0.f, 3.f, 4.f, 0.f, 0.f, 0.f, 0.f));
+		EXPECT_EQ(converted, mat3(1.f, 2.f, 0.f, 3.f, 4.f, 0.f, 0.f, 0.f, 1.f));
 	}
 
 	TEST(mat, edge_sizes) {
@@ -498,5 +498,25 @@ namespace mstd::test {
 #if _MSTD_HAS_CXX20
 		static_assert(mat4(1.f) == mat4::identity());
 #endif
+	}
+
+	TEST(mat_regression, bigger_matrix_is_filled_with_identity) {
+		const mat3 rotation(1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f, 9.f);
+		EXPECT_EQ(mat4(rotation), mat4(1.f, 2.f, 3.f, 0.f, 4.f, 5.f, 6.f, 0.f, 7.f, 8.f, 9.f, 0.f, 0.f, 0.f, 0.f, 1.f));
+		EXPECT_EQ(mat2(rotation), mat2(1.f, 2.f, 4.f, 5.f));
+		EXPECT_EQ(mat2x3(mat3x2(1.f, 2.f, 3.f, 4.f, 5.f, 6.f)), mat2x3(1.f, 2.f, 0.f, 3.f, 4.f, 0.f));
+		EXPECT_EQ(mat4x3(mat2(5.f)), mat4x3(5.f, 0.f, 0.f, 0.f, 5.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f));
+	}
+
+	TEST(mat_regression, orthographic_with_planes_behind_the_camera) {
+		const auto depth = [](const float near, const float far, const float z) {
+			return (mat4::orthographic(-1.f, 1.f, -1.f, 1.f, near, far) * vec4(0.f, 0.f, z, 1.f)).z();
+		};
+		EXPECT_FLOAT_NEAR(depth(-1.f, 1.f, 1.f), -1.f); // the depth was always 0
+		EXPECT_FLOAT_NEAR(depth(-1.f, 1.f, -1.f), 1.f);
+		EXPECT_FLOAT_NEAR(depth(-10.f, 10.f, 5.f), -0.5f);
+		EXPECT_FLOAT_NEAR(depth(-1.f, 99.f, -49.f), 0.f);
+		EXPECT_FLOAT_NEAR(depth(1.f, 3.f, -1.f), -1.f);
+		EXPECT_FLOAT_NEAR(depth(1.f, 3.f, -3.f), 1.f);
 	}
 } // namespace mstd::test

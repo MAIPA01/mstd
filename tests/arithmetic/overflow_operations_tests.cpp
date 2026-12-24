@@ -59,10 +59,10 @@ namespace mstd::test {
 		EXPECT_FALSE(mstd::div_overflow(-128, 2, s8));
 		EXPECT_EQ(s8, -64);
 
-		// division by zero is not an overflow
-		EXPECT_FALSE(mstd::div_overflow(5, 0, s8));
+		// the result of a division by zero does not fit in any type
+		EXPECT_TRUE(mstd::div_overflow(5, 0, s8));
 		EXPECT_EQ(s8, std::numeric_limits<int8_t>::max());
-		EXPECT_FALSE(mstd::div_overflow(-5, 0, s8));
+		EXPECT_TRUE(mstd::div_overflow(-5, 0, s8));
 		EXPECT_EQ(s8, std::numeric_limits<int8_t>::min());
 
 		// volatile: the overflowing constant is not folded (MSVC C4756)

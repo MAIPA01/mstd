@@ -102,4 +102,15 @@ namespace mstd::test {
 		static_assert(remap(5, 3, 3, 10, 20) == 10);
 		SUCCEED();
 	}
+
+	TEST(math_functions_regression, equality_of_special_values) {
+		constexpr float infinity = std::numeric_limits<float>::infinity();
+		static_assert(is_equal(infinity, infinity) && !is_equal(infinity, -infinity) && !is_equal(infinity, 1.f));
+		static_assert(epsilon_equal(1.f, 1.f, 0.f));
+		// integers of different signs
+		static_assert(!is_equal(-1, std::numeric_limits<uint32_t>::max()) && is_equal(5, 5u) &&
+					  is_equal(int8_t { -1 }, int64_t { -1 }));
+		static_assert(!is_equal(int64_t { -1 }, std::numeric_limits<uint64_t>::max()) && is_equal(true, 1));
+		SUCCEED();
+	}
 } // namespace mstd::test

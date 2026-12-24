@@ -286,14 +286,33 @@ namespace mstd::test {
 		EXPECT_EQ(calls, 2);
 	}
 
-	TEST(event_handler, id_of_another_handler) {
-		mstd::method_event_handler first;
-		mstd::method_event_handler second;
-		const auto first_id	 = first += [] {};
-		const auto second_id = second += [] {};
-		EXPECT_FALSE(second.remove_callback(first_id));
-		EXPECT_TRUE(second.remove_callback(second_id));
-		EXPECT_TRUE(first.remove_callback(first_id));
+	TEST(event_handler, id_after_an_assignment) {
+		// callbacks added after an assignment have other ids than the ones from before it
+		mstd::method_event_handler other;
+		mstd::method_event_handler copied;
+		mstd::method_event_handler moved;
+		other += [] {};
+		copied += [] {};
+		moved += [] {};
+		copied += [] {};
+		moved += [] {};
+		const auto copied_id = copied += [] {};
+		const auto moved_id	 = moved += [] {};
+		copied				 = other;
+		moved				 = std::move(other);
+		copied += [] {};
+		copied += [] {};
+		moved += [] {};
+		moved += [] {};
+		EXPECT_FALSE(copied.remove_callback(copied_id));
+		EXPECT_FALSE(moved.remove_callback(moved_id));
+
+		// a copy has callbacks with the same ids
+		const auto id					= copied += [] {};
+		mstd::method_event_handler copy = copied;
+		EXPECT_TRUE(copy.remove_callback(id));
+		EXPECT_FALSE(copy.remove_callback(id));
+		EXPECT_TRUE(copied.remove_callback(id));
 	}
 
 	TEST(event_handler, empty_id) {

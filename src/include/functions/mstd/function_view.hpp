@@ -48,10 +48,19 @@ namespace mstd {
 		  (is_same_function_v<F, FreeFunc> || std::is_invocable_r_v<Ret, FreeFunc, Args...>) && is_free_function_v<FreeFunc> &&
 		  (!is_noexcept_function_v<F> || (is_noexcept_function_v<F> && is_noexcept_function_v<FreeFunc>));
 
+		/// @brief True if a member function can be called on an object of its class with Args and gives Ret.
+		template<class Ret, class MemberFunc, class... Args>
+		inline constexpr bool is_member_invocable_r_v = false;
+
+		/// @brief Specialization for member functions.
+		template<class Ret, class Func, class Parent, class... Args>
+		inline constexpr bool is_member_invocable_r_v<Ret, Func Parent::*, Args...> =
+		  std::is_invocable_r_v<Ret, Func Parent::*, Parent&, Args...>;
+
 		/// @brief True if MemberFunc can be stored in a view of function type F.
 		template<class MemberFunc, class F, class Ret, class... Args>
 		inline constexpr bool is_valid_member_function_v =
-		  (is_same_function_v<F, MemberFunc> || std::is_invocable_r_v<Ret, MemberFunc, Args...>) &&
+		  (is_same_function_v<F, MemberFunc> || is_member_invocable_r_v<Ret, MemberFunc, Args...>) &&
 		  is_member_function_v<MemberFunc> &&
 		  (!is_noexcept_function_v<F> || (is_noexcept_function_v<F> && is_noexcept_function_v<MemberFunc>));
 
@@ -60,7 +69,8 @@ namespace mstd {
 		inline constexpr bool is_valid_functor_v =
 		  (is_same_function_v<F, Functor> || std::is_invocable_r_v<Ret, Functor, Args...>) && is_functor_v<Functor> &&
 		  (!is_noexcept_function_v<F> || (is_noexcept_function_v<F> && is_noexcept_function_v<Functor>)) &&
-		  (!IsConst || (IsConst && is_const_function_v<Functor>));
+		  // a static operator() (C++23) and std::function can be called on a const object
+		  (!IsConst || is_const_function_v<Functor> || !is_member_function_v<Functor>);
 
 #if _MSTD_HAS_CXX20
 		/// @brief Concepts of the validity checks above (C++20).
@@ -76,6 +86,15 @@ namespace mstd {
 		/// @}
 #endif
 #pragma endregion
+
+		/// @brief Calls func, Ret void drops the result (std::invoke_r of C++23).
+		template<class Ret, class Func, class... Args>
+		_MSTD_CONSTEXPR20 Ret invoke_r(Func&& func, Args&&... args) noexcept(std::is_nothrow_invocable_v<Func, Args...>) {
+				if constexpr (std::is_void_v<Ret>) {
+					static_cast<void>(std::invoke(std::forward<Func>(func), std::forward<Args>(args)...));
+				}
+				else { return std::invoke(std::forward<Func>(func), std::forward<Args>(args)...); }
+		}
 
 		/// @brief Storage of a free function pointer or the address of a functor or parent object.
 		union function_storage {
@@ -131,23 +150,34 @@ namespace mstd {
 			  utils::is_valid_member_function_v<remove_cvref_t<MemberFunc>, F, Ret, Args...> &&
 			  (!_is_const || is_const_function_v<remove_cvref_t<MemberFunc>>);
 
+			/// @brief True for a view with the same return type and arguments (also derived from it).
+			/// @{
+			template<class OF>
+			static std::true_type _is_view(const base_function_view<OF, Ret, std::tuple<Args...>>*);
+			static std::false_type _is_view(...);
+			/// @}
+
 			/// @brief True if Functor (const if IsConst) can be stored (a const signature needs a const operator()).
 			template<class Functor, bool IsConst>
 			static constexpr bool is_valid_functor_v =
-			  utils::is_valid_functor_v<Functor, IsConst, F, Ret, Args...> && (IsConst || !_is_const);
+			  utils::is_valid_functor_v<Functor, IsConst, F, Ret, Args...> && (IsConst || !_is_const) &&
+			  !decltype(_is_view(static_cast<const remove_cvref_t<Functor>*>(nullptr)))::value;
+
+			template<class, class, class>
+			friend struct base_function_view;
 
 			/// @brief Calls the stored free function.
 			template<class FreeFunc>
 			static Ret _free_func_invoker(const function_storage& storage,
 			  Args... args) noexcept(is_noexcept_function_v<FreeFunc>) {
-				return std::invoke(reinterpret_cast<FreeFunc>(storage.func_ptr), std::forward<Args>(args)...);
+				return utils::invoke_r<Ret>(reinterpret_cast<FreeFunc>(storage.func_ptr), std::forward<Args>(args)...);
 			}
 
 			/// @brief Calls FreeFunc known at compile time.
 			template<auto FreeFunc>
 			_MSTD_CONSTEXPR_VOID_CAST static Ret _constant_func_invoker(const function_storage&,
 			  Args... args) noexcept(is_noexcept_function_v<decltype(FreeFunc)>) {
-				return std::invoke(FreeFunc, std::forward<Args>(args)...);
+				return utils::invoke_r<Ret>(FreeFunc, std::forward<Args>(args)...);
 			}
 
 			/// @brief Calls MemberFunc on the stored parent (known at compile time, so it can be inlined and compilers see
@@ -155,7 +185,7 @@ namespace mstd {
 			template<auto MemberFunc>
 			_MSTD_CONSTEXPR_VOID_CAST static Ret _member_func_invoker(const function_storage& storage,
 			  Args... args) noexcept(is_noexcept_function_v<decltype(MemberFunc)>) {
-				return std::invoke(MemberFunc, static_cast<member_parent_t<MemberFunc>*>(storage.object_ptr),
+				return utils::invoke_r<Ret>(MemberFunc, static_cast<member_parent_t<MemberFunc>*>(storage.object_ptr),
 				  std::forward<Args>(args)...);
 			}
 
@@ -163,7 +193,7 @@ namespace mstd {
 			template<class Functor>
 			_MSTD_CONSTEXPR_VOID_CAST static Ret _functor_invoker(const function_storage& storage,
 			  Args... args) noexcept(is_noexcept_function_v<Functor>) {
-				return std::invoke(*static_cast<Functor*>(storage.object_ptr), std::forward<Args>(args)...);
+				return utils::invoke_r<Ret>(*static_cast<Functor*>(storage.object_ptr), std::forward<Args>(args)...);
 			}
 
 			/// @brief Type of invoker functions.
@@ -208,8 +238,21 @@ namespace mstd {
 			base_function_view(base_function_view&& other) noexcept		 = default;
 			/// @}
 
+			/// @brief View of the callable of other, e.g. of function_view<int(int) noexcept> (not of the view, which can be
+			/// destroyed first).
+#if _MSTD_HAS_CXX20
+			template<class OF>
+			requires (!std::is_same_v<OF, F> && (!is_noexcept_function_v<F> || is_noexcept_function_v<OF>))
+#else
+			template<class OF,
+			  std::enable_if_t<!std::is_same_v<OF, F> && (!is_noexcept_function_v<F> || is_noexcept_function_v<OF>), bool> = true>
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(const base_function_view<OF, Ret, std::tuple<Args...>>& other) noexcept
+				: _storage(other._storage), _invoker(other._invoker) {
+			}
+
 			/// @brief Destructor.
-			~base_function_view() noexcept								 = default;
+			~base_function_view() noexcept = default;
 
 			/// @brief Empties the view.
 			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(std::nullptr_t) noexcept {
@@ -222,6 +265,20 @@ namespace mstd {
 			base_function_view& operator=(const base_function_view& other) noexcept = default;
 			base_function_view& operator=(base_function_view&& other) noexcept		= default;
 			/// @}
+
+			/// @brief Stores the callable of other (see the constructor).
+#if _MSTD_HAS_CXX20
+			template<class OF>
+			requires (!std::is_same_v<OF, F> && (!is_noexcept_function_v<F> || is_noexcept_function_v<OF>))
+#else
+			template<class OF,
+			  std::enable_if_t<!std::is_same_v<OF, F> && (!is_noexcept_function_v<F> || is_noexcept_function_v<OF>), bool> = true>
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(
+			  const base_function_view<OF, Ret, std::tuple<Args...>>& other
+			) noexcept {
+				return *this = base_function_view(other);
+			}
 
 #pragma region FREE_FUNCTIONS
 			/// @brief View of a free function (pointer or reference), empty for a null pointer.
@@ -397,7 +454,8 @@ namespace mstd {
 			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator!() const noexcept { return _invoker == nullptr; }
 
 			/// @brief True if both views store the same callable (MSVC /OPT:ICF merges functions with identical code, then
-			/// views of such different functions compare equal too).
+			/// views of such different functions compare equal too). A view created from a view with another signature (const,
+			/// noexcept) differs from the ones created directly.
 			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator==(const base_function_view& other) const noexcept {
 					if (_invoker != other._invoker) { return false; }
 

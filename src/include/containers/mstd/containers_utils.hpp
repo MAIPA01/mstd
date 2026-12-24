@@ -104,9 +104,11 @@ namespace mstd {
 					return where;
 				}
 
-			// no reallocation, value can be a reference to an element
+			// no reallocation, value can be a reference to an element (a move to itself would clear it)
 			const size_t from = it->second, to = from < where ? where - 1 : where;
-				if constexpr (Assign) { data[from] = std::forward<U>(value); }
+				if constexpr (Assign) {
+						if (std::addressof(data[from]) != std::addressof(value)) { data[from] = std::forward<U>(value); }
+				}
 				if (from == to) { return to; }
 			move_element(data.begin(), from, to);
 				if (from < to) { shift_indexes(data, indexes, from + 1, to + 1, -1, key_of); }

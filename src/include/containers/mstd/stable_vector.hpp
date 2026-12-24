@@ -108,7 +108,9 @@ namespace mstd {
 		template<class U>
 		_MSTD_CONSTEXPR20 iterator _insert_at(const size_type id, U&& value) {
 				if (has_value(id)) {
-					_data[_to_data[id]] = std::forward<U>(value);
+					value_type& current = _data[_to_data[id]];
+						// a move of the value to itself would clear it
+						if (std::addressof(current) != std::addressof(value)) { current = std::forward<U>(value); }
 					return std::next(_data.begin(), _to_data[id]);
 				}
 
@@ -126,10 +128,15 @@ namespace mstd {
 			return iter;
 		}
 
+		/// @brief Id of pos for insert_at(), the first free id for end().
+		[[nodiscard]] _MSTD_CONSTEXPR20 size_type _insert_id(const_iterator pos) const {
+			return pos == _data.cend() ? get_next_id() : get_id(pos);
+		}
+
 		/// @brief Inserts the value at the id of pos.
 		template<class U>
 		_MSTD_CONSTEXPR20 iterator _insert_at(const_iterator pos, U&& value) {
-			return _insert_at(_to_id[std::distance(_data.cbegin(), pos)], std::forward<U>(value));
+			return _insert_at(_insert_id(pos), std::forward<U>(value));
 		}
 
 		/// @brief Inserts the value on the first free id.
@@ -308,7 +315,7 @@ namespace mstd {
 
 #pragma region INSERT_AT_ITER
 
-		/// @brief Inserts the value at the id of pos (replaces the value).
+		/// @brief Inserts the value at the id of pos (replaces the value), at the first free id for end().
 		/// @{
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, const value_type& value) { return _insert_at(pos, value); }
 
@@ -318,7 +325,7 @@ namespace mstd {
 
 		/// @brief Inserts count copies of value from the id of pos.
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, const value_type& value, const size_type count) {
-			return insert_at(get_id(pos), value, count);
+			return insert_at(_insert_id(pos), value, count);
 		}
 
 		/// @brief Inserts the values from the range from the id of pos.
@@ -328,7 +335,7 @@ namespace mstd {
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
 		_MSTD_CONSTEXPR20 iterator insert_at(const_iterator pos, Iter first, Iter last) {
-			return insert_at(_to_id[std::distance(_data.cbegin(), pos)], first, last);
+			return insert_at(_insert_id(pos), first, last);
 		}
 
 		/// @brief Inserts the values from the id of pos.

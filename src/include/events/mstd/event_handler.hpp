@@ -29,19 +29,11 @@
  * @{
  */
 namespace mstd {
-	namespace utils {
-		/// @brief Version of the next event_id. One counter for all handlers: only a copy of the handler has callbacks with
-		/// the same ids, and an id stays unique also after an assignment to the handler.
-		[[nodiscard]] inline uint64_t next_event_version() noexcept {
-			static std::atomic<uint64_t> version { 0 };
-			return version.fetch_add(1, std::memory_order_relaxed) + 1;
-		}
-	} // namespace utils
-
 	/**
 	 * @brief List of callbacks called with the event arguments.
 	 *
-	 * Many threads can invoke one constant handler at once if its callbacks allow it.
+	 * Many threads can invoke one constant handler at once if its callbacks allow it. Use an event_id only with the handler
+	 * which returned it (or with its copy).
 	 * @tparam Args arguments of the event
 	 */
 	template<class... Args>
@@ -67,6 +59,8 @@ namespace mstd {
 
 		/// @brief Registered callbacks (nullptr without callbacks). invoke() shares the list while it calls them.
 		std::shared_ptr<_events_type> _events;
+		/// @brief Version of the last added callback.
+		uint64_t _version = 0;
 
 		/// @brief Copy of the list.
 		[[nodiscard]] static std::shared_ptr<_events_type> _copy(const std::shared_ptr<_events_type>& events) {
@@ -93,7 +87,7 @@ namespace mstd {
 		event_handler() noexcept = default;
 
 		/// @brief Copy constructor, also copies the callbacks.
-		event_handler(const event_handler& other) : _events(_copy(other._events)) {}
+		event_handler(const event_handler& other) : _events(_copy(other._events)), _version(other._version) {}
 
 		/// @brief Move constructor, other has no callbacks after it.
 		event_handler(event_handler&& other) noexcept = default;
@@ -103,20 +97,26 @@ namespace mstd {
 
 		/// @brief Copy assignment, also copies the callbacks.
 		event_handler& operator=(const event_handler& other) {
-				if (this != &other) { _events = _copy(other._events); }
+				if (this != &other) {
+					_events	 = _copy(other._events);
+					_version = std::max(_version, other._version); // new ids are different from the ones before the assignment
+				}
 			return *this;
 		}
 
 		/// @brief Move assignment, other has no callbacks after it.
-		event_handler& operator=(event_handler&& other) noexcept = default;
+		event_handler& operator=(event_handler&& other) noexcept {
+			_events	 = std::move(other._events);
+			_version = std::max(_version, other._version);
+			return *this;
+		}
 
 		/// @brief Registers the callback, returns its id. An empty callback (nullptr) is not added and gives an empty id.
 		id_type add_callback(event_action_handler callback) {
 				if (!callback) { return {}; }
-			_events_type& events   = _editable_events();
-			const uint64_t version = utils::next_event_version();
-			events.push_back({ std::move(callback), version });
-			return { events.back_id(), version };
+			_events_type& events = _editable_events();
+			events.push_back({ std::move(callback), ++_version });
+			return { events.back_id(), _version };
 		}
 
 		/// @brief Removes the callback with the id, returns false if there was none (also if it was already removed and its

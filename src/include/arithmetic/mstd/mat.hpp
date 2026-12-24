@@ -190,28 +190,49 @@ namespace mstd {
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat(const vec<VN, OT> (&columns_values)[N]) noexcept : mat(&columns_values[0], N) {
 		}
 
-		/// @brief Matrix from column vectors, missing columns are zero.
+		/// @brief Matrix from the first column, missing columns are zero.
+#if _MSTD_HAS_CXX20
+		template<size_t VN, arithmetic OT>
+#else
+		template<size_t VN, class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
+#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 explicit mat(const vec<VN, OT>& column) noexcept : _values { column_type(column) } {
+		}
+
+		/// @brief Matrix from two or more column vectors, missing columns are zero.
 #if _MSTD_HAS_CXX20
 		template<size_t VN, arithmetic... Ts>
-		requires (sizeof...(Ts) > 0 && sizeof...(Ts) <= C)
+		requires (sizeof...(Ts) > 1 && sizeof...(Ts) <= C)
 #else
 		template<size_t VN, class... Ts,
-		  std::enable_if_t<(sizeof...(Ts) > 0 && sizeof...(Ts) <= C && are_arithmetic_v<Ts...>), bool> = true>
+		  std::enable_if_t<(sizeof...(Ts) > 1 && sizeof...(Ts) <= C && are_arithmetic_v<Ts...>), bool> = true>
 #endif
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat(const vec<VN, Ts>&... columns_values) noexcept
 			: _values { column_type(columns_values)... } {
 		}
 
-		/// @brief Matrix from a matrix of other size or type, missing values are zero.
+		/// @brief Matrix from a matrix of the same size and other type.
+#if _MSTD_HAS_CXX20
+		template<arithmetic OT>
+		requires (!std::is_same_v<OT, T>)
+#else
+		template<class OT, std::enable_if_t<!std::is_same_v<OT, T> && std::is_arithmetic_v<OT>, bool> = true>
+#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat(const mat<C, R, OT>& other) noexcept {
+				for (size_t x = 0; x != C; ++x) { _values[x] = column_type(other[x]); }
+		}
+
+		/// @brief Matrix from a matrix of other size, missing values are the ones of the identity matrix (like in GLSL).
 #if _MSTD_HAS_CXX20
 		template<size_t OC, size_t OR, arithmetic OT>
-		requires (OC != C || OR != R || !std::is_same_v<OT, T>)
+		requires (OC != C || OR != R)
 #else
-		template<size_t OC, size_t OR, class OT,
-		  std::enable_if_t<(OC != C || OR != R || !std::is_same_v<OT, T>) && std::is_arithmetic_v<OT>, bool> = true>
+		template<size_t OC, size_t OR, class OT, std::enable_if_t<(OC != C || OR != R) && std::is_arithmetic_v<OT>, bool> = true>
 #endif
-		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat(const mat<OC, OR, OT>& other) noexcept {
-				for (size_t x = 0; x != (OC < C ? OC : C); ++x) { _values[x] = column_type(other[x]); }
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 explicit mat(const mat<OC, OR, OT>& other) noexcept : mat(T(1)) {
+				for (size_t x = 0; x != (OC < C ? OC : C); ++x) {
+						for (size_t y = 0; y != (OR < R ? OR : R); ++y) { _values[x][y] = static_cast<T>(other[x][y]); }
+				}
 		}
 
 #pragma endregion // CONSTRUCTORS
@@ -420,7 +441,8 @@ namespace mstd {
 
 		/**
 		 * @brief Orthographic projection of the box.
-		 * @param left,right,bottom,top,near,far box planes
+		 * @param left,right,bottom,top box planes
+		 * @param near,far distances of the planes along the view direction, negative ones are behind the camera
 		 * @param res_left,res_right,res_bottom,res_top,res_near,res_far ranges of the result (defaults: OpenGL clip space)
 		 */
 		_MSTD_MAT4
@@ -429,11 +451,10 @@ namespace mstd {
 		  const T& res_right = static_cast<T>(1), const T& res_bottom = static_cast<T>(-1), const T& res_top = static_cast<T>(1),
 		  const T& res_near = static_cast<T>(-1),
 		  const T& res_far	= static_cast<T>(1)) noexcept _MSTD_REQUIRES(C == R && C == 4) {
-			const T abs_near = std::abs(near), abs_far = std::abs(far);
 			const T z_dir  = -((right > left ? T(1) : T(-1)) * (top > bottom ? T(1) : T(-1)));
 			const T inv_rl = right == left ? T(0) : (T(1) / (right - left));
 			const T inv_tb = top == bottom ? T(0) : (T(1) / (top - bottom));
-			const T inv_fn = abs_far == abs_near ? T(0) : (T(1) / (abs_far - abs_near));
+			const T inv_fn = far == near ? T(0) : (T(1) / (far - near));
 
 			mat res;
 			res._values[0][0] = (res_right - res_left) * inv_rl;
@@ -441,7 +462,7 @@ namespace mstd {
 			res._values[1][1] = (res_top - res_bottom) * inv_tb;
 			res._values[3][1] = ((res_bottom * top) - (res_top * bottom)) * inv_tb;
 			res._values[2][2] = (res_far - res_near) * z_dir * inv_fn;
-			res._values[3][2] = ((res_near * abs_far) - (res_far * abs_near)) * inv_fn;
+			res._values[3][2] = ((res_near * far) - (res_far * near)) * inv_fn;
 			res._values[3][3] = T(1);
 			return res;
 		}

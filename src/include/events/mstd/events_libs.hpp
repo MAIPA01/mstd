@@ -13,7 +13,7 @@
 
 #include <mstd/config.hpp>
 
-#include <atomic>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>

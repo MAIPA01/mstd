@@ -199,7 +199,7 @@ namespace mstd {
  * @tparam N type of the result
  * @param a,b operands
  * @param out result, when it does not fit: wrapped for integers, clamped for floating point operands (0 for NaN)
- * @return true if the result does not fit into N
+ * @return true if the result does not fit into N or b is zero
  */
 #if _MSTD_HAS_CXX20
 	template<arithmetic N, arithmetic Na, arithmetic Nb>
@@ -210,7 +210,7 @@ namespace mstd {
 		using limits = std::numeric_limits<N>;
 			if (b == Nb(0)) {
 				out = a < Na(0) ? limits::lowest() : limits::max();
-				return false;
+				return true;
 			}
 			if constexpr (!are_integrals_v<N, Na, Nb>) {
 				return utils::fp_overflow(static_cast<utils::widest_float>(a) / static_cast<utils::widest_float>(b), out);

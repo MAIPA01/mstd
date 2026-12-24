@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
@@ -554,5 +555,34 @@ namespace mstd::test {
 		stream.str("");
 		stream << std::fixed << std::setprecision(2) << vec2(1.f, 2.345f) << fquat(1.f, 2.f, 3.f, 4.f);
 		EXPECT_EQ(stream.str(), "[1.00, 2.35](1.00, [2.00, 3.00, 4.00])");
+	}
+
+	template<class A, class B, class = void>
+	struct can_multiply : std::false_type {};
+
+	template<class A, class B>
+	struct can_multiply<A, B, std::void_t<decltype(std::declval<const A&>() * std::declval<const B&>())>> : std::true_type {};
+
+	TEST(vec_regression, size_changes_only_explicitly) {
+		static_assert(!std::is_convertible_v<vec3, vec4> && std::is_constructible_v<vec4, vec3>);
+		static_assert(!std::is_convertible_v<vec3, vec2> && std::is_constructible_v<vec2, vec3>);
+		static_assert(!std::is_convertible_v<mat3, mat4> && std::is_constructible_v<mat4, mat3>);
+		static_assert(!std::is_convertible_v<vec4, mat4> && std::is_constructible_v<mat4, vec4>);
+		static_assert(std::is_convertible_v<ivec3, vec3> && std::is_convertible_v<imat3, mat3>); // only the type changes
+		// w was 0, so a translation was skipped
+		static_assert(!can_multiply<mat4, vec3>::value && can_multiply<mat4, vec4>::value);
+		EXPECT_EQ(vec4(vec3(1.f, 2.f, 3.f)), vec4(1.f, 2.f, 3.f, 0.f));
+		EXPECT_EQ(vec2(vec3(1.f, 2.f, 3.f)), vec2(1.f, 2.f));
+	}
+
+	TEST(vec_regression, small_angles) {
+		const vec3 x(1.f, 0.f, 0.f);
+			for (const float angle : { 1e-6f, 1e-4f, 1e-3f, 0.5f, 1.5f, 3.f, 3.1415f }) {
+				EXPECT_NEAR(x.angle_between(vec3(std::cos(angle), std::sin(angle), 0.f)), angle, 1e-6f * (1.f + angle));
+			}
+		EXPECT_EQ(x.angle_between(x * 5.f), 0.f);
+		EXPECT_FLOAT_EQ(x.angle_between(-x), pi_v<float>);
+		EXPECT_EQ(ivec2(3, 0).angle_between(ivec2(-1, 0)), 3);
+		EXPECT_EQ(x.angle_between(vec3()), 0.f);
 	}
 } // namespace mstd::test
