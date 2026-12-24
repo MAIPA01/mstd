@@ -243,6 +243,14 @@ namespace mstd::test {
 		};
 		static_assert(parse("123.456") == 123.456 && parse("-0.1") == -0.1 && parse("1.") == -1.);
 		static_assert(parse("3.14159265358979323846264338327950288") > 3.14159);
+		// too big numbers (it was not a constant expression)
+		constexpr auto parse_float = [](const std::string_view text) {
+			float number = 0.f;
+			return strtofp(text, number);
+		};
+		static_assert(!parse_float("1000000000000000000000000000000000000000000000000000000000000"));
+		static_assert(!parse_float("400000000000000000000000000000000000000"));
+		static_assert(parse_float("300000000000000000000000000000000000000"));
 		SUCCEED();
 	}
 #endif

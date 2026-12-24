@@ -48,6 +48,8 @@
   `std::bad_function_call` and skipped the next callbacks). `event_handler::events_type` is private.
 - `vec` from one scalar is `explicit` and fills every component, like in GLSL: `vec3(2.f)` is `(2, 2, 2)`, it was
   `(2, 0, 0)`. `vec3 v = 2.f;` does not compile.
+- `mat` from one scalar is `explicit` and fills the diagonal, like in GLSL: `mat4(1.f)` is identity, it had only the first
+  value. `mat4 m = 1.f;` does not compile.
 - `mat::scale(factor)` is the same as `scale(vec(factor))`: it leaves the last value of the diagonal equal to 1 (`w` was
   also scaled, so the division by `w` cancelled the scale). `fill_identity(factor)` gives the old matrix.
 - `operator<<` of `vec` and `quat` writes numbers in the format of the stream (`[1, 2.5]`, `std::setprecision`) instead of

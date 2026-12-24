@@ -5,6 +5,7 @@
 #include <mstd/mat.hpp>
 #include <pch.hpp>
 #include <sstream>
+#include <type_traits>
 
 namespace mstd::test {
 	TEST(mat, dimensions_and_static_sizes) {
@@ -484,5 +485,18 @@ namespace mstd::test {
 		stream.str("");
 		stream << mat<1, 2, uint8_t>(uint8_t { 65 }, uint8_t { 1 });
 		EXPECT_EQ(stream.str(), "/ 65 \\\n\\  1 /");
+	}
+
+	TEST(mat_regression, one_scalar_fills_the_diagonal) {
+		static_assert(!std::is_convertible_v<float, mat4> && std::is_constructible_v<mat4, float> &&
+					  std::is_constructible_v<mat4, int>);
+		EXPECT_EQ(mat4(1.f), mat4::identity());
+		EXPECT_EQ(mat3(2), mat3(2.f, 0.f, 0.f, 0.f, 2.f, 0.f, 0.f, 0.f, 2.f));
+		EXPECT_EQ(mat2x3(3.f), mat2x3(3.f, 0.f, 0.f, 0.f, 3.f, 0.f)); // also not square, like in GLSL
+		EXPECT_EQ(mat3x2(3.f), mat3x2(3.f, 0.f, 0.f, 3.f, 0.f, 0.f));
+		EXPECT_EQ(mat2(1.f, 2.f), mat2(1.f, 2.f, 0.f, 0.f)); // two or more: column by column
+#if _MSTD_HAS_CXX20
+		static_assert(mat4(1.f) == mat4::identity());
+#endif
 	}
 } // namespace mstd::test

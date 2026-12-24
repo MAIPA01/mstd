@@ -148,13 +148,23 @@ namespace mstd {
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat(const OT (&values)[OC][OR]) noexcept : mat(&values[0][0], OC, OR) {
 		}
 
-		/// @brief Matrix from values in column-major order, missing values are zero.
+		/// @brief Matrix with value on the diagonal and zeros elsewhere (like in GLSL), mat4(1.f) is identity.
+#if _MSTD_HAS_CXX20
+		template<arithmetic OT>
+#else
+		template<class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
+#endif
+		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 explicit mat(const OT& value) noexcept {
+				for (size_t i = 0; i != (C < R ? C : R); ++i) { _values[i][i] = static_cast<T>(value); }
+		}
+
+		/// @brief Matrix from two or more values in column-major order, missing values are zero.
 #if _MSTD_HAS_CXX20
 		template<arithmetic... Ts>
-		requires (sizeof...(Ts) > 0 && sizeof...(Ts) <= C * R)
+		requires (sizeof...(Ts) > 1 && sizeof...(Ts) <= C * R)
 #else
 		template<class... Ts,
-		  std::enable_if_t<(sizeof...(Ts) > 0 && sizeof...(Ts) <= C * R && are_arithmetic_v<Ts...>), bool> = true>
+		  std::enable_if_t<(sizeof...(Ts) > 1 && sizeof...(Ts) <= C * R && are_arithmetic_v<Ts...>), bool> = true>
 #endif
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 mat(const Ts&... values) noexcept {
 			size_t i = 0;
@@ -229,13 +239,11 @@ namespace mstd {
 			return fill_identity(T(1));
 		}
 
-		/// @brief Diagonal matrix with value on the diagonal.
+		/// @brief Diagonal matrix with value on the diagonal, same as mat(value).
 		_MSTD_SQUARE_MAT
 		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 mat fill_identity(const T& value) noexcept _MSTD_REQUIRES(C ==
 																														   R) {
-			mat res;
-				for (size_t i = 0; i != C; ++i) { res._values[i][i] = value; }
-			return res;
+			return mat(value);
 		}
 
 		/// @brief Translation matrix.

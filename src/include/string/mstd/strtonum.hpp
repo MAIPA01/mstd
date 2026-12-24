@@ -94,23 +94,27 @@ namespace mstd {
 			}
 		};
 
-		/// @brief Value of the decimal number, exact if the mantissa and the power are exact in N, otherwise the last bits can
-		/// be wrong.
+		/// @brief Value of the decimal number (infinity if it is too big), exact if the mantissa and the power are exact in N,
+		/// otherwise the last bits can be wrong.
 		template<class N>
 		_MSTD_CONSTEXPR20 N decimal_value(const decimal& number) noexcept {
+			using limits	= std::numeric_limits<N>;
 			N power			= 1;
 			N value			= static_cast<N>(number.mantissa);
 			bool is_divided = number.exponent < 0;
 				if (number.mantissa == 0) { return N(0); }
 				for (int64_t left = is_divided ? -number.exponent : number.exponent; left != 0; --left) {
 						// the power would be infinite
-						if (power > std::numeric_limits<N>::max() / N(10)) {
+						if (power > limits::max() / N(10)) {
+								// checked first: a multiplication which overflows is not a constant expression
+								if (!is_divided && value > limits::max() / power) { return limits::infinity(); }
 							value = is_divided ? value / power : value * power;
 							power = 1;
-								if (value == N(0) || value > std::numeric_limits<N>::max()) { return value; }
+								if (value == N(0)) { return value; }
 						}
 					power *= N(10);
 				}
+				if (!is_divided && value > limits::max() / power) { return limits::infinity(); }
 			return is_divided ? value / power : value * power;
 		}
 
