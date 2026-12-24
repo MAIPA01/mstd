@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <mstd/mat.hpp>
 #include <mstd/quat.hpp>
 #include <pch.hpp>
 
@@ -11,7 +12,7 @@ namespace mstd::test {
 			ASSERT_FLOAT_NEAR(_a.z(), _b.z());   \
 	} while (0)
 
-	TEST(ARITHMETIC_TESTS_QUAT, ALL) {
+	TEST(quat, all) {
 		// default constructor
 		mstd::quat q;
 		ASSERT_FLOAT_NEAR(q.s, 0.f);
@@ -145,7 +146,7 @@ namespace mstd::test {
 		ASSERT_FALSE(q != q);
 	}
 
-	TEST(ARITHMETIC_TESTS_QUAT, ROTATION_PROPERTIES) {
+	TEST(quat, rotation_properties) {
 		static_assert(sizeof(mstd::fquat) == 4 * sizeof(float));
 
 		const mstd::fquat q		  = mstd::fquat::rotation(mstd::vec3(0.f, 0.f, 1.f), mstd::pi_v<float> / 2.f);
@@ -167,7 +168,7 @@ namespace mstd::test {
 		EXPECT_EQ(mstd::fquat(2.f, 2.f, 2.f, 2.f) / 0.f, mstd::fquat(2.f, 2.f, 2.f, 2.f));
 	}
 
-	TEST(ARITHMETIC_TESTS_QUAT, STRUCTURED_BINDINGS) {
+	TEST(quat, structured_bindings) {
 		mstd::fquat q(1.f, 2.f, 3.f, 4.f);
 		auto& [s, v] = q; // scalar and vector part
 		EXPECT_EQ(s, 1.f);
@@ -175,4 +176,32 @@ namespace mstd::test {
 		v.z() = 5.f;
 		EXPECT_EQ(q.v.z(), 5.f);
 	}
+
+	TEST(quat, zero_quaternion_and_comparison) {
+		const fquat zero(0.f, 0.f, 0.f, 0.f);
+		ASSERT_VEC3_FLOAT_NEAR(zero.to_radians(), vec3(0.f, 0.f, 0.f));
+
+		const fquat q(1.f, 2.f, 3.f, 4.f);
+		EXPECT_TRUE(q == fquat(1.f, 2.f, 3.f, 4.f));
+		EXPECT_FALSE(q == fquat(2.f, 2.f, 3.f, 4.f)); // other scalar part
+		EXPECT_FALSE(q == fquat(1.f, 2.f, 3.f, 5.f)); // other vector part
+	}
+
+// GCC evaluates <cmath> in constant expressions, other compilers from __cpp_lib_constexpr_cmath
+#if _MSTD_HAS_CXX20 && ((defined(__GNUC__) && !defined(__clang__)) || defined(__cpp_lib_constexpr_cmath))
+	TEST(quat, constexpr_math) {
+		constexpr float right_angle = pi_v<float> / 2.f;
+		static_assert(vec3(3.f, 4.f, 0.f).length() == 5.f);
+		static_assert(vec3(0.f, 2.f, 0.f).normalized().y() == 1.f);
+		constexpr mat4 rotation = mat4::rot_z(right_angle);
+		static_assert(rotation[0][1] == 1.f && rotation[1][0] == -1.f);
+		constexpr fquat q = fquat::rotation(vec3(0.f, 0.f, 1.f), right_angle);
+		static_assert(q.s > 0.707f && q.s < 0.708f && q.v.z() > 0.707f && q.v.z() < 0.708f);
+		constexpr vec3 angles = q.to_radians();
+		static_assert(angles.z() > 1.57f && angles.z() < 1.571f);
+		constexpr mat4 projection = mat4::perspective(1.f, 2.f, 1.f, 3.f);
+		static_assert(projection[2][3] == -1.f);
+		SUCCEED();
+	}
+#endif
 } // namespace mstd::test

@@ -4,17 +4,17 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	class OrderedMapTest : public ::testing::Test {
+	class ordered_map_test : public ::testing::Test {
 	protected:
 		mstd::ordered_map<std::string, int> map;
 	};
 
-	TEST_F(OrderedMapTest, DefaultConstructor) {
+	TEST_F(ordered_map_test, default_constructor) {
 		EXPECT_TRUE(map.empty());
 		EXPECT_EQ(map.size(), 0);
 	}
 
-	TEST_F(OrderedMapTest, InitializerListConstructor) {
+	TEST_F(ordered_map_test, initializer_list_constructor) {
 		mstd::ordered_map<std::string, int> m = {
 			{ "one",   1 },
 			 { "two",	2 },
@@ -29,14 +29,14 @@ namespace mstd::test {
 		EXPECT_EQ(it->first, "two");
 	}
 
-	TEST_F(OrderedMapTest, InsertNewElement) {
+	TEST_F(ordered_map_test, insert_new_element) {
 		map.insert(map.end(), { "key1", 100 });
 		EXPECT_EQ(map.size(), 1);
 		EXPECT_TRUE(map.contains("key1"));
 		EXPECT_EQ(map["key1"], 100);
 	}
 
-	TEST_F(OrderedMapTest, InsertExistingKeyMovesElement) {
+	TEST_F(ordered_map_test, insert_existing_key_moves_element) {
 		map = {
 			{ "A", 1 },
 			   { "B", 2 },
@@ -54,7 +54,7 @@ namespace mstd::test {
 		EXPECT_EQ((++it)->first, "A");
 	}
 
-	TEST_F(OrderedMapTest, OperatorSquareBracketsInsertsMissingKey) {
+	TEST_F(ordered_map_test, operator_square_brackets_inserts_missing_key) {
 		int& value = map["new_key"];
 		EXPECT_EQ(value, 0);
 		EXPECT_EQ(map.size(), 1);
@@ -63,7 +63,7 @@ namespace mstd::test {
 		EXPECT_EQ(map["new_key"], 50);
 	}
 
-	TEST_F(OrderedMapTest, EraseKey) {
+	TEST_F(ordered_map_test, erase_key) {
 		map = {
 			{ "X", 10 },
 			{ "Y", 20 },
@@ -80,7 +80,7 @@ namespace mstd::test {
 		EXPECT_EQ((++it)->first, "Z");
 	}
 
-	TEST_F(OrderedMapTest, FindReturnsCorrectIterator) {
+	TEST_F(ordered_map_test, find_returns_correct_iterator) {
 		map = {
 			{ "target", 99 }
 		};
@@ -92,7 +92,7 @@ namespace mstd::test {
 		EXPECT_EQ(it_missing, map.end());
 	}
 
-	TEST_F(OrderedMapTest, EqualityOperator) {
+	TEST_F(ordered_map_test, equality_operator) {
 		mstd::ordered_map<int, int> m1 = {
 			{ 1, 10 },
 			  { 2, 20 }
@@ -110,7 +110,7 @@ namespace mstd::test {
 		EXPECT_NE(m1, m3);
 	}
 
-	TEST_F(OrderedMapTest, ClearRemovesAll) {
+	TEST_F(ordered_map_test, clear_removes_all) {
 		map = {
 			{ "A", 1 },
 			   { "B", 2 }
@@ -149,95 +149,95 @@ struct std::hash<mstd::test::NonCopyableValue> {
 };
 
 namespace mstd::test {
-	TEST_F(OrderedMapTest, NonCopyableValue) {
-		mstd::ordered_map<NonCopyableValue, NonCopyableValue> valueContainer;
+	TEST_F(ordered_map_test, non_copyable_value) {
+		mstd::ordered_map<NonCopyableValue, NonCopyableValue> value_container;
 
 		// EMPLACE
 		{
 			// auto test = NonCopyableValue(1);
-			// valueContainer.emplace(valueContainer.cend(), NonCopyableValue(2), NonCopyableValue(2)); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), NonCopyableValue(2), test); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), NonCopyableValue(2), std::move(test)); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), test, NonCopyableValue(1)); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), test, test); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), test, std::move(test)); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), std::move(test), NonCopyableValue(1)); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), std::move(test), test); // is not copyable
-			// valueContainer.emplace(valueContainer.cend(), std::move(test), std::move(test)); // is not copyable
+			// value_container.emplace(value_container.cend(), NonCopyableValue(2), NonCopyableValue(2)); // is not copyable
+			// value_container.emplace(value_container.cend(), NonCopyableValue(2), test); // is not copyable
+			// value_container.emplace(value_container.cend(), NonCopyableValue(2), std::move(test)); // is not copyable
+			// value_container.emplace(value_container.cend(), test, NonCopyableValue(1)); // is not copyable
+			// value_container.emplace(value_container.cend(), test, test); // is not copyable
+			// value_container.emplace(value_container.cend(), test, std::move(test)); // is not copyable
+			// value_container.emplace(value_container.cend(), std::move(test), NonCopyableValue(1)); // is not copyable
+			// value_container.emplace(value_container.cend(), std::move(test), test); // is not copyable
+			// value_container.emplace(value_container.cend(), std::move(test), std::move(test)); // is not copyable
 		}
 
 		// EMPLACE BACK
 		{
 			// auto test = NonCopyableValue(1);
-			// valueContainer.emplace_back(NonCopyableValue(2), NonCopyableValue(2)); // is not copyable
-			// valueContainer.emplace_back(NonCopyableValue(2), test); // is not copyable
-			// valueContainer.emplace_back(NonCopyableValue(2), std::move(test)); // is not copyable
-			// valueContainer.emplace_back(test, NonCopyableValue(1)); // is not copyable
-			// valueContainer.emplace_back(test, test); // is not copyable
-			// valueContainer.emplace_back(test, std::move(test)); // is not copyable
-			// valueContainer.emplace_back(std::move(test), NonCopyableValue(1)); // is not copyable
-			// valueContainer.emplace_back(std::move(test), test); // is not copyable
-			// valueContainer.emplace_back(std::move(test), std::move(test)); // is not copyable
+			// value_container.emplace_back(NonCopyableValue(2), NonCopyableValue(2)); // is not copyable
+			// value_container.emplace_back(NonCopyableValue(2), test); // is not copyable
+			// value_container.emplace_back(NonCopyableValue(2), std::move(test)); // is not copyable
+			// value_container.emplace_back(test, NonCopyableValue(1)); // is not copyable
+			// value_container.emplace_back(test, test); // is not copyable
+			// value_container.emplace_back(test, std::move(test)); // is not copyable
+			// value_container.emplace_back(std::move(test), NonCopyableValue(1)); // is not copyable
+			// value_container.emplace_back(std::move(test), test); // is not copyable
+			// value_container.emplace_back(std::move(test), std::move(test)); // is not copyable
 		}
 
 		// INSERT
 		{
 			// auto test = NonCopyableValue(1);
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(NonCopyableValue(2), NonCopyableValue(2))); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(NonCopyableValue(2), test)); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(NonCopyableValue(2), std::move(test))); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(test, NonCopyableValue(1))); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(test, test)); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(test, std::move(test))); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(std::move(test), NonCopyableValue(1))); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(std::move(test), test)); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::make_pair(std::move(test), std::move(test))); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(NonCopyableValue(2), NonCopyableValue(2))); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(NonCopyableValue(2), test)); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(NonCopyableValue(2), std::move(test))); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(test, NonCopyableValue(1))); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(test, test)); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(test, std::move(test))); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(std::move(test), NonCopyableValue(1))); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(std::move(test), test)); // is not copyable
+			// value_container.insert(value_container.cend(), std::make_pair(std::move(test), std::move(test))); // is not copyable
 		}
 
 		// INSERT BACK
 		{
 			// auto test = NonCopyableValue(1);
-			// valueContainer.insert_back(std::make_pair(NonCopyableValue(2), NonCopyableValue(2))); // is not copyable
-			// valueContainer.insert_back(std::make_pair(NonCopyableValue(2), test)); // is not copyable
-			// valueContainer.insert_back(std::make_pair(NonCopyableValue(2), std::move(test))); // is not copyable
-			// valueContainer.insert_back(std::make_pair(test, NonCopyableValue(1))); // is not copyable
-			// valueContainer.insert_back(std::make_pair(test, test)); // is not copyable
-			// valueContainer.insert_back(std::make_pair(test, std::move(test))); // is not copyable
-			// valueContainer.insert_back(std::make_pair(std::move(test), NonCopyableValue(1))); // is not copyable
-			// valueContainer.insert_back(std::make_pair(std::move(test), test)); // is not copyable
-			// valueContainer.insert_back(std::make_pair(std::move(test), std::move(test))); // is not copyable
+			// value_container.insert_back(std::make_pair(NonCopyableValue(2), NonCopyableValue(2))); // is not copyable
+			// value_container.insert_back(std::make_pair(NonCopyableValue(2), test)); // is not copyable
+			// value_container.insert_back(std::make_pair(NonCopyableValue(2), std::move(test))); // is not copyable
+			// value_container.insert_back(std::make_pair(test, NonCopyableValue(1))); // is not copyable
+			// value_container.insert_back(std::make_pair(test, test)); // is not copyable
+			// value_container.insert_back(std::make_pair(test, std::move(test))); // is not copyable
+			// value_container.insert_back(std::make_pair(std::move(test), NonCopyableValue(1))); // is not copyable
+			// value_container.insert_back(std::make_pair(std::move(test), test)); // is not copyable
+			// value_container.insert_back(std::make_pair(std::move(test), std::move(test))); // is not copyable
 		}
 
 		// ERASE
 		{
 			// auto test = NonCopyableValue(1);
-			// valueContainer.erase(NonCopyableValue(2)); // is not copyable
-			// valueContainer.erase(test); // is not copyable
-			// valueContainer.erase(std::move(test)); // is not copyable
+			// value_container.erase(NonCopyableValue(2)); // is not copyable
+			// value_container.erase(test); // is not copyable
+			// value_container.erase(std::move(test)); // is not copyable
 		}
 
 		// AT
 		{
 			// auto test = NonCopyableValue(1);
-			// std::ignore = valueContainer.at(NonCopyableValue(2)); // cannot test because nothing was added
-			// std::ignore = valueContainer.at(test); // cannot test because nothing was added
-			// std::ignore = valueContainer.at(std::move(test)); // cannot test because nothing was added
+			// std::ignore = value_container.at(NonCopyableValue(2)); // cannot test because nothing was added
+			// std::ignore = value_container.at(test); // cannot test because nothing was added
+			// std::ignore = value_container.at(std::move(test)); // cannot test because nothing was added
 		}
 
 		// CONTAINS
 		{
 			auto test	= NonCopyableValue(1);
-			std::ignore = valueContainer.contains(NonCopyableValue(2));
-			std::ignore = valueContainer.contains(test);
-			std::ignore = valueContainer.contains(std::move(test));
+			std::ignore = value_container.contains(NonCopyableValue(2));
+			std::ignore = value_container.contains(test);
+			std::ignore = value_container.contains(std::move(test));
 		}
 
 		// FIND
 		{
 			auto test	= NonCopyableValue(1);
-			std::ignore = valueContainer.find(NonCopyableValue(2));
-			std::ignore = valueContainer.find(test);
-			std::ignore = valueContainer.find(std::move(test));
+			std::ignore = value_container.find(NonCopyableValue(2));
+			std::ignore = value_container.find(test);
+			std::ignore = value_container.find(std::move(test));
 		}
 	}
 
@@ -269,100 +269,100 @@ struct std::hash<mstd::test::NonMovableValue> {
 };
 
 namespace mstd::test {
-	TEST_F(OrderedMapTest, NonMovableValue) {
-		mstd::ordered_map<NonMovableValue, NonMovableValue> valueContainer;
+	TEST_F(ordered_map_test, non_movable_value) {
+		mstd::ordered_map<NonMovableValue, NonMovableValue> value_container;
 
 		// EMPLACE
 		{
 			auto test = NonMovableValue(1);
-			valueContainer.emplace(valueContainer.cend(), NonMovableValue(2), NonMovableValue(2));
-			// valueContainer.emplace(valueContainer.cend(), NonMovableValue(2), test); // is not movable
-			valueContainer.emplace(valueContainer.cend(), NonMovableValue(2), std::move(test));
-			// valueContainer.emplace(valueContainer.cend(), test, NonMovableValue(1)); // is not movable
-			// valueContainer.emplace(valueContainer.cend(), test, test); // is not movable
-			// valueContainer.emplace(valueContainer.cend(), test, std::move(test)); // is not movable
-			valueContainer.emplace(valueContainer.cend(), std::move(test), NonMovableValue(1));
-			// valueContainer.emplace(valueContainer.cend(), std::move(test), test); // is not movable
-			valueContainer.emplace(valueContainer.cend(), std::move(test), std::move(test));
+			value_container.emplace(value_container.cend(), NonMovableValue(2), NonMovableValue(2));
+			// value_container.emplace(value_container.cend(), NonMovableValue(2), test); // is not movable
+			value_container.emplace(value_container.cend(), NonMovableValue(2), std::move(test));
+			// value_container.emplace(value_container.cend(), test, NonMovableValue(1)); // is not movable
+			// value_container.emplace(value_container.cend(), test, test); // is not movable
+			// value_container.emplace(value_container.cend(), test, std::move(test)); // is not movable
+			value_container.emplace(value_container.cend(), std::move(test), NonMovableValue(1));
+			// value_container.emplace(value_container.cend(), std::move(test), test); // is not movable
+			value_container.emplace(value_container.cend(), std::move(test), std::move(test));
 		}
 
 		// EMPLACE BACK
 		{
 			auto test = NonMovableValue(1);
-			valueContainer.emplace_back(NonMovableValue(2), NonMovableValue(2));
-			// valueContainer.emplace_back(NonMovableValue(2), test); // is not movable
-			valueContainer.emplace_back(NonMovableValue(2), std::move(test));
-			// valueContainer.emplace_back(test, NonMovableValue(1)); // is not movable
-			// valueContainer.emplace_back(test, test); // is not movable
-			// valueContainer.emplace_back(test, std::move(test)); // is not movable
-			valueContainer.emplace_back(std::move(test), NonMovableValue(1));
-			// valueContainer.emplace_back(std::move(test), test); // is not movable
-			valueContainer.emplace_back(std::move(test), std::move(test));
+			value_container.emplace_back(NonMovableValue(2), NonMovableValue(2));
+			// value_container.emplace_back(NonMovableValue(2), test); // is not movable
+			value_container.emplace_back(NonMovableValue(2), std::move(test));
+			// value_container.emplace_back(test, NonMovableValue(1)); // is not movable
+			// value_container.emplace_back(test, test); // is not movable
+			// value_container.emplace_back(test, std::move(test)); // is not movable
+			value_container.emplace_back(std::move(test), NonMovableValue(1));
+			// value_container.emplace_back(std::move(test), test); // is not movable
+			value_container.emplace_back(std::move(test), std::move(test));
 		}
 
 		// INSERT
 		{
 			auto test = NonMovableValue(1);
-			valueContainer.insert(valueContainer.cend(), std::make_pair(NonMovableValue(2), NonMovableValue(2)));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(NonMovableValue(2), test));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(NonMovableValue(2), std::move(test)));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(test, NonMovableValue(1)));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(test, test));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(test, std::move(test)));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(std::move(test), NonMovableValue(1)));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(std::move(test), test));
-			valueContainer.insert(valueContainer.cend(), std::make_pair(std::move(test), std::move(test)));
+			value_container.insert(value_container.cend(), std::make_pair(NonMovableValue(2), NonMovableValue(2)));
+			value_container.insert(value_container.cend(), std::make_pair(NonMovableValue(2), test));
+			value_container.insert(value_container.cend(), std::make_pair(NonMovableValue(2), std::move(test)));
+			value_container.insert(value_container.cend(), std::make_pair(test, NonMovableValue(1)));
+			value_container.insert(value_container.cend(), std::make_pair(test, test));
+			value_container.insert(value_container.cend(), std::make_pair(test, std::move(test)));
+			value_container.insert(value_container.cend(), std::make_pair(std::move(test), NonMovableValue(1)));
+			value_container.insert(value_container.cend(), std::make_pair(std::move(test), test));
+			value_container.insert(value_container.cend(), std::make_pair(std::move(test), std::move(test)));
 		}
 
 		// INSERT BACK
 		{
 			auto test = NonMovableValue(1);
-			valueContainer.insert_back(std::make_pair(NonMovableValue(2), NonMovableValue(2)));
-			valueContainer.insert_back(std::make_pair(NonMovableValue(2), test));
-			valueContainer.insert_back(std::make_pair(NonMovableValue(2), std::move(test)));
-			valueContainer.insert_back(std::make_pair(test, NonMovableValue(1)));
-			valueContainer.insert_back(std::make_pair(test, test));
-			valueContainer.insert_back(std::make_pair(test, std::move(test)));
-			valueContainer.insert_back(std::make_pair(std::move(test), NonMovableValue(1)));
-			valueContainer.insert_back(std::make_pair(std::move(test), test));
-			valueContainer.insert_back(std::make_pair(std::move(test), std::move(test)));
+			value_container.insert_back(std::make_pair(NonMovableValue(2), NonMovableValue(2)));
+			value_container.insert_back(std::make_pair(NonMovableValue(2), test));
+			value_container.insert_back(std::make_pair(NonMovableValue(2), std::move(test)));
+			value_container.insert_back(std::make_pair(test, NonMovableValue(1)));
+			value_container.insert_back(std::make_pair(test, test));
+			value_container.insert_back(std::make_pair(test, std::move(test)));
+			value_container.insert_back(std::make_pair(std::move(test), NonMovableValue(1)));
+			value_container.insert_back(std::make_pair(std::move(test), test));
+			value_container.insert_back(std::make_pair(std::move(test), std::move(test)));
 		}
 
 		// ERASE
 		{
 			auto test = NonMovableValue(1);
-			valueContainer.erase(NonMovableValue(2));
-			valueContainer.erase(test);
-			valueContainer.erase(std::move(test));
+			value_container.erase(NonMovableValue(2));
+			value_container.erase(test);
+			value_container.erase(std::move(test));
 		}
 
 		// CONTAINS
 		{
 			auto test	= NonMovableValue(1);
-			std::ignore = valueContainer.contains(NonMovableValue(2));
-			std::ignore = valueContainer.contains(test);
-			std::ignore = valueContainer.contains(std::move(test));
+			std::ignore = value_container.contains(NonMovableValue(2));
+			std::ignore = value_container.contains(test);
+			std::ignore = value_container.contains(std::move(test));
 		}
 
 		// AT
 		{
 			// auto test = NonMovableValue(2);
-			// std::ignore = valueContainer.at(NonMovableValue(2));
-			// std::ignore = valueContainer.at(test);
-			// std::ignore = valueContainer.at(std::move(test));
+			// std::ignore = value_container.at(NonMovableValue(2));
+			// std::ignore = value_container.at(test);
+			// std::ignore = value_container.at(std::move(test));
 		}
 
 		// FIND
 		{
 			auto test	= NonMovableValue(1);
-			std::ignore = valueContainer.find(NonMovableValue(2));
-			std::ignore = valueContainer.find(test);
-			std::ignore = valueContainer.find(std::move(test));
+			std::ignore = value_container.find(NonMovableValue(2));
+			std::ignore = value_container.find(test);
+			std::ignore = value_container.find(std::move(test));
 		}
 	}
 
 	// erase gets a reference to the key of the erased pair itself
-	TEST(OrderedMapRegressionTest, EraseByOwnKeyReference) {
+	TEST(ordered_map_regression, erase_by_own_key_reference) {
 		ordered_map<std::string, int> map = {
 			{ "a", 1 },
 			   { "b", 2 },
@@ -377,7 +377,7 @@ namespace mstd::test {
 
 #if _MSTD_HAS_GENERIC_UNORDERED_LOOKUP
 	// with a transparent hash the lookup does not create a temporary std::string
-	TEST(OrderedMapHeterogeneousTest, StringViewLookup) {
+	TEST(ordered_map_heterogeneous, string_view_lookup) {
 		using map_type = ordered_map<std::string, int, string_hash, std::equal_to<>>;
 		static_assert(has_transparent_lookup_v<std::unordered_map<std::string, size_t, string_hash, std::equal_to<>>>);
 
@@ -396,7 +396,7 @@ namespace mstd::test {
 	}
 #endif
 
-	TEST(OrderedMapComparisonTest, Lexicographical) {
+	TEST(ordered_map_comparison, lexicographical) {
 		const ordered_map<int, int> a = {
 			{ 1, 1 },
 			 { 2, 2 }
@@ -415,4 +415,34 @@ namespace mstd::test {
 		EXPECT_TRUE(a <= a);
 		EXPECT_FALSE(a < a);
 	}
+
+	TEST(ordered_map_comparison, equality_needs_the_same_order_and_pairs) {
+		const ordered_map<int, int> a = {
+			{ 1, 1 },
+			 { 2, 2 }
+		};
+		EXPECT_TRUE(a == (ordered_map<int, int> {
+							 { 1, 1 },
+							   { 2, 2 }
+		   }));
+		EXPECT_FALSE(a == (ordered_map<int, int> {
+							  { 2, 2 },
+								 { 1, 1 }
+		 }));
+		EXPECT_FALSE(a == (ordered_map<int, int> {
+							  { 1, 1 },
+								 { 2, 3 }
+		 }));
+	}
+
+// a failed assert stops the program in debug builds (_DEBUG) outside Windows
+#if !defined(_DEBUG) || defined(_WIN32)
+	TEST(ordered_map_test_missing, at_throws_after_the_assert) {
+		const ordered_map<int, int> map = {
+			{ 1, 10 }
+		};
+		EXPECT_THROW(std::ignore = map.at(2), std::out_of_range);
+		EXPECT_EQ(map.at(1), 10);
+	}
+#endif
 } // namespace mstd::test

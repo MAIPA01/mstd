@@ -4,7 +4,7 @@
 #include <vector>
 
 namespace mstd::test {
-	TEST(EVENTS_EVENT_HANDLER, BASIC_INVOKE) {
+	TEST(event_handler, basic_invoke) {
 		mstd::method_event_handler handler;
 		int call_count = 0;
 
@@ -15,7 +15,7 @@ namespace mstd::test {
 		EXPECT_EQ(call_count, 2);
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, ARGUMENT_PASSING) {
+	TEST(event_handler, argument_passing) {
 		mstd::event_handler<int, std::string> handler;
 		int received_int = 0;
 		std::string received_str;
@@ -30,7 +30,7 @@ namespace mstd::test {
 		EXPECT_EQ(received_str, "Test");
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, REENTRANCY_SAFETY_SELF_REMOVAL) {
+	TEST(event_handler, reentrancy_safety_self_removal) {
 		mstd::method_event_handler handler;
 		size_t id1;
 		bool second_called	 = false;
@@ -50,7 +50,7 @@ namespace mstd::test {
 		EXPECT_FALSE(handler.remove_callback(id1));
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, ORDERED_MAP_EXECUTION_ORDER) {
+	TEST(event_handler, ordered_map_execution_order) {
 		mstd::event_handler<std::vector<int>&> handler;
 
 		handler += [](std::vector<int>& v) { v.push_back(1); };
@@ -64,7 +64,7 @@ namespace mstd::test {
 		EXPECT_EQ(results, expected);
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, REMOVE_AND_CLEAR) {
+	TEST(event_handler, remove_and_clear) {
 		mstd::method_event_handler handler;
 		const auto id = handler += [] {};
 
@@ -81,7 +81,7 @@ namespace mstd::test {
 		EXPECT_EQ(counter, 0);
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, EVERY_CALLBACK_GETS_OWN_ARGUMENTS) {
+	TEST(event_handler, every_callback_gets_own_arguments) {
 		mstd::event_handler<std::string> handler;
 		std::vector<std::string> received;
 
@@ -94,7 +94,7 @@ namespace mstd::test {
 			for (const auto& value : received) { EXPECT_EQ(value, "event"); }
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, INVOKE_WITH_LVALUES) {
+	TEST(event_handler, invoke_with_lvalues) {
 		mstd::event_handler<int, std::string> handler;
 		int sum = 0;
 		std::string last;
@@ -110,7 +110,7 @@ namespace mstd::test {
 		EXPECT_EQ(text, "abc");
 	}
 
-	TEST(EVENTS_EVENT_HANDLER, RVALUE_REFERENCE_ARGUMENTS) {
+	TEST(event_handler, rvalue_reference_arguments) {
 		mstd::event_handler<std::string&&> handler;
 		std::vector<std::string> received;
 

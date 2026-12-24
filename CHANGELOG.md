@@ -1,5 +1,69 @@
 # Changelog
 
+## 3.0.0
+
+### Breaking changes
+
+- `flags::operator bool` is `explicit`: `if (value)` and `!value` work as before, `bool b = value;` and `return value;`
+  from a function returning `bool` need `static_cast<bool>(value)`. An implicit conversion made `int raw = value;` equal
+  1 and `value == 1` true for every non-empty set.
+- Module interface units are in `src/module` and are installed to `include/mstd/module` as sources:
+  `find_package(mstd COMPONENTS modules)` builds `mstd::modules` in the project that uses it (CMake 3.28+), also when
+  mstd was installed without `MSTD_BUILD_MODULES`.
+- ENUM macros: only `ENUM`, `ENUM_CLASS`, `ENUM_FLAGS` and `ENUM_CLASS_FLAGS` are left, the variants `_BASE`, `_VALUE`,
+  `_STRING` and their combinations are arguments: `ENUM_CLASS_BASE_VALUE_STRING(code, int, (Ok, 200, "OK"))` is
+  `ENUM_CLASS((code, int), (Ok, 200, "OK"))`, `ENUM_STRING(side, (Left, "left"))` is `ENUM(side, (Left, , "left"))`.
+- ENUM macros: `to_string()` is `constexpr` and returns `std::string_view` (`std::string s = to_string(e);` needs
+  `std::string(to_string(e))`), the enums have `MinNum` and `MaxNum` (unscoped `ENUM` enums in one scope need different
+  prefixes: `ENUM(name, prefix, (A), ...)`), `size<E>()` is removed: use `mstd::enum_size<E>()`.
+- CLONE macros: the variants `_BASE` and `_ADVANCED` are arguments:
+  `DECLARE_CLONE_BASE_FUNC_WITH_DEFINITION_ADVANCED(derived, base, (field, value))` is
+  `DECLARE_CLONE_FUNC_WITH_DEFINITION((derived, base), (field, value))`, the same in `CLONE_FUNC_DEFINITION`. Copied and
+  `(field, value)` fields can be in one list.
+- `to_string(flags)` of the set of every bit of `All` is `"All"`.
+- Names of the tests are `snake_case` (`TEST(vec, size_names)`), filters of test names have to be changed.
+
+### Added
+
+- `to_string(flags<E>)`: names of the set bits joined with `" | "` from `to_string` of the enum, bits without a name in
+  hexadecimal (`"Read | 0x40"`), `"None"` or `"0x0"` for an empty set, `"All"` for every bit of `All`; `operator<<` and `fmt::formatter` of `flags`.
+- `ENUM_FLAGS` and `ENUM_CLASS_FLAGS`: enums of bits with `None`, the bits `1, 2, 4, ...` or given values (also of many
+  bits), `All` and the operators of `MSTD_FLAGS_OPERATORS`.
+- Optional prefix in the `ENUM*` macros, added to every enumerator: `ENUM_FLAGS(access, TPBRT, (Read), (Write))` has
+  `TPBRTRead`, `TPBRTWrite`, `TPBRTNone` and `TPBRTAll` (the texts are without the prefix).
+- `to_string(flags)` prefers a name of many bits: `(Edit, Read | Write)` of an enum of the macros gives `"Edit | Run"`.
+- `mstd::enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and `enum_values<E>`: properties of an enum
+  used by `enum_range`, `enum_size` and `to_string(flags)`, specialize them for hand-written enums with other names. An
+  enum without them, but with `to_string` and a fixed underlying type, has its named values from -128 to 255.
+- Rotations of `mat` and `quat` are `constexpr` with GCC since C++20 (like `length()`), other compilers when they have
+  `constexpr` `<cmath>`.
+- `mstd::enum_size<E>()`: number of the named values of an enum (the values of `enum_range`).
+- `MSTD_FLAGS_OPERATORS(E)`: operators `|`, `&`, `^` and `~` of the bits of an enum which give `flags<E>`.
+- Binary operators of `flags` accept a bit on either side (`E::A | flags`).
+- `<mstd/enums.hpp>`: `enum_range<E>` (`for (const auto value : mstd::enum_range<E>)`) over the bits of `All` or the
+  values from `MinNum` to `MaxNum` without the ones for which `to_string` returns `"UNKNOWN"`, `is_bits_enum_v` and
+  `is_enumeration_v`.
+- C++26: reasons of deleted functions (`function_view` of temporaries), messages of `static_assert` with the wrong value
+  (swizzle components, `get<I>()`, `std::tuple_element`), `constexpr` `function_view` of functors and member functions,
+  pack indexing in `function_traits`. With the reflection of GCC 16 (`-freflection`) `<mstd/enum_reflection.hpp>`:
+  `mstd::to_string(value)` and `mstd::enum_values<E>` of any enum, `enum_range` of enums without `All`, `MinNum` and
+  `MaxNum`.
+- Examples (`examples/`, run as tests), presets and CI jobs of C++26 (GCC 16, Clang 23, MSVC `/std:c++latest`), target
+  `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
+  `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the
+  last update), IntelliSense modes of Visual Studio in the presets.
+
+### Changed
+
+- Code style of the standard of MAIPA01 libraries: `snake_case` variables, parameters and members, clang-format
+  without indentation of preprocessor directives, clang-tidy with `clang-analyzer` checks.
+- `make_function_view<&function>()` stores the function as a template argument (like `member<&function>`), so it is
+  called directly.
+- `operator==` of `bimap`, `ordered_map` and `stable_vector` and the order of `stable_vector` compare only the values and
+  their order (or ids), not the internal maps, which always agree with them.
+- The coverage report has every test program and example, the test of the version compares `config.hpp` with the
+  version of the CMake project.
+
 ## 2.1.2
 
 ### Added

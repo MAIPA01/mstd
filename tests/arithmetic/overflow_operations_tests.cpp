@@ -4,7 +4,7 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(ARITHMETIC_TESTS_OVERFLOW_OPERATIONS, ALL) {
+	TEST(overflow_operations, all) {
 		uint8_t a = 2;
 		uint8_t b = 3;
 		uint8_t c = 0;
@@ -34,7 +34,7 @@ namespace mstd::test {
 		ASSERT_TRUE(mstd::div_overflow(ai, bi, ci));
 	}
 
-	TEST(ARITHMETIC_TESTS_OVERFLOW_OPERATIONS, MIXED_SIGNS_AND_TYPES) {
+	TEST(overflow_operations, mixed_signs_and_types) {
 		int8_t s8			 = 0;
 		uint8_t u8			 = 0;
 		int64_t s64			 = 0;
@@ -65,9 +65,9 @@ namespace mstd::test {
 		EXPECT_EQ(s8, std::numeric_limits<int8_t>::min());
 
 		// volatile: the overflowing constant is not folded (MSVC C4756)
-		const volatile float maxFloat = std::numeric_limits<float>::max();
-		float f						  = 0.f;
-		EXPECT_TRUE(mstd::mul_overflow(maxFloat, 2.f, f));
+		const volatile float max_float = std::numeric_limits<float>::max();
+		float f						   = 0.f;
+		EXPECT_TRUE(mstd::mul_overflow(max_float, 2.f, f));
 		EXPECT_FALSE(mstd::add_overflow(1.5f, 2.5, f));
 		EXPECT_FLOAT_NEAR(f, 4.f);
 
@@ -82,5 +82,51 @@ namespace mstd::test {
 			uint8_t out = 0;
 			return mstd::add_overflow(200, 55, out) == false && out == 255 && mstd::add_overflow(200, 56, out);
 		}());
+	}
+
+	// bool has no compiler builtins: exact arithmetic on signs and magnitudes
+	TEST(overflow_operations, bool_operands) {
+		int64_t s64				 = 0;
+		uint8_t u8				 = 0;
+		constexpr int64_t min64	 = std::numeric_limits<int64_t>::min();
+		constexpr int64_t max64	 = std::numeric_limits<int64_t>::max();
+		constexpr uint64_t max_u = std::numeric_limits<uint64_t>::max();
+
+		EXPECT_FALSE(mstd::add_overflow(max64 - 1, true, s64));
+		EXPECT_EQ(s64, max64);
+		EXPECT_TRUE(mstd::add_overflow(max64, true, s64));
+		EXPECT_FALSE(mstd::sub_overflow(min64 + 1, true, s64));
+		EXPECT_EQ(s64, min64);
+		EXPECT_TRUE(mstd::sub_overflow(min64, true, s64));
+		EXPECT_FALSE(mstd::add_overflow(int64_t { -5 }, true, s64)); // other signs
+		EXPECT_EQ(s64, -4);
+		EXPECT_FALSE(mstd::sub_overflow(int64_t { 0 }, false, s64)); // negated zero
+		EXPECT_EQ(s64, 0);
+
+		EXPECT_FALSE(mstd::sub_overflow(uint8_t { 1 }, true, u8));
+		EXPECT_EQ(u8, 0);
+		EXPECT_TRUE(mstd::sub_overflow(uint8_t { 0 }, true, u8)); // negative
+		EXPECT_FALSE(mstd::sub_overflow(uint8_t { 0 }, false, u8));
+		EXPECT_TRUE(mstd::add_overflow(uint8_t { 255 }, true, u8));
+		uint64_t u64 = 0;
+		EXPECT_TRUE(mstd::add_overflow(max_u, true, u64)); // the magnitude overflows
+
+		bool flag = false;
+		EXPECT_FALSE(mstd::mul_overflow(true, true, flag));
+		EXPECT_TRUE(flag);
+		EXPECT_TRUE(mstd::add_overflow(true, true, flag));
+		EXPECT_FALSE(mstd::mul_overflow(max_u, true, u64));
+		EXPECT_EQ(u64, max_u);
+		EXPECT_FALSE(mstd::mul_overflow(uint64_t { 0 }, true, u64));
+		EXPECT_EQ(u64, 0u);
+	}
+
+	TEST(overflow_operations, floating_point_range) {
+		const volatile double big = 1e300;
+		float f					  = 0.f;
+		EXPECT_TRUE(mstd::add_overflow(static_cast<double>(big), 0., f));
+		EXPECT_TRUE(mstd::sub_overflow(0., static_cast<double>(big), f)); // below the lowest value
+		EXPECT_FALSE(mstd::add_overflow(1.5, 2., f));
+		EXPECT_FLOAT_NEAR(f, 3.5f);
 	}
 } // namespace mstd::test

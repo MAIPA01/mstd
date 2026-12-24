@@ -9,7 +9,7 @@
 
 #pragma once
 #ifndef _MSTD_CONFIG_HPP_
-	#define _MSTD_CONFIG_HPP_
+#define _MSTD_CONFIG_HPP_
 
 /**
  * @defgroup mstd_main_config config
@@ -17,45 +17,44 @@
  * @brief Version, standard detection and configuration macros (<mstd/config.hpp>).
  * @{
  */
-	#pragma region VERSION
-	/// @brief Version of mstd (major, minor, patch).
-	/// @{
-	#define MSTD_VERSION_MAJOR 2
-	#define MSTD_VERSION_MINOR 1
-	#define MSTD_VERSION_PATCH 2
+#pragma region VERSION
+/// @brief Version of mstd (major, minor, patch).
+/// @{
+#define MSTD_VERSION_MAJOR 3
+#define MSTD_VERSION_MINOR 0
+#define MSTD_VERSION_PATCH 0
 /// @}
 
-	#define _MSTD_STRINGIFY_HELPER(x) #x
+#define _MSTD_STRINGIFY_HELPER(x) #x
 
-	#define _MSTD_VERSION_TO_STRING(major, minor, patch)                                                  \
-		_MSTD_STRINGIFY_HELPER(major) "." _MSTD_STRINGIFY_HELPER(minor) "." _MSTD_STRINGIFY_HELPER(patch)
-	#define _MSTD_VERSION_TO_INT(major, minor, patch) (((major) * 10'000) + ((minor) * 100) + (patch))
+#define _MSTD_VERSION_TO_STRING(major, minor, patch)                                                  \
+	_MSTD_STRINGIFY_HELPER(major) "." _MSTD_STRINGIFY_HELPER(minor) "." _MSTD_STRINGIFY_HELPER(patch)
+#define _MSTD_VERSION_TO_INT(major, minor, patch) (((major) * 10'000) + ((minor) * 100) + (patch))
 
-	/// @brief Version as "major.minor.patch".
-	#define MSTD_VERSION_STRING _MSTD_VERSION_TO_STRING(MSTD_VERSION_MAJOR, MSTD_VERSION_MINOR, MSTD_VERSION_PATCH)
-	/// @brief Version as major * 10000 + minor * 100 + patch.
-	#define MSTD_VERSION_INT _MSTD_VERSION_TO_INT(MSTD_VERSION_MAJOR, MSTD_VERSION_MINOR, MSTD_VERSION_PATCH)
-	/// @brief Same as MSTD_VERSION_STRING.
-	#define MSTD_VERSION MSTD_VERSION_STRING
-	#pragma endregion
+/// @brief Version as "major.minor.patch".
+#define MSTD_VERSION_STRING _MSTD_VERSION_TO_STRING(MSTD_VERSION_MAJOR, MSTD_VERSION_MINOR, MSTD_VERSION_PATCH)
+/// @brief Version as major * 10000 + minor * 100 + patch.
+#define MSTD_VERSION_INT _MSTD_VERSION_TO_INT(MSTD_VERSION_MAJOR, MSTD_VERSION_MINOR, MSTD_VERSION_PATCH)
+/// @brief Same as MSTD_VERSION_STRING.
+#define MSTD_VERSION MSTD_VERSION_STRING
+#pragma endregion
 
-	#pragma region LAST_UPDATE
-	/// @brief Date of the last update (day, month, year).
-	/// @{
-	#define MSTD_LAST_UPDATE_DAY   10
-	#define MSTD_LAST_UPDATE_MONTH 12
-	#define MSTD_LAST_UPDATE_YEAR  2026
+#pragma region LAST_UPDATE
+/// @brief Date of the last update (day, month, year).
+/// @{
+#define MSTD_LAST_UPDATE_DAY   23
+#define MSTD_LAST_UPDATE_MONTH 12
+#define MSTD_LAST_UPDATE_YEAR  2026
 /// @}
 
-	#define _MSTD_LAST_UPDATE_DATE_HELPER(day, month, year)                                            \
-		_MSTD_STRINGIFY_HELPER(day) "." _MSTD_STRINGIFY_HELPER(month) "." _MSTD_STRINGIFY_HELPER(year)
+#define _MSTD_LAST_UPDATE_DATE_HELPER(day, month, year)                                            \
+	_MSTD_STRINGIFY_HELPER(day) "." _MSTD_STRINGIFY_HELPER(month) "." _MSTD_STRINGIFY_HELPER(year)
 
-	/// @brief Date of the last update as "day.month.year".
-	#define MSTD_LAST_UPDATE_DATE                                                                          \
-		_MSTD_LAST_UPDATE_DATE_HELPER(MSTD_LAST_UPDATE_DAY, MSTD_LAST_UPDATE_MONTH, MSTD_LAST_UPDATE_YEAR)
-	#pragma endregion
+/// @brief Date of the last update as "day.month.year".
+#define MSTD_LAST_UPDATE_DATE _MSTD_LAST_UPDATE_DATE_HELPER(MSTD_LAST_UPDATE_DAY, MSTD_LAST_UPDATE_MONTH, MSTD_LAST_UPDATE_YEAR)
+#pragma endregion
 
-	#pragma region VERSION_CHECKS
+#pragma region VERSION_CHECKS
 // digit separators in #if are not supported by some preprocessors (e.g. clang-scan-deps)
 // clang-format off
 	// MSVC reports 199711L in __cplusplus unless /Zc:__cplusplus is used, _MSVC_LANG is always correct
@@ -86,6 +85,42 @@
 		#define _MSTD_HAS_CXX23 1
 	#else
 		#define _MSTD_HAS_CXX23 0
+	#endif
+
+	// compilers implement C++26 gradually: every feature of it also needs its own check (__cpp_*)
+	#if _MSTD_HAS_CXX23 && _MSTD_CPLUSPLUS > 202302L
+		#define _MSTD_HAS_CXX26 1
+	#else
+		#define _MSTD_HAS_CXX26 0
+	#endif
+
+	// reflection of C++26 (GCC 16 with -std=c++26 -freflection)
+	#if _MSTD_HAS_CXX26 && defined(__cpp_impl_reflection) && defined(__cpp_lib_reflection) && \
+	  defined(__cpp_expansion_statements)
+		#define _MSTD_HAS_REFLECTION 1
+	#else
+		#define _MSTD_HAS_REFLECTION 0
+	#endif
+
+	// pack indexing Ts...[I] (C++26, GCC 15 and Clang 19), Clang also has it in older modes as an extension
+	#if _MSTD_HAS_CXX26 && defined(__cpp_pack_indexing) && __cpp_pack_indexing >= 202311L
+		#define _MSTD_HAS_PACK_INDEXING 1
+	#else
+		#define _MSTD_HAS_PACK_INDEXING 0
+	#endif
+
+	// static_assert with a message computed at compile time (C++26, GCC 14 and Clang 17)
+#if _MSTD_HAS_CXX26 && defined(__cpp_static_assert) && __cpp_static_assert >= 202306L
+#define _MSTD_HAS_STATIC_ASSERT_MESSAGE 1
+#else
+#define _MSTD_HAS_STATIC_ASSERT_MESSAGE 0
+#endif
+
+// constexpr cast from void* (C++26, GCC 14 and Clang 17)
+	#if _MSTD_HAS_CXX26 && defined(__cpp_constexpr) && __cpp_constexpr >= 202306L
+		#define _MSTD_HAS_CONSTEXPR_VOID_CAST 1
+	#else
+		#define _MSTD_HAS_CONSTEXPR_VOID_CAST 0
 	#endif
 
 	#if defined(__cpp_lib_byteswap) && __cpp_lib_byteswap >= 202110L
@@ -120,29 +155,29 @@
 	#else
 		#define _MSTD_HAS_GENERIC_UNORDERED_LOOKUP 0
 	#endif
-	// clang-format on
-	#pragma endregion
+// clang-format on
+#pragma endregion
 
-	#pragma region PRAGMA_MESSAGES
-	#define _MSTD_STRINGIZE_(S) #S
-	#define _MSTD_STRINGIZE(S)	_MSTD_STRINGIZE_(S)
+#pragma region PRAGMA_MESSAGES
+#define _MSTD_STRINGIZE_(S) #S
+#define _MSTD_STRINGIZE(S)	_MSTD_STRINGIZE_(S)
 
-	#define _MSTD_PRAGMA(PRAGMA)		  _Pragma(#PRAGMA)
-	#define _MSTD_PRAGMA_MESSAGE(MESSAGE) _MSTD_PRAGMA(message(MESSAGE))
-	#define _MSTD_MESSAGE(MESSAGE)		  _MSTD_PRAGMA_MESSAGE(__FILE__ "(" _MSTD_STRINGIZE(__LINE__) "): " MESSAGE)
+#define _MSTD_PRAGMA(PRAGMA)		  _Pragma(#PRAGMA)
+#define _MSTD_PRAGMA_MESSAGE(MESSAGE) _MSTD_PRAGMA(message(MESSAGE))
+#define _MSTD_MESSAGE(MESSAGE)		  _MSTD_PRAGMA_MESSAGE(__FILE__ "(" _MSTD_STRINGIZE(__LINE__) "): " MESSAGE)
 
-	#define _MSTD_WARNING(MESSAGE) _MSTD_MESSAGE("warning: " MESSAGE)
-	#define _MSTD_ERROR(MESSAGE)   static_assert(false, "error: " MESSAGE)
-	#pragma endregion
+#define _MSTD_WARNING(MESSAGE) _MSTD_MESSAGE("warning: " MESSAGE)
+#define _MSTD_ERROR(MESSAGE)   static_assert(false, "error: " MESSAGE)
+#pragma endregion
 
-	#pragma region PREPROCESSOR
-	// helpers for variadic macros, without __VA_OPT__ in C++17 (ISO C++17, -Wpedantic) lists are limited to 128 elements
-	// _MSTD_EXPAND rescans __VA_ARGS__ so the traditional MSVC preprocessor splits it into separate arguments
-	#define _MSTD_EXPAND(...)	  __VA_ARGS__
-	#define _MSTD_CAT(a, b)		  _MSTD_CAT_I(a, b)
-	#define _MSTD_CAT_I(a, b)	  a##b
-	#define _MSTD_FIRST(...)	  _MSTD_EXPAND(_MSTD_FIRST_I(__VA_ARGS__, ~))
-	#define _MSTD_FIRST_I(x, ...) x
+#pragma region PREPROCESSOR
+// helpers for variadic macros, without __VA_OPT__ in C++17 (ISO C++17, -Wpedantic) lists are limited to 128 elements
+// _MSTD_EXPAND rescans __VA_ARGS__ so the traditional MSVC preprocessor splits it into separate arguments
+#define _MSTD_EXPAND(...)	  __VA_ARGS__
+#define _MSTD_CAT(a, b)		  _MSTD_CAT_I(a, b)
+#define _MSTD_CAT_I(a, b)	  a##b
+#define _MSTD_FIRST(...)	  _MSTD_EXPAND(_MSTD_FIRST_I(__VA_ARGS__, ~))
+#define _MSTD_FIRST_I(x, ...) x
 // clang-format off
 	#if _MSTD_HAS_VA_OPT
 		// 1 if there is more than one argument, 0 otherwise
@@ -159,52 +194,85 @@
 		#define _MSTD_IS_MANY(...)	  _MSTD_EXPAND(_MSTD_ARG_N(__VA_ARGS__, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, ~))
 		#define _MSTD_ARG_N(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, N, ...) N
 	#endif
-	// clang-format on
-	#pragma endregion
+// clang-format on
+#pragma endregion
 
-	#pragma region CUDA
-	// functions marked with this macro are available in both host and device (CUDA/HIP) code
-	#if defined(__CUDACC__) || defined(__HIPCC__)
-		#define _MSTD_HAS_CUDA	  1
-		#define _MSTD_HOST_DEVICE __host__ __device__
-	#else
-		#define _MSTD_HAS_CUDA 0
-		#define _MSTD_HOST_DEVICE
-	#endif
+#pragma region CUDA
+// functions marked with this macro are available in both host and device (CUDA/HIP) code
+#if defined(__CUDACC__) || defined(__HIPCC__)
+#define _MSTD_HAS_CUDA	  1
+#define _MSTD_HOST_DEVICE __host__ __device__
+#else
+#define _MSTD_HAS_CUDA 0
+#define _MSTD_HOST_DEVICE
+#endif
 
-	// 1 while compiling device code (CUDA or HIP device pass), enables device intrinsics
-	#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-		#define _MSTD_DEVICE_CODE 1
-	#else
-		#define _MSTD_DEVICE_CODE 0
-	#endif
-	#pragma endregion
+// 1 while compiling device code (CUDA or HIP device pass), enables device intrinsics
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+#define _MSTD_DEVICE_CODE 1
+#else
+#define _MSTD_DEVICE_CODE 0
+#endif
+#pragma endregion
 
-	#pragma region VERSION_DEPENDENT
+#pragma region VERSION_DEPENDENT
 
-	#if _MSTD_HAS_CXX20
-		#define _MSTD_INLINE17
-		#define _MSTD_CONSTEXPR20					  constexpr
-		#define _MSTD_RETURN_VALUE_IF(condition, ...) __VA_ARGS__
-		#define _MSTD_REQUIRES(condition)			  requires (condition)
-		#define _MSTD_ENABLE_IF_TEMPLATE(class_name, condition) \
-			template<class class_name>                          \
-			requires (condition)
-	#else
-		#define _MSTD_INLINE17 inline
-		#define _MSTD_CONSTEXPR20
-		#define _MSTD_RETURN_VALUE_IF(condition, ...) typename std::enable_if_t<(condition), __VA_ARGS__>
-		#define _MSTD_REQUIRES(condition)
-		#define _MSTD_ENABLE_IF_TEMPLATE(class_name, condition)                    \
-			template<class class_name, std::enable_if_t<(condition), bool> = true>
-	#endif
+#if _MSTD_HAS_CXX20
+#define _MSTD_INLINE17
+#define _MSTD_CONSTEXPR20					  constexpr
+#define _MSTD_RETURN_VALUE_IF(condition, ...) __VA_ARGS__
+#define _MSTD_REQUIRES(condition)			  requires (condition)
+#define _MSTD_ENABLE_IF_TEMPLATE(class_name, condition) \
+	template<class class_name>                          \
+	requires (condition)
+#else
+#define _MSTD_INLINE17 inline
+#define _MSTD_CONSTEXPR20
+#define _MSTD_RETURN_VALUE_IF(condition, ...) typename std::enable_if_t<(condition), __VA_ARGS__>
+#define _MSTD_REQUIRES(condition)
+#define _MSTD_ENABLE_IF_TEMPLATE(class_name, condition) template<class class_name, std::enable_if_t<(condition), bool> = true>
+#endif
 
-	#if _MSTD_HAS_CXX23
-		#define _MSTD_CONSTEXPR23 constexpr
-	#else
-		#define _MSTD_CONSTEXPR23
-	#endif
-	#pragma endregion
+#if _MSTD_HAS_CXX23
+#define _MSTD_CONSTEXPR23 constexpr
+#else
+#define _MSTD_CONSTEXPR23
+#endif
+
+// constexpr when a pointer may be cast from void* in constant evaluation (C++26, GCC 14 and Clang 17): function_view
+// of functors and member functions in constant expressions
+#if _MSTD_HAS_CONSTEXPR_VOID_CAST
+#define _MSTD_CONSTEXPR_VOID_CAST constexpr
+#else
+#define _MSTD_CONSTEXPR_VOID_CAST
+#endif
+
+// true while a _MSTD_CONSTEXPR_VOID_CAST function is constant evaluated (always false where it is not constexpr)
+#if _MSTD_HAS_CONSTEXPR_VOID_CAST
+#define _MSTD_IS_CONSTANT_EVALUATED_VOID_CAST() std::is_constant_evaluated()
+#else
+#define _MSTD_IS_CONSTANT_EVALUATED_VOID_CAST() false
+#endif
+
+/**
+ * @brief Message of static_assert: the message computed at compile time (C++26, e.g. mstd::utils::static_message
+ * with the wrong value) or the fixed text of older standards.
+ * @param text string literal
+ */
+#if _MSTD_HAS_STATIC_ASSERT_MESSAGE
+#define _MSTD_STATIC_ASSERT_MESSAGE(text, ...) __VA_ARGS__
+#else
+#define _MSTD_STATIC_ASSERT_MESSAGE(text, ...) text
+#endif
+
+// deleted function with a reason shown by the compiler (C++26, GCC 15 and Clang 19), Clang also defines
+// __cpp_deleted_function in older modes, where the reason is a warning
+#if _MSTD_HAS_CXX26 && defined(__cpp_deleted_function)
+#define _MSTD_DELETE(reason) delete (reason)
+#else
+#define _MSTD_DELETE(reason) delete
+#endif
+#pragma endregion
 /// @}
 
 #endif

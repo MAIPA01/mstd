@@ -9,25 +9,27 @@
 
 #pragma once
 #ifndef _MSTD_ARITHMETIC_LIBS_HPP_
-	#define _MSTD_ARITHMETIC_LIBS_HPP_
+#define _MSTD_ARITHMETIC_LIBS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <algorithm>
-	#include <cmath>
-	#include <cstddef>
-	#include <cstdint>
-	#include <cstring>
-	#include <iomanip>
-	#include <limits>
-	#include <ostream>
-	#include <sstream>
-	#include <string>
-	#include <type_traits>
-	#include <utility>
+#include <mstd/static_message.hpp>
 
-	#include <fmt/format.h>
-	#if _MSTD_HAS_CXX20
-		#include <bit>
-	#endif
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <iomanip>
+#include <limits>
+#include <ostream>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+#include <fmt/format.h>
+#if _MSTD_HAS_CXX20
+#include <bit>
+#endif
 #endif

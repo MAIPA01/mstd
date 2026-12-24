@@ -5,7 +5,7 @@
 #include <sstream>
 
 namespace mstd::test {
-	TEST(ARITHMETIC_TESTS_VEC, ALL) {
+	TEST(vec, all) {
 		// default constructor
 		mstd::vec3 v3;
 		ASSERT_FLOAT_NEAR(v3.x(), 0.f);
@@ -277,7 +277,7 @@ namespace mstd::test {
 		ASSERT_FLOAT_NEAR(v3[2u], -0.5f);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, MEMORY_LAYOUT) {
+	TEST(vec, memory_layout) {
 		static_assert(sizeof(mstd::vec2) == 2 * sizeof(float));
 		static_assert(sizeof(mstd::dvec3) == 3 * sizeof(double));
 		static_assert(sizeof(mstd::ucvec4) == 4);
@@ -301,7 +301,7 @@ namespace mstd::test {
 		EXPECT_FLOAT_NEAR(v.data()[2], 3.f);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, CONSTEXPR) {
+	TEST(vec, constexpr) {
 		constexpr mstd::ivec3 a(1, 2, 3);
 		constexpr mstd::ivec3 zero;
 		static_assert(a[2] == 3 && zero[0] == 0);
@@ -314,7 +314,7 @@ namespace mstd::test {
 		SUCCEED();
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, CONVERSIONS) {
+	TEST(vec, conversions) {
 		const mstd::vec4 big(1.5f, 2.5f, 3.5f, 4.5f);
 		const mstd::ivec2 small(big);
 		EXPECT_EQ(small, mstd::ivec2(1, 2));
@@ -330,7 +330,7 @@ namespace mstd::test {
 		EXPECT_TRUE(mstd::ivec2(1, 2) != mstd::ivec3(1, 2, 0));
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, INTEGER_OPERATIONS) {
+	TEST(vec, integer_operations) {
 		mstd::ivec3 v(7, -7, 9);
 		EXPECT_EQ(v.modded(4), mstd::ivec3(3, -3, 1));
 		EXPECT_EQ(v / 2, mstd::ivec3(3, -3, 4));
@@ -343,7 +343,7 @@ namespace mstd::test {
 		EXPECT_EQ(v, mstd::ivec3(7, -7, 9));
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, FREE_FUNCTIONS) {
+	TEST(vec, free_functions) {
 		const mstd::vec3 a(1.f, 0.f, 0.f);
 		const mstd::vec3 b(0.f, 2.f, 0.f);
 		EXPECT_FLOAT_NEAR(mstd::length(b), 2.f);
@@ -365,7 +365,7 @@ namespace mstd::test {
 		EXPECT_TRUE(mstd::vec3(0.f, 0.f, 1.f).is_normalized());
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, ROTATION_MATCHES_MATRIX) {
+	TEST(vec, rotation_matches_matrix) {
 		const mstd::vec3 axis(1.f, 2.f, 3.f);
 		const mstd::vec3 point(4.f, -5.f, 6.f);
 		const mstd::vec3 rotated  = point.rotated(axis, 0.7f);
@@ -374,13 +374,13 @@ namespace mstd::test {
 		EXPECT_NEAR(rotated.length(), point.length(), 1e-4f);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, STREAM) {
+	TEST(vec, stream) {
 		std::ostringstream oss;
 		oss << mstd::ivec3(1, 2, 3);
 		EXPECT_EQ(oss.str(), "[1, 2, 3]");
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, SIZE_NAMES) {
+	TEST(vec, size_names) {
 		ivec3 size(1, 2, 3);
 		EXPECT_EQ(size.width(), size.x());
 		EXPECT_EQ(size.height(), size.y());
@@ -391,12 +391,12 @@ namespace mstd::test {
 		size.depth()  = 6;
 		EXPECT_EQ(size, ivec3(4, 5, 6));
 
-		const ivec2 constSize(7, 8);
-		EXPECT_EQ(constSize.width(), 7);
-		EXPECT_EQ(constSize.height(), 8);
+		const ivec2 const_size(7, 8);
+		EXPECT_EQ(const_size.width(), 7);
+		EXPECT_EQ(const_size.height(), 8);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, TEXTURE_COORDINATE_NAMES) {
+	TEST(vec, texture_coordinate_names) {
 		ivec4 coords(1, 2, 3, 4);
 		EXPECT_EQ(coords.s(), 1);
 		EXPECT_EQ(coords.t(), 2);
@@ -415,7 +415,7 @@ namespace mstd::test {
 		EXPECT_EQ((uv.swizzle<'v', 'u'>()), ivec2(6, 3));
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, STRUCTURED_BINDINGS) {
+	TEST(vec, structured_bindings) {
 		static_assert(std::tuple_size_v<ivec3> == 3);
 		static_assert(std::is_same_v<std::tuple_element_t<1, vec2>, float>);
 
@@ -435,7 +435,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<decltype(std::move(v).get<0>()), int&&>);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, SWIZZLE) {
+	TEST(vec, swizzle) {
 		constexpr ivec4 v(1, 2, 3, 4);
 		static_assert(v.swizzle<'w', 'x'>()[0] == 4 && v.swizzle<'w', 'x'>()[1] == 1); // constexpr
 		EXPECT_EQ((v.swizzle<'z', 'y', 'x'>()), ivec3(3, 2, 1));
@@ -450,5 +450,18 @@ namespace mstd::test {
 		EXPECT_EQ(w, ivec4(9, 2, 3, 8));
 		EXPECT_EQ(w.set_swizzle<2>(ivec1(7)), ivec4(9, 2, 7, 8));
 		EXPECT_EQ((w.set_swizzle<'b', 'r', 'g'>(ivec3(5, 6, 7))), ivec4(6, 7, 5, 8));
+	}
+
+	TEST(vec, zero_vectors) {
+		const vec3 zero;
+		const vec3 x(1.f, 0.f, 0.f);
+		EXPECT_FLOAT_NEAR(x.angle_between(zero), 0.f);
+		EXPECT_FLOAT_NEAR(x.angle_between(vec3(0.f, 2.f, 0.f)), pi_v<float> / 2.f);
+
+		vec3 divided(2.f, 4.f, 6.f);
+		divided /= zero; // leaves the vector unchanged
+		EXPECT_EQ(divided, vec3(2.f, 4.f, 6.f));
+		divided /= vec3(2.f, 4.f, 6.f);
+		EXPECT_EQ(divided, vec3(1.f, 1.f, 1.f));
 	}
 } // namespace mstd::test

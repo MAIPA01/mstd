@@ -3,19 +3,19 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(StringConcatTest, ConcatToExistingString) {
+	TEST(string_concat, concat_to_existing_string) {
 		std::string base = "Start: ";
 		concat_to(base, std::string("Hello"), " ", 'A', "!");
 
 		EXPECT_EQ(base, "Start: Hello A!");
 	}
 
-	TEST(StringConcatTest, ConcatNewString) {
+	TEST(string_concat, concat_new_string) {
 		std::string result = concat("C++", " ", "Fold", " ", "Expressions");
 		EXPECT_EQ(result, "C++ Fold Expressions");
 	}
 
-	TEST(StringConcatTest, ConcatEfficiency) {
+	TEST(string_concat, concat_efficiency) {
 		std::string out;
 		const char* part = "MeasureMe";
 
@@ -25,7 +25,7 @@ namespace mstd::test {
 		EXPECT_GE(out.capacity(), 27);
 	}
 
-	TEST(StringConcatTest, MixedTypes) {
+	TEST(string_concat, mixed_types) {
 		char arr[]		   = "Array";
 		const char* ptr	   = "Pointer";
 		std::string str	   = "StdString";

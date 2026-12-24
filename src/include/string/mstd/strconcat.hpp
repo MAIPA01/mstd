@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_STRCONCAT_HPP_
-	#define _MSTD_STRCONCAT_HPP_
+#define _MSTD_STRCONCAT_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/string_types.hpp>
+#include <mstd/string_types.hpp>
 
 /**
  * @defgroup mstd_string_strconcat strconcat

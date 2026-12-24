@@ -12,11 +12,11 @@
 
 #pragma once
 #ifndef _MSTD_QUAT_HPP_
-	#define _MSTD_QUAT_HPP_
+#define _MSTD_QUAT_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/vec.hpp>
+#include <mstd/vec.hpp>
 
 /**
  * @defgroup mstd_arithmetic_quat quat
@@ -25,15 +25,15 @@
  * @{
  */
 namespace mstd {
-	/**
-	 * @brief Quaternion s + v (scalar and vector part), usable in CUDA/HIP device code.
-	 * @tparam T type of values
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Quaternion s + v (scalar and vector part), usable in CUDA/HIP device code.
+ * @tparam T type of values
+ */
+#if _MSTD_HAS_CXX20
 	template<arithmetic T>
-	#else
+#else
 	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool> >
-	#endif
+#endif
 	class alignas(utils::vec_alignment<4, T>) quat {
 	public:
 		/// @brief Type of values.
@@ -46,42 +46,42 @@ namespace mstd {
 		/// @brief Vector part.
 		vec_type v;
 
-	#pragma region CONSTRUCTORS
+#pragma region CONSTRUCTORS
 		/// @brief Zero quaternion.
 		constexpr quat() noexcept = default;
 
 		/// @brief Quaternion from scalar and vector part.
-		_MSTD_HOST_DEVICE constexpr quat(const T& scalarPart, const vec_type& vectorPart) noexcept
-			: s(scalarPart), v(vectorPart) {}
+		_MSTD_HOST_DEVICE constexpr quat(const T& scalar_part, const vec_type& vector_part) noexcept
+			: s(scalar_part), v(vector_part) {}
 
 		/// @brief Quaternion from scalar part and vector components.
-		_MSTD_HOST_DEVICE constexpr quat(const T& scalarPart, const T& x, const T& y, const T& z) noexcept
-			: s(scalarPart), v(x, y, z) {}
+		_MSTD_HOST_DEVICE constexpr quat(const T& scalar_part, const T& x, const T& y, const T& z) noexcept
+			: s(scalar_part), v(x, y, z) {}
 
 		/// @brief Quaternion converted from other value type.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<arithmetic OT>
 		requires (!std::is_same_v<OT, T>)
-	#else
+#else
 		template<class OT, std::enable_if_t<(std::is_arithmetic_v<OT> && !std::is_same_v<OT, T>), bool> = true>
-	#endif
+#endif
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat(const quat<OT>& other) noexcept : s(static_cast<T>(other.s)), v(other.v) {
 		}
 
-	#pragma endregion // CONSTRUCTORS
+#pragma endregion // CONSTRUCTORS
 
-	#pragma region PREDEFINED_QUATERNIONS
+#pragma region PREDEFINED_QUATERNIONS
 
 		/// @brief Rotation around the axis by radians.
 		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 quat rotation(const vec_type& axis, const T& radians) noexcept {
-			const auto [sinA, cosA] = utils::sin_cos(radians / T(2));
-			quat q(cosA, axis.normalized() * sinA);
+			const auto [sin_a, cos_a] = utils::sin_cos(radians / T(2));
+			quat q(cos_a, axis.normalized() * sin_a);
 			return q.magnitude() != T(0) ? q.normalize() : q;
 		}
 
 		/// @brief Rotation from Euler angles in degrees (see from_radians()).
-		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 quat from_euler_angles(const vec_type& eulerAngles) noexcept {
-			return from_radians(vec_type(deg_to_rad(eulerAngles[0]), deg_to_rad(eulerAngles[1]), deg_to_rad(eulerAngles[2])));
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 quat from_euler_angles(const vec_type& euler_angles) noexcept {
+			return from_radians(vec_type(deg_to_rad(euler_angles[0]), deg_to_rad(euler_angles[1]), deg_to_rad(euler_angles[2])));
 		}
 
 		/// @brief Rotation from Euler angles in radians (ZYX convention).
@@ -91,9 +91,9 @@ namespace mstd {
 			return q.magnitude() != T(0) ? q.normalize() : q;
 		}
 
-	#pragma endregion // PREDEFINED_QUATERNIONS
+#pragma endregion // PREDEFINED_QUATERNIONS
 
-	#pragma region QUATERNION_OPERATIONS
+#pragma region QUATERNION_OPERATIONS
 
 		/// @brief Length of the quaternion.
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T magnitude() const noexcept {
@@ -102,9 +102,9 @@ namespace mstd {
 
 		/// @brief Scales the quaternion to length one.
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& normalize() noexcept {
-	#if _MSTD_DEVICE_CODE
+#if _MSTD_DEVICE_CODE
 				if constexpr (std::is_floating_point_v<T>) { return *this *= utils::rsqrt(scalar(*this)); }
-	#endif
+#endif
 			return *this /= magnitude();
 		}
 
@@ -128,22 +128,22 @@ namespace mstd {
 
 		/// @brief Euler angles (roll, pitch, yaw) in radians.
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec_type to_radians() const noexcept {
-			const quat q	 = magnitude() != T(0) ? normalized() : *this;
+			const quat q	  = magnitude() != T(0) ? normalized() : *this;
 
 			// roll (x-axis rotation)
-			const T sinxCosp = T(2) * ((q.s * q.v[0]) + (q.v[1] * q.v[2]));
-			const T cosxCosp = T(1) - (T(2) * ((q.v[0] * q.v[0]) + (q.v[1] * q.v[1])));
+			const T sinx_cosp = T(2) * ((q.s * q.v[0]) + (q.v[1] * q.v[2]));
+			const T cosx_cosp = T(1) - (T(2) * ((q.v[0] * q.v[0]) + (q.v[1] * q.v[1])));
 
 			// pitch (y-axis rotation)
-			const T sinp	 = T(2) * ((q.s * q.v[1]) - (q.v[0] * q.v[2]));
+			const T sinp	  = T(2) * ((q.s * q.v[1]) - (q.v[0] * q.v[2]));
 
 			// yaw (z-axis rotation)
-			const T sinzCosp = T(2) * ((q.s * q.v[2]) + (q.v[0] * q.v[1]));
-			const T coszCosp = T(1) - (T(2) * ((q.v[1] * q.v[1]) + (q.v[2] * q.v[2])));
+			const T sinz_cosp = T(2) * ((q.s * q.v[2]) + (q.v[0] * q.v[1]));
+			const T cosz_cosp = T(1) - (T(2) * ((q.v[1] * q.v[1]) + (q.v[2] * q.v[2])));
 
-			return vec_type(static_cast<T>(std::atan2(sinxCosp, cosxCosp)),
+			return vec_type(static_cast<T>(std::atan2(sinx_cosp, cosx_cosp)),
 			  static_cast<T>((T(2) * std::atan2(std::sqrt(T(1) + sinp), std::sqrt(T(1) - sinp))) - (pi_v<T> / T(2))),
-			  static_cast<T>(std::atan2(sinzCosp, coszCosp)));
+			  static_cast<T>(std::atan2(sinz_cosp, cosz_cosp)));
 		}
 
 		/// @brief Euler angles (roll, pitch, yaw) in degrees.
@@ -157,9 +157,9 @@ namespace mstd {
 			return (s * other.s) + v.dot(other.v);
 		}
 
-	#pragma endregion // QUATERNION_OPERATIONS
+#pragma endregion // QUATERNION_OPERATIONS
 
-	#pragma region OPERATORS
+#pragma region OPERATORS
 
 		/// @brief Adds a quaternion.
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator+=(const quat& other) noexcept {
@@ -177,9 +177,9 @@ namespace mstd {
 
 		/// @brief Multiplies by a quaternion (Hamilton product).
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& operator*=(const quat& other) noexcept {
-			const T scalarPart = (s * other.s) - v.dot(other.v);
-			v				   = (other.v * s) + (v * other.s) + v.cross(other.v);
-			s				   = scalarPart;
+			const T scalar_part = (s * other.s) - v.dot(other.v);
+			v					= (other.v * s) + (v * other.s) + v.cross(other.v);
+			s					= scalar_part;
 			return *this;
 		}
 
@@ -301,7 +301,7 @@ namespace mstd {
 			return str << "(" << std::to_string(quaternion.s) << ", " << quaternion.v << ")";
 		}
 
-	#pragma endregion // OPERATORS
+#pragma endregion // OPERATORS
 	};
 
 	/// @brief Loads a quaternion through the read-only data cache in device code (see mstd::ldg).
@@ -313,8 +313,8 @@ namespace mstd {
 
 /// @}
 
-	// in a module purview (see the .mpp files) they are defined by the module unit
-	#ifndef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
-		#include <mstd/quat_specializations.hpp>
-	#endif
+// in a module purview (see the .mpp files) they are defined by the module unit
+#ifndef _MSTD_SPECIALIZATIONS_IN_MODULE_PURVIEW
+#include <mstd/quat_specializations.hpp>
+#endif
 #endif

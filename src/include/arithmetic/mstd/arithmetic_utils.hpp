@@ -9,10 +9,10 @@
 
 #pragma once
 #ifndef _MSTD_ARITHMETIC_UTILS_HPP_
-	#define _MSTD_ARITHMETIC_UTILS_HPP_
+#define _MSTD_ARITHMETIC_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/arithmetic_libs.hpp>
+#include <mstd/arithmetic_libs.hpp>
 
 #endif

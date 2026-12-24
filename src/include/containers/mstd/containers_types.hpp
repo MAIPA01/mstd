@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_CONTAINERS_TYPES_HPP_
-	#define _MSTD_CONTAINERS_TYPES_HPP_
+#define _MSTD_CONTAINERS_TYPES_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/containers_utils.hpp>
+#include <mstd/containers_utils.hpp>
 
 /**
  * @defgroup mstd_containers_types containers_types

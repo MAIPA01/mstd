@@ -9,13 +9,13 @@
 
 #pragma once
 #ifndef _MSTD_EVENT_HANDLER_HPP_
-	#define _MSTD_EVENT_HANDLER_HPP_
+#define _MSTD_EVENT_HANDLER_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/events_types.hpp>
-	#include <mstd/functions.hpp>
-	#include <mstd/stable_vector.hpp>
+#include <mstd/events_types.hpp>
+#include <mstd/functions.hpp>
+#include <mstd/stable_vector.hpp>
 
 /**
  * @defgroup mstd_events_event_handler event_handler
@@ -67,9 +67,9 @@ namespace mstd {
 		}
 
 		/// @brief Removes the callback with the id, returns false if there was none.
-		_MSTD_CONSTEXPR20 bool remove_callback(const id_type callbackId) {
-				if (!_events.has_value(callbackId)) { return false; }
-			_events.erase(callbackId);
+		_MSTD_CONSTEXPR20 bool remove_callback(const id_type callback_id) {
+				if (!_events.has_value(callback_id)) { return false; }
+			_events.erase(callback_id);
 			return true;
 		}
 
@@ -81,12 +81,12 @@ namespace mstd {
 		 *
 		 * Callbacks may remove themselves, every callback except the last one gets its own copy of copyable arguments.
 		 */
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<class... InvokeArgs>
 		requires (std::is_invocable_v<event_type, InvokeArgs...>)
-	#else
+#else
 		template<class... InvokeArgs, std::enable_if_t<std::is_invocable_v<event_type, InvokeArgs...>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 void invoke(InvokeArgs&&... args) const {
 				if (_events.empty()) { return; }
 
@@ -106,15 +106,15 @@ namespace mstd {
 		_MSTD_CONSTEXPR20 id_type operator+=(const event_action_handler& callback) { return add_callback(callback); }
 
 		/// @brief Same as remove_callback().
-		_MSTD_CONSTEXPR20 bool operator-=(const id_type callbackId) { return remove_callback(callbackId); }
+		_MSTD_CONSTEXPR20 bool operator-=(const id_type callback_id) { return remove_callback(callback_id); }
 
 		/// @brief Same as invoke().
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<class... InvokeArgs>
 		requires (std::is_invocable_v<event_type, InvokeArgs...>)
-	#else
+#else
 		template<class... InvokeArgs, std::enable_if_t<std::is_invocable_v<event_type, InvokeArgs...>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 void operator()(InvokeArgs&&... args) const {
 			invoke(std::forward<InvokeArgs>(args)...);
 		}

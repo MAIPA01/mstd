@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_HASH_HPP_
-	#define _MSTD_HASH_HPP_
+#define _MSTD_HASH_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/types.hpp>
+#include <mstd/types.hpp>
 
 /**
  * @defgroup mstd_management_hash hash
@@ -36,24 +36,24 @@ namespace mstd {
 		[[nodiscard]] size_t operator()(const std::string_view str) const noexcept { return std::hash<std::string_view>()(str); }
 	};
 
-	/// @brief Mixes hashes of the values into hashValue (boost::hash_combine formula).
+	/// @brief Mixes hashes of the values into hash_value (boost::hash_combine formula).
 	template<class T, class... Ts>
-	void hash_append(size_t& hashValue, const T& value, const Ts&... values) {
+	void hash_append(size_t& hash_value, const T& value, const Ts&... values) {
 		static constexpr size_t left_shift	 = 6;
 		static constexpr size_t right_shift	 = 2;
 		static constexpr size_t magic_number = 0x9E37'79B9;
 
-		hashValue ^= std::hash<T>()(value) + magic_number + (hashValue << left_shift) + (hashValue >> right_shift);
+		hash_value ^= std::hash<T>()(value) + magic_number + (hash_value << left_shift) + (hash_value >> right_shift);
 
-			if constexpr (sizeof...(Ts) != 0) { hash_append(hashValue, values...); }
+			if constexpr (sizeof...(Ts) != 0) { hash_append(hash_value, values...); }
 	}
 
 	/// @brief Hash of all values.
 	template<class T0, class T1, class... Ts>
 	size_t hash_combine(const T0& value0, const T1& value1, const Ts&... values) {
-		size_t hashValue = 0;
-		hash_append(hashValue, value0, value1, values...);
-		return hashValue;
+		size_t hash_value = 0;
+		hash_append(hash_value, value0, value1, values...);
+		return hash_value;
 	}
 
 	/// @brief Mixes hashes of the range elements into seed.

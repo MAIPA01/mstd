@@ -17,7 +17,7 @@ namespace mstd::test {
 
 	// --- TESTY CPP_FUNCTIONS ---
 
-	TEST(FUNCTIONS_CoreTest, CppFunctionAliases) {
+	TEST(functions_core, cpp_function_aliases) {
 		// func_t
 		static_assert(std::is_same_v<func_t<int(double)>, std::function<int(double)>>);
 
@@ -30,7 +30,7 @@ namespace mstd::test {
 
 	// --- TESTY C_FUNCTIONS ---
 
-	TEST(FUNCTIONS_CoreTest, CFunctionAliases) {
+	TEST(functions_core, c_function_aliases) {
 		using RawFunc = c_func_t<int(double)>;
 		static_assert(std::is_same_v<RawFunc, int (*)(double)>);
 
@@ -43,7 +43,7 @@ namespace mstd::test {
 
 	// --- TESTY FUNCTIONS_CHECKS ---
 
-	TEST(FUNCTIONS_CoreTest, FunctionPredicates) {
+	TEST(functions_core, function_predicates) {
 		auto lambda			= [](int) -> void {};
 
 		using GlobalFuncPtr = decltype(&global_func);
@@ -67,7 +67,7 @@ namespace mstd::test {
 		EXPECT_FALSE(is_method_v<decltype(&global_action)>);
 	}
 
-	TEST(FUNCTIONS_UpdateTest, MemberFunctionPointers) {
+	TEST(functions_update, member_function_pointers) {
 		struct Player {
 			void jump() {}
 
@@ -84,7 +84,7 @@ namespace mstd::test {
 		EXPECT_TRUE(is_action_v<MovePtr>);
 	}
 
-	TEST(FUNCTIONS_UpdateTest, DefaultBehavior) {
+	TEST(functions_update, default_behavior) {
 		static_assert(std::is_same_v<c_method_t, void (*)()>);
 		static_assert(std::is_same_v<c_action_t<float>, void (*)(float)>);
 	}
@@ -92,7 +92,7 @@ namespace mstd::test {
 	// --- TESTY C++20 CONCEPTS ---
 
 #if _MSTD_HAS_CXX20
-	TEST(FUNCTIONS_CoreTest, ConceptsCheck) {
+	TEST(functions_core, concepts_check) {
 		static_assert(func<int (*)(char)>);
 		static_assert(action<void (*)(int)>);
 		static_assert(method<void (*)()>);

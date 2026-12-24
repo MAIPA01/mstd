@@ -9,12 +9,12 @@
 
 #pragma once
 #ifndef _MSTD_STRTONUM_HPP_
-	#define _MSTD_STRTONUM_HPP_
+#define _MSTD_STRTONUM_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/overflow_operations.hpp>
-	#include <mstd/string_types.hpp>
+#include <mstd/overflow_operations.hpp>
+#include <mstd/string_types.hpp>
 
 /**
  * @defgroup mstd_string_strtonum strtonum
@@ -73,92 +73,92 @@ namespace mstd {
 		}
 	} // namespace utils
 
-	/**
-	 * @brief Parses a hexadecimal number "0x...".
-	 * @param hexStr parsed string
-	 * @param num result, changed only on success
-	 * @return true if the whole string is a valid number which fits into N
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Parses a hexadecimal number "0x...".
+ * @param hex_str parsed string
+ * @param num result, changed only on success
+ * @return true if the whole string is a valid number which fits into N
+ */
+#if _MSTD_HAS_CXX20
 	template<integral N>
-	#else
+#else
 	template<class N, std::enable_if_t<std::is_integral_v<N>, bool> = true>
-	#endif
-	_MSTD_CONSTEXPR20 bool strxtonum(const std::string_view hexStr, N& num) noexcept {
-		return utils::parse_prefixed(hexStr, 'x', 16u, num);
+#endif
+	_MSTD_CONSTEXPR20 bool strxtonum(const std::string_view hex_str, N& num) noexcept {
+		return utils::parse_prefixed(hex_str, 'x', 16u, num);
 	}
 
-	/**
-	 * @brief Parses an octal number "0c...".
-	 * @param octStr parsed string
-	 * @param num result, changed only on success
-	 * @return true if the whole string is a valid number which fits into N
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Parses an octal number "0c...".
+ * @param oct_str parsed string
+ * @param num result, changed only on success
+ * @return true if the whole string is a valid number which fits into N
+ */
+#if _MSTD_HAS_CXX20
 	template<integral N>
-	#else
+#else
 	template<class N, std::enable_if_t<std::is_integral_v<N>, bool> = true>
-	#endif
-	_MSTD_CONSTEXPR20 bool strctonum(const std::string_view octStr, N& num) noexcept {
-		return utils::parse_prefixed(octStr, 'c', 8u, num);
+#endif
+	_MSTD_CONSTEXPR20 bool strctonum(const std::string_view oct_str, N& num) noexcept {
+		return utils::parse_prefixed(oct_str, 'c', 8u, num);
 	}
 
-	/**
-	 * @brief Parses a binary number "0b...".
-	 * @param binStr parsed string
-	 * @param num result, changed only on success
-	 * @return true if the whole string is a valid number which fits into N
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Parses a binary number "0b...".
+ * @param bin_str parsed string
+ * @param num result, changed only on success
+ * @return true if the whole string is a valid number which fits into N
+ */
+#if _MSTD_HAS_CXX20
 	template<integral N>
-	#else
+#else
 	template<class N, std::enable_if_t<std::is_integral_v<N>, bool> = true>
-	#endif
-	_MSTD_CONSTEXPR20 bool strbtonum(const std::string_view binStr, N& num) noexcept {
-		return utils::parse_prefixed(binStr, 'b', 2u, num);
+#endif
+	_MSTD_CONSTEXPR20 bool strbtonum(const std::string_view bin_str, N& num) noexcept {
+		return utils::parse_prefixed(bin_str, 'b', 2u, num);
 	}
 
-	/**
-	 * @brief Parses a signed integer: ("+"|"-")* digits, 0x..., 0c... or 0b...
-	 * @param str parsed string
-	 * @param num result, changed only on success
-	 * @return true if the whole string is a valid number which fits into N
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Parses a signed integer: ("+"|"-")* digits, 0x..., 0c... or 0b...
+ * @param str parsed string
+ * @param num result, changed only on success
+ * @return true if the whole string is a valid number which fits into N
+ */
+#if _MSTD_HAS_CXX20
 	template<signed_integral N>
-	#else
+#else
 	template<class N, std::enable_if_t<mstd::is_signed_integral_v<N>, bool> = true>
-	#endif
+#endif
 	_MSTD_CONSTEXPR20 bool strtonum(const std::string_view str, N& num) noexcept {
 		return utils::parse_integer(str, num);
 	}
 
-	/**
-	 * @brief Parses an unsigned integer: "+"* digits, 0x..., 0c... or 0b...
-	 * @param str parsed string
-	 * @param num result, changed only on success
-	 * @return true if the whole string is a valid number which fits into N
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Parses an unsigned integer: "+"* digits, 0x..., 0c... or 0b...
+ * @param str parsed string
+ * @param num result, changed only on success
+ * @return true if the whole string is a valid number which fits into N
+ */
+#if _MSTD_HAS_CXX20
 	template<unsigned_integral N>
-	#else
+#else
 	template<class N, std::enable_if_t<mstd::is_unsigned_integral_v<N>, bool> = true>
-	#endif
+#endif
 	_MSTD_CONSTEXPR20 bool strtounum(const std::string_view str, N& num) noexcept {
 		return utils::parse_integer(str, num);
 	}
 
-	/**
-	 * @brief Parses a floating point number: ("+"|"-")* digits[.digits] or .digits.
-	 * @param str parsed string
-	 * @param num result, changed only on success
-	 * @return true if the whole string is a valid number which fits into N
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Parses a floating point number: ("+"|"-")* digits[.digits] or .digits.
+ * @param str parsed string
+ * @param num result, changed only on success
+ * @return true if the whole string is a valid number which fits into N
+ */
+#if _MSTD_HAS_CXX20
 	template<floating_point N>
-	#else
+#else
 	template<class N, std::enable_if_t<std::is_floating_point_v<N>, bool> = true>
-	#endif
+#endif
 	_MSTD_CONSTEXPR20 bool strtofp(const std::string_view str, N& num) noexcept {
 		size_t i	  = 0;
 		bool negative = false;

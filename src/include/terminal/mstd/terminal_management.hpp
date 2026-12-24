@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_TERMINAL_MANAGEMENT_HPP_
-	#define _MSTD_TERMINAL_MANAGEMENT_HPP_
+#define _MSTD_TERMINAL_MANAGEMENT_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/terminal_types.hpp>
+#include <mstd/terminal_types.hpp>
 
 /**
  * @defgroup mstd_terminal_management terminal_management
@@ -26,28 +26,28 @@ namespace mstd {
 	inline void get_terminal_size(int& width, int& height) {
 		width  = 0;
 		height = 0;
-	#ifdef _WIN32
+#ifdef _WIN32
 		CONSOLE_SCREEN_BUFFER_INFO csbi {};
 			if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi) != 0) {
 				width  = csbi.srWindow.Right - csbi.srWindow.Left + 1;
 				height = csbi.srWindow.Bottom - csbi.srWindow.Top + 1;
 			}
-	#elif defined(__unix__) || defined(__APPLE__)
+#elif defined(__unix__) || defined(__APPLE__)
 		winsize w {};
 			if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == 0) {
 				width  = static_cast<int>(w.ws_col);
 				height = static_cast<int>(w.ws_row);
 			}
-	#endif
+#endif
 	}
 
 	/// @brief Clears the terminal screen and scrollback.
 	inline void clear_terminal() {
-	#ifdef _WIN32
+#ifdef _WIN32
 		std::ignore = std::system("cls"); // Windows: clears screen and history
-	#else
+#else
 		std::cout << "\033[2J\033[3J\033[H" << std::flush; // ANSI: clears screen, scrollback and moves cursor home
-	#endif
+#endif
 	}
 } // namespace mstd
 

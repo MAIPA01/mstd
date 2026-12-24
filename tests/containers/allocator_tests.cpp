@@ -48,7 +48,7 @@ namespace mstd::test {
 	static_assert(std::is_same_v<bimap<int, float>::allocator_type, std::allocator<std::pair<int, float>>>);
 	static_assert(std::is_same_v<unordered_bimap<int, float>::size_type, size_t>);
 
-	TEST(ContainersAllocatorTest, OrderedSet) {
+	TEST(containers_allocator, ordered_set) {
 		size_t count = 0;
 		const counting_allocator<int> alloc(&count);
 		ordered_set<int, std::hash<int>, std::equal_to<>, counting_allocator<int>> set({ 1, 2, 3 }, alloc);
@@ -61,7 +61,7 @@ namespace mstd::test {
 		EXPECT_EQ(copy.get_allocator(), alloc);
 	}
 
-	TEST(ContainersAllocatorTest, OrderedMap) {
+	TEST(containers_allocator, ordered_map) {
 		size_t count = 0;
 		const pair_allocator alloc(&count);
 		ordered_map<int, std::string, std::hash<int>, std::equal_to<>, pair_allocator> map(alloc);
@@ -75,7 +75,7 @@ namespace mstd::test {
 		EXPECT_EQ(moved.at(2), "two");
 	}
 
-	TEST(ContainersAllocatorTest, StableVector) {
+	TEST(containers_allocator, stable_vector) {
 		size_t count = 0;
 		const counting_allocator<int> alloc(&count);
 		stable_vector<int, counting_allocator<int>> vec(3, 7, alloc);
@@ -85,7 +85,7 @@ namespace mstd::test {
 		EXPECT_EQ(vec[2], 7);
 	}
 
-	TEST(ContainersAllocatorTest, Bimaps) {
+	TEST(containers_allocator, bimaps) {
 		size_t count = 0;
 		const pair_allocator alloc(&count);
 
@@ -111,7 +111,7 @@ namespace mstd::test {
 	}
 
 	// keys and values of different types use their own hashes and comparisons
-	TEST(ContainersAllocatorTest, BimapDifferentTypes) {
+	TEST(containers_allocator, bimap_different_types) {
 		unordered_bimap<std::string, int> hashed = {
 			{ "one", 1 },
 			 { "two", 2 }

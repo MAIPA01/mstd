@@ -8,9 +8,9 @@
  */
 #pragma once
 #ifndef _MSTD_MSTD_HPP_
-	#define _MSTD_MSTD_HPP_
+#define _MSTD_MSTD_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd mstd
@@ -24,10 +24,10 @@
  */
 
 /// @brief Maipa's Standard Library.
-namespace mstd {
-	/// @brief Implementation details.
-	namespace utils {}
-} // namespace mstd
+namespace mstd {}
+
+/// @brief Implementation details.
+namespace mstd::utils {}
 
 // #define MSTD_DISABLE_ASSERT_ON_RELEASE	-> makes every assert in this library (void)0 on release builds
 // #define MSTD_ENABLE_FOR_EACH_MACROS		-> enables FOR_EACH macros
@@ -35,14 +35,14 @@ namespace mstd {
 // #define MSTD_ENABLE_CLONE_FUNC_MACROS	-> enables CLONE_FUNC macros
 // #define MSTD_ENABLE_EXTRA_MACROS			-> enables external macros
 
-	#include <mstd/arithmetic.hpp>
-	#include <mstd/containers.hpp>
-	#include <mstd/events.hpp>
-	#include <mstd/functions.hpp>
-	#include <mstd/macros.hpp>
-	#include <mstd/management.hpp>
-	#include <mstd/string.hpp>
-	#include <mstd/terminal.hpp>
-	#include <mstd/utils.hpp>
+#include <mstd/arithmetic.hpp>
+#include <mstd/containers.hpp>
+#include <mstd/events.hpp>
+#include <mstd/functions.hpp>
+#include <mstd/macros.hpp>
+#include <mstd/management.hpp>
+#include <mstd/string.hpp>
+#include <mstd/terminal.hpp>
+#include <mstd/utils.hpp>
 
 #endif

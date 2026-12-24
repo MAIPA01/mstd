@@ -9,12 +9,12 @@
 
 #pragma once
 #ifndef _MSTD_FUNCTION_VIEW_HPP_
-	#define _MSTD_FUNCTION_VIEW_HPP_
+#define _MSTD_FUNCTION_VIEW_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/functions_types.hpp>
-	#include <mstd/is_same_function.hpp>
+#include <mstd/functions_types.hpp>
+#include <mstd/is_same_function.hpp>
 
 /**
  * @defgroup mstd_functions_function_view function_view
@@ -41,7 +41,7 @@ namespace mstd {
 	inline constexpr member_t<MemberFunc> member {};
 
 	namespace utils {
-	#pragma region VALIDITY_CHECKS
+#pragma region VALIDITY_CHECKS
 		/// @brief True if FreeFunc can be stored in a view of function type F.
 		template<class FreeFunc, class F, class Ret, class... Args>
 		inline constexpr bool is_valid_free_function_v =
@@ -62,7 +62,7 @@ namespace mstd {
 		  (!is_noexcept_function_v<F> || (is_noexcept_function_v<F> && is_noexcept_function_v<Functor>)) &&
 		  (!IsConst || (IsConst && is_const_function_v<Functor>));
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		/// @brief Concepts of the validity checks above (C++20).
 		/// @{
 		template<class FreeFunc, class F, class Ret, class... Args>
@@ -73,16 +73,16 @@ namespace mstd {
 
 		template<class Functor, bool IsConst, class F, class Ret, class... Args>
 		concept valid_functor = is_valid_functor_v<Functor, IsConst, F, Ret, Args...>;
-			/// @}
-	#endif
-	#pragma endregion
+		/// @}
+#endif
+#pragma endregion
 
 		/// @brief Storage of a free function pointer or the address of a functor or parent object.
 		union function_storage {
 			/// @brief Address of a functor or of the parent object of a member function.
-			void* objectPtr;
+			void* object_ptr;
 			/// @brief Free function pointer.
-			void (*funcPtr)();
+			void (*func_ptr)();
 		};
 
 		/// @brief Function type F with noexcept if Noexcept.
@@ -140,12 +140,12 @@ namespace mstd {
 			template<class FreeFunc>
 			static Ret _free_func_invoker(const function_storage& storage,
 			  Args... args) noexcept(is_noexcept_function_v<FreeFunc>) {
-				return std::invoke(reinterpret_cast<FreeFunc>(storage.funcPtr), std::forward<Args>(args)...);
+				return std::invoke(reinterpret_cast<FreeFunc>(storage.func_ptr), std::forward<Args>(args)...);
 			}
 
 			/// @brief Calls FreeFunc known at compile time.
 			template<auto FreeFunc>
-			static Ret _constant_func_invoker(const function_storage&,
+			_MSTD_CONSTEXPR_VOID_CAST static Ret _constant_func_invoker(const function_storage&,
 			  Args... args) noexcept(is_noexcept_function_v<decltype(FreeFunc)>) {
 				return std::invoke(FreeFunc, std::forward<Args>(args)...);
 			}
@@ -153,16 +153,17 @@ namespace mstd {
 			/// @brief Calls MemberFunc on the stored parent (known at compile time, so it can be inlined and compilers see
 			/// that it is not virtual).
 			template<auto MemberFunc>
-			static Ret _member_func_invoker(const function_storage& storage,
+			_MSTD_CONSTEXPR_VOID_CAST static Ret _member_func_invoker(const function_storage& storage,
 			  Args... args) noexcept(is_noexcept_function_v<decltype(MemberFunc)>) {
-				return std::invoke(MemberFunc, static_cast<member_parent_t<MemberFunc>*>(storage.objectPtr),
+				return std::invoke(MemberFunc, static_cast<member_parent_t<MemberFunc>*>(storage.object_ptr),
 				  std::forward<Args>(args)...);
 			}
 
 			/// @brief Calls the stored functor.
 			template<class Functor>
-			static Ret _functor_invoker(const function_storage& storage, Args... args) noexcept(is_noexcept_function_v<Functor>) {
-				return std::invoke(*static_cast<Functor*>(storage.objectPtr), std::forward<Args>(args)...);
+			_MSTD_CONSTEXPR_VOID_CAST static Ret _functor_invoker(const function_storage& storage,
+			  Args... args) noexcept(is_noexcept_function_v<Functor>) {
+				return std::invoke(*static_cast<Functor*>(storage.object_ptr), std::forward<Args>(args)...);
 			}
 
 			/// @brief Type of invoker functions.
@@ -175,23 +176,23 @@ namespace mstd {
 
 			/// @brief Stores the free function pointer (an empty view for nullptr, like std::function).
 			template<class FreeFunc>
-			void _set_free_function(const FreeFunc freeFunc) noexcept {
+			void _set_free_function(const FreeFunc free_func) noexcept {
 				_storage = {};
-					if (freeFunc == nullptr) {
+					if (free_func == nullptr) {
 						_invoker = nullptr;
 						return;
 					}
-				_storage.funcPtr = reinterpret_cast<void (*)()>(freeFunc);
-				_invoker		 = &_free_func_invoker<FreeFunc>;
+				_storage.func_ptr = reinterpret_cast<void (*)()>(free_func);
+				_invoker		  = &_free_func_invoker<FreeFunc>;
 			}
 
 			/// @brief Stores the functor (const for a const signature).
 			template<class Functor>
-			void _set_functor(Functor& functor) noexcept {
-				using stored_type  = std::conditional_t<_is_const, const Functor, Functor>;
-				_storage		   = {};
-				_storage.objectPtr = const_cast<void*>(static_cast<const void*>(std::addressof(functor)));
-				_invoker		   = &_functor_invoker<stored_type>;
+			_MSTD_CONSTEXPR_VOID_CAST void _set_functor(Functor& functor) noexcept {
+				using stored_type	= std::conditional_t<_is_const, const Functor, Functor>;
+				_storage			= {};
+				_storage.object_ptr = const_cast<void*>(static_cast<const void*>(std::addressof(functor)));
+				_invoker			= &_functor_invoker<stored_type>;
 			}
 
 		public:
@@ -199,20 +200,20 @@ namespace mstd {
 			base_function_view() noexcept = default;
 
 			/// @brief Empty view.
-			base_function_view(std::nullptr_t) noexcept : base_function_view() {}
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(std::nullptr_t) noexcept : base_function_view() {}
 
 			/// @brief Copy constructor.
 			base_function_view(const base_function_view& other) noexcept = default;
 
 			/// @brief Move constructor, other becomes empty.
-			base_function_view(base_function_view&& other) noexcept
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(base_function_view&& other) noexcept
 				: _storage(std::exchange(other._storage, {})), _invoker(std::exchange(other._invoker, nullptr)) {}
 
 			/// @brief Destructor.
 			~base_function_view() noexcept = default;
 
 			/// @brief Empties the view.
-			base_function_view& operator=(std::nullptr_t) noexcept {
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(std::nullptr_t) noexcept {
 				reset();
 				return *this;
 			}
@@ -221,202 +222,213 @@ namespace mstd {
 			base_function_view& operator=(const base_function_view& other) noexcept = default;
 
 			/// @brief Move assignment, other becomes empty.
-			base_function_view& operator=(base_function_view&& other) noexcept {
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(base_function_view&& other) noexcept {
 				_storage = std::exchange(other._storage, {});
 				_invoker = std::exchange(other._invoker, nullptr);
 				return *this;
 			}
 
-	#pragma region FREE_FUNCTIONS
+#pragma region FREE_FUNCTIONS
 			/// @brief View of a free function (pointer or reference), empty for a null pointer.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class FreeFunc>
 			requires (is_valid_free_function_v<std::decay_t<FreeFunc>>)
-	#else
+#else
 			template<class FreeFunc, std::enable_if_t<is_valid_free_function_v<std::decay_t<FreeFunc>>, bool> = true>
-	#endif
-			base_function_view(FreeFunc&& freeFunc) noexcept {
-				_set_free_function<std::decay_t<FreeFunc>>(freeFunc);
+#endif
+			base_function_view(FreeFunc&& free_func) noexcept {
+				_set_free_function<std::decay_t<FreeFunc>>(free_func);
 			}
 
 			/// @brief View of FreeFunc known at compile time.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<auto FreeFunc>
 			requires (is_valid_free_function_v<decltype(FreeFunc)>)
-	#else
+#else
 			template<auto FreeFunc, std::enable_if_t<is_valid_free_function_v<decltype(FreeFunc)>, bool> = true>
-	#endif
-			base_function_view(member_t<FreeFunc>) noexcept : _invoker(&_constant_func_invoker<FreeFunc>) {
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(member_t<FreeFunc>) noexcept
+				: _invoker(&_constant_func_invoker<FreeFunc>) {
 				static_assert(FreeFunc != nullptr, "function_view: null function");
-				_storage.funcPtr = reinterpret_cast<void (*)()>(FreeFunc);
+				// the invoker knows the function, the pointer tells apart functions merged by the linker (operator==), a
+				// reinterpret_cast is not allowed in constant evaluation
+					if (!_MSTD_IS_CONSTANT_EVALUATED_VOID_CAST()) { _storage.func_ptr = reinterpret_cast<void (*)()>(FreeFunc); }
 			}
 
 			/// @brief Stores a free function (pointer or reference), empties the view for a null pointer.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class FreeFunc>
 			requires (is_valid_free_function_v<std::decay_t<FreeFunc>>)
-	#else
+#else
 			template<class FreeFunc, std::enable_if_t<is_valid_free_function_v<std::decay_t<FreeFunc>>, bool> = true>
-	#endif
-			base_function_view& operator=(FreeFunc&& freeFunc) noexcept {
-				_set_free_function<std::decay_t<FreeFunc>>(freeFunc);
+#endif
+			base_function_view& operator=(FreeFunc&& free_func) noexcept {
+				_set_free_function<std::decay_t<FreeFunc>>(free_func);
 				return *this;
 			}
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region MEMBER_FUNCTIONS
+#pragma region MEMBER_FUNCTIONS
 			/// @brief View of MemberFunc called on parent (const for a const member function), parent must not be null.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<auto MemberFunc>
 			requires (is_valid_member_function_v<decltype(MemberFunc)>)
-	#else
+#else
 			template<auto MemberFunc, std::enable_if_t<is_valid_member_function_v<decltype(MemberFunc)>, bool> = true>
-	#endif
-			base_function_view(member_t<MemberFunc>, member_parent_t<MemberFunc>* parent) noexcept
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(member_t<MemberFunc>, member_parent_t<MemberFunc>* parent) noexcept
 				: _invoker(&_member_func_invoker<MemberFunc>) {
 				assert(parent != nullptr && "function_view: null parent of a member function");
-				_storage.objectPtr = const_cast<void*>(static_cast<const volatile void*>(parent));
+				_storage.object_ptr = const_cast<void*>(static_cast<const volatile void*>(parent));
 			}
 
 			/// @brief View of MemberFunc called on parent (const for a const member function).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<auto MemberFunc>
 			requires (is_valid_member_function_v<decltype(MemberFunc)>)
-	#else
+#else
 			template<auto MemberFunc, std::enable_if_t<is_valid_member_function_v<decltype(MemberFunc)>, bool> = true>
-	#endif
-			base_function_view(const member_t<MemberFunc> tag, member_parent_t<MemberFunc>& parent) noexcept
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(const member_t<MemberFunc> tag,
+			  member_parent_t<MemberFunc>& parent) noexcept
 				: base_function_view(tag, std::addressof(parent)) {
 			}
 
 			/// @brief Temporary parents are not allowed (they would dangle).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<auto MemberFunc>
 			requires (is_valid_member_function_v<decltype(MemberFunc)>)
-	#else
+#else
 			template<auto MemberFunc, std::enable_if_t<is_valid_member_function_v<decltype(MemberFunc)>, bool> = true>
-	#endif
-			base_function_view(member_t<MemberFunc>, std::remove_cv_t<member_parent_t<MemberFunc>>&& parent) = delete;
+#endif
+			base_function_view(member_t<MemberFunc>, std::remove_cv_t<member_parent_t<MemberFunc>>&& parent) = _MSTD_DELETE(
+			  "a temporary parent would dangle: pass a pointer or an lvalue"
+			);
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region FUNCTORS
+#pragma region FUNCTORS
 			/// @brief View of a functor (it has to outlive the view, a const signature calls it as const).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, false> || (_is_const && is_valid_functor_v<Functor, true>))
-	#else
+#else
 			template<class Functor,
 			  std::enable_if_t<is_valid_functor_v<Functor, false> || (_is_const && is_valid_functor_v<Functor, true>), bool> =
 				true>
-	#endif
-			base_function_view(Functor& functor) noexcept {
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(Functor& functor) noexcept {
 				_set_functor(functor);
 			}
 
 			/// @brief View of a const functor (it has to outlive the view).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, true>)
-	#else
+#else
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
-	#endif
-			base_function_view(const Functor& functor) noexcept {
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view(const Functor& functor) noexcept {
 				_set_functor(functor);
 			}
 
 			/// @brief Temporary functors are not allowed (they would dangle).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, true>)
-	#else
+#else
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
-	#endif
-			base_function_view(Functor&& functor) noexcept = delete;
+#endif
+			base_function_view(Functor&& functor) noexcept = _MSTD_DELETE("a temporary functor would dangle");
 
 			/// @brief Stores a functor (it has to outlive the view, a const signature calls it as const).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, false> || (_is_const && is_valid_functor_v<Functor, true>))
-	#else
+#else
 			template<class Functor,
 			  std::enable_if_t<is_valid_functor_v<Functor, false> || (_is_const && is_valid_functor_v<Functor, true>), bool> =
 				true>
-	#endif
-			base_function_view& operator=(Functor& functor) noexcept {
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(Functor& functor) noexcept {
 				_set_functor(functor);
 				return *this;
 			}
 
 			/// @brief Stores a const functor (it has to outlive the view).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, true>)
-	#else
+#else
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
-	#endif
-			base_function_view& operator=(const Functor& functor) noexcept {
+#endif
+			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(const Functor& functor) noexcept {
 				_set_functor(functor);
 				return *this;
 			}
 
 			/// @brief Temporary functors are not allowed (they would dangle).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, true>)
-	#else
+#else
 			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
-	#endif
-			base_function_view& operator=(Functor&& functor) noexcept = delete;
-	#pragma endregion
+#endif
+			base_function_view& operator=(Functor&& functor) noexcept = _MSTD_DELETE("a temporary functor would dangle");
+#pragma endregion
 
 			/// @brief Empties the view.
-			void reset() noexcept {
+			_MSTD_CONSTEXPR_VOID_CAST void reset() noexcept {
 				_storage = {};
 				_invoker = nullptr;
 			}
 
 			/// @brief Calls the stored callable (asserts in debug builds that the view is not empty).
-			Ret invoke(Args... args) const noexcept(is_noexcept_function_v<F>) {
+			_MSTD_CONSTEXPR_VOID_CAST Ret invoke(Args... args) const noexcept(is_noexcept_function_v<F>) {
 				assert(_invoker != nullptr && "function_view: call of an empty view");
 				return _invoker(_storage, std::forward<Args>(args)...);
 			}
 
 			/// @brief Same as invoke().
-			Ret operator()(Args... args) const noexcept(is_noexcept_function_v<F>) { return invoke(std::forward<Args>(args)...); }
+			_MSTD_CONSTEXPR_VOID_CAST Ret operator()(Args... args) const noexcept(is_noexcept_function_v<F>) {
+				return invoke(std::forward<Args>(args)...);
+			}
 
 			/// @brief True if the view is not empty.
-			[[nodiscard]] explicit operator bool() const noexcept { return _invoker != nullptr; }
+			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST explicit operator bool() const noexcept { return _invoker != nullptr; }
 
 			/// @brief True if the view is empty.
-			[[nodiscard]] bool operator!() const noexcept { return _invoker == nullptr; }
+			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator!() const noexcept { return _invoker == nullptr; }
 
 			/// @brief True if both views store the same callable (MSVC /OPT:ICF merges functions with identical code, then
 			/// views of such different functions compare equal too).
-			[[nodiscard]] bool operator==(const base_function_view& other) const noexcept {
+			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator==(const base_function_view& other) const noexcept {
 					if (_invoker != other._invoker) { return false; }
 
 					if (_invoker == nullptr) { return true; }
+
+					// in constant evaluation only functors and member functions (object_ptr) can be stored
+					if (_MSTD_IS_CONSTANT_EVALUATED_VOID_CAST()) { return _storage.object_ptr == other._storage.object_ptr; }
 
 				return std::memcmp(&_storage, &other._storage, sizeof(_storage)) == 0;
 			}
 
 			/// @brief Negation of operator==.
-			[[nodiscard]] bool operator!=(const base_function_view& other) const noexcept
-	#if _MSTD_HAS_CXX20
+			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator!=(const base_function_view& other) const noexcept
+#if _MSTD_HAS_CXX20
 			  = default;
-	#else
+#else
 			{
 				return !operator==(other);
 			}
-	#endif
+#endif
 
 			/// @brief True if the view is empty.
-			[[nodiscard]] bool operator==(std::nullptr_t) const noexcept { return _invoker == nullptr; }
+			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator==(std::nullptr_t) const noexcept { return _invoker == nullptr; }
 
 			/// @brief True if the view is not empty.
-			[[nodiscard]] bool operator!=(std::nullptr_t) const noexcept { return _invoker != nullptr; }
+			[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST bool operator!=(std::nullptr_t) const noexcept { return _invoker != nullptr; }
 		};
 
 		/// @brief base_function_view for function type F.
@@ -428,25 +440,25 @@ namespace mstd {
 		inline constexpr bool is_valid_function_view_function_v =
 		  mstd::is_function_v<F> && !is_volatile_function_v<F> && !is_parent_ref_function_v<F> && !is_parent_moved_function_v<F>;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		/// @brief Concept of is_valid_function_view_function_v (C++20).
 		template<class F> concept valid_function_view_function = is_valid_function_view_function_v<F>;
-	#endif
+#endif
 	} // namespace utils
 
-	/**
-	 * @brief Non-owning, trivially copyable reference to a free function, member function or functor.
-	 *
-	 * The referenced object (functor or parent) has to outlive the view. Like std::function_ref of C++26, but it can be
-	 * empty, compared and reassigned.
-	 * @tparam F function type, e.g. int(float), void(int) noexcept or int(int) const (the functor or parent is called as
-	 * const)
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Non-owning, trivially copyable reference to a free function, member function or functor.
+ *
+ * The referenced object (functor or parent) has to outlive the view. Like std::function_ref of C++26, but it can be
+ * empty, compared and reassigned.
+ * @tparam F function type, e.g. int(float), void(int) noexcept or int(int) const (the functor or parent is called as
+ * const)
+ */
+#if _MSTD_HAS_CXX20
 	template<utils::valid_function_view_function F>
-	#else
+#else
 	template<class F, std::enable_if_t<utils::is_valid_function_view_function_v<F>, bool> = true>
-	#endif
+#endif
 	class function_view : public utils::base_function_view_t<F> {
 	private:
 		/// @brief Base implementation.
@@ -462,7 +474,7 @@ namespace mstd {
 		function_view() noexcept = default;
 
 		/// @brief Empty view.
-		function_view(std::nullptr_t) noexcept : _base(nullptr) {}
+		_MSTD_CONSTEXPR_VOID_CAST function_view(std::nullptr_t) noexcept : _base(nullptr) {}
 
 		/// @brief Copy and move constructors.
 		/// @{
@@ -473,64 +485,70 @@ namespace mstd {
 		~function_view() noexcept					 = default;
 
 		/// @brief View of a free function or functor.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<class Func>
 		requires (!std::is_same_v<remove_cvref_t<Func>, function_view> && can_be_noexcept_v<remove_cvref_t<Func>> &&
 				  std::is_constructible_v<_base, Func&>)
-	#else
+#else
 		template<class Func, std::enable_if_t<!std::is_same_v<remove_cvref_t<Func>, function_view> &&
 												can_be_noexcept_v<remove_cvref_t<Func>> && std::is_constructible_v<_base, Func&>,
 							   bool> = true>
-	#endif
-		function_view(Func&& func) noexcept : _base(func) {
+#endif
+		_MSTD_CONSTEXPR_VOID_CAST function_view(Func&& func) noexcept : _base(func) {
 		}
 
 		/// @brief View of MemberFunc called on parent (const for a const member function).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<auto MemberFunc>
 		requires (can_be_noexcept_v<decltype(MemberFunc)> &&
 				  std::is_constructible_v<_base, member_t<MemberFunc>, utils::member_parent_t<MemberFunc>*>)
-	#else
+#else
 		template<auto MemberFunc,
 		  std::enable_if_t<can_be_noexcept_v<decltype(MemberFunc)> &&
 							 std::is_constructible_v<_base, member_t<MemberFunc>, utils::member_parent_t<MemberFunc>*>,
 			bool> = true>
-	#endif
-		function_view(const member_t<MemberFunc> tag, utils::member_parent_t<MemberFunc>* parent) noexcept : _base(tag, parent) {
+#endif
+		_MSTD_CONSTEXPR_VOID_CAST function_view(const member_t<MemberFunc> tag,
+		  utils::member_parent_t<MemberFunc>* parent) noexcept
+			: _base(tag, parent) {
 		}
 
 		/// @brief View of MemberFunc called on parent (a reference, temporaries are not allowed).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<auto MemberFunc>
 		requires (can_be_noexcept_v<decltype(MemberFunc)> &&
 				  std::is_constructible_v<_base, member_t<MemberFunc>, utils::member_parent_t<MemberFunc>&>)
-	#else
+#else
 		template<auto MemberFunc,
 		  std::enable_if_t<can_be_noexcept_v<decltype(MemberFunc)> &&
 							 std::is_constructible_v<_base, member_t<MemberFunc>, utils::member_parent_t<MemberFunc>&>,
 			bool> = true>
-	#endif
-		function_view(const member_t<MemberFunc> tag, utils::member_parent_t<MemberFunc>& parent) noexcept : _base(tag, parent) {
+#endif
+		_MSTD_CONSTEXPR_VOID_CAST function_view(const member_t<MemberFunc> tag,
+		  utils::member_parent_t<MemberFunc>& parent) noexcept
+			: _base(tag, parent) {
 		}
 
 		/// @brief Temporary parents are not allowed (they would dangle).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<auto MemberFunc>
 		requires (is_member_function_v<decltype(MemberFunc)>)
-	#else
+#else
 		template<auto MemberFunc, std::enable_if_t<is_member_function_v<decltype(MemberFunc)>, bool> = true>
-	#endif
-		function_view(member_t<MemberFunc>, std::remove_cv_t<utils::member_parent_t<MemberFunc>>&& parent) = delete;
+#endif
+		function_view(member_t<MemberFunc>, std::remove_cv_t<utils::member_parent_t<MemberFunc>>&& parent) = _MSTD_DELETE(
+		  "a temporary parent would dangle: pass a pointer or an lvalue"
+		);
 
 		/// @brief View of FreeFunc known at compile time, e.g. function_view<int(int)>(mstd::member<&function>).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<auto FreeFunc>
 		requires (is_free_function_v<decltype(FreeFunc)> && can_be_noexcept_v<decltype(FreeFunc)>)
-	#else
+#else
 		template<auto FreeFunc,
 		  std::enable_if_t<is_free_function_v<decltype(FreeFunc)> && can_be_noexcept_v<decltype(FreeFunc)>, bool> = true>
-	#endif
-		function_view(const member_t<FreeFunc> tag) noexcept : _base(tag) {
+#endif
+		_MSTD_CONSTEXPR_VOID_CAST function_view(const member_t<FreeFunc> tag) noexcept : _base(tag) {
 		}
 
 		/// @brief Copy and move assignment.
@@ -543,75 +561,74 @@ namespace mstd {
 		using _base::operator=;
 	};
 
-	/// @brief View of a free function (pointer or reference), the signature is deduced.
-	#if _MSTD_HAS_CXX20
+/// @brief View of a free function (pointer or reference), the signature is deduced.
+#if _MSTD_HAS_CXX20
 	template<class FreeFunc>
 	requires (is_free_function_v<std::decay_t<FreeFunc>>)
-	#else
+#else
 	template<class FreeFunc, std::enable_if_t<is_free_function_v<std::decay_t<FreeFunc>>, bool> = true>
-	#endif
+#endif
 	[[nodiscard]] function_view<utils::function_view_signature_t<std::decay_t<FreeFunc>>> make_function_view(
-	  FreeFunc&& freeFunc
+	  FreeFunc&& free_func
 	) noexcept {
-		return freeFunc;
+		return free_func;
 	}
 
-	/// @brief View of a functor (it has to outlive the view), the signature of its operator() is deduced.
-	#if _MSTD_HAS_CXX20
+/// @brief View of a functor (it has to outlive the view), the signature of its operator() is deduced.
+#if _MSTD_HAS_CXX20
 	template<class Functor>
 	requires (is_functor_v<remove_cvref_t<Functor>>)
-	#else
+#else
 	template<class Functor, std::enable_if_t<is_functor_v<remove_cvref_t<Functor>>, bool> = true>
-	#endif
-	[[nodiscard]] function_view<utils::function_view_signature_t<remove_cvref_t<Functor>>> make_function_view(
-	  Functor& functor
-	) noexcept {
+#endif
+	[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST function_view<utils::function_view_signature_t<remove_cvref_t<Functor>>>
+	  make_function_view(Functor& functor) noexcept {
 		return functor;
 	}
 
-	/// @brief Temporary functors are not allowed (they would dangle).
-	#if _MSTD_HAS_CXX20
+/// @brief Temporary functors are not allowed (they would dangle).
+#if _MSTD_HAS_CXX20
 	template<class Functor>
 	requires (is_functor_v<remove_cvref_t<Functor>> && !std::is_lvalue_reference_v<Functor>)
-	#else
+#else
 	template<class Functor,
 	  std::enable_if_t<is_functor_v<remove_cvref_t<Functor>> && !std::is_lvalue_reference_v<Functor>, bool> = true>
-	#endif
-	void make_function_view(Functor&& functor) = delete;
+#endif
+	void make_function_view(Functor&& functor) = _MSTD_DELETE("a temporary functor would dangle");
 
-	/// @brief View of the free function FreeFunc known at compile time, e.g. make_function_view<&function>().
-	#if _MSTD_HAS_CXX20
+/// @brief View of the free function FreeFunc known at compile time, e.g. make_function_view<&function>().
+#if _MSTD_HAS_CXX20
 	template<auto FreeFunc>
 	requires (is_free_function_v<decltype(FreeFunc)>)
-	#else
+#else
 	template<auto FreeFunc, std::enable_if_t<is_free_function_v<decltype(FreeFunc)>, bool> = true>
-	#endif
-	[[nodiscard]] function_view<utils::function_view_signature_t<decltype(FreeFunc)>> make_function_view() noexcept {
-		return FreeFunc;
+#endif
+	[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST function_view<utils::function_view_signature_t<decltype(FreeFunc)>>
+	  make_function_view() noexcept {
+		return member<FreeFunc>;
 	}
 
-	/// @brief View of MemberFunc called on parent, e.g. make_function_view<&type::function>(&object).
-	#if _MSTD_HAS_CXX20
+/// @brief View of MemberFunc called on parent, e.g. make_function_view<&type::function>(&object).
+#if _MSTD_HAS_CXX20
 	template<auto MemberFunc>
 	requires (is_member_function_v<decltype(MemberFunc)>)
-	#else
+#else
 	template<auto MemberFunc, std::enable_if_t<is_member_function_v<decltype(MemberFunc)>, bool> = true>
-	#endif
-	[[nodiscard]] function_view<utils::function_view_signature_t<decltype(MemberFunc)>> make_function_view(
-	  utils::member_parent_t<MemberFunc>* parent
-	) noexcept {
+#endif
+	[[nodiscard]] _MSTD_CONSTEXPR_VOID_CAST function_view<utils::function_view_signature_t<decltype(MemberFunc)>>
+	  make_function_view(utils::member_parent_t<MemberFunc>* parent) noexcept {
 		return { member<MemberFunc>, parent };
 	}
 
-	/// @brief Deduction guides (like std::function_ref): the signature of a free function or of a member function
-	/// (without cv and ref qualifiers, with noexcept).
-	/// @{
-	#if _MSTD_HAS_CXX20
+/// @brief Deduction guides (like std::function_ref): the signature of a free function or of a member function
+/// (without cv and ref qualifiers, with noexcept).
+/// @{
+#if _MSTD_HAS_CXX20
 	template<class FreeFunc>
 	requires (std::is_function_v<FreeFunc>)
-	#else
+#else
 	template<class FreeFunc, std::enable_if_t<std::is_function_v<FreeFunc>, bool> = true>
-	#endif
+#endif
 	function_view(FreeFunc*) -> function_view<utils::function_view_signature_t<FreeFunc>>;
 
 	template<auto Func>

@@ -48,7 +48,7 @@ PROJECT_NAME           = "Maipa's Standard Library Extension"
 # could be handy for archiving the generated documentation or if some version
 # control system is used.
 
-PROJECT_NUMBER         = 2.1.2
+PROJECT_NUMBER         = 3.0.0
 
 # Using the PROJECT_BRIEF tag one can provide an optional one line description
 # for a project that appears at the top of each page and should give viewers a
@@ -199,7 +199,7 @@ STRIP_FROM_PATH        =
 # specify the list of include paths that are normally passed to the compiler
 # using the -I flag.
 
-STRIP_FROM_INC_PATH    =
+STRIP_FROM_INC_PATH    = src/include/arithmetic src/include/containers src/include/events src/include/functions src/include/main src/include/management src/include/string src/include/terminal
 
 # If the SHORT_NAMES tag is set to YES, Doxygen will generate much shorter (but
 # less readable) file names. This can be useful if your file system doesn't
@@ -548,13 +548,13 @@ TIMESTAMP              = NO
 # normally produced when WARNINGS is set to YES.
 # The default value is: NO.
 
-EXTRACT_ALL            = YES
+EXTRACT_ALL            = NO
 
 # If the EXTRACT_PRIVATE tag is set to YES, all private members of a class will
 # be included in the documentation.
 # The default value is: NO.
 
-EXTRACT_PRIVATE        = YES
+EXTRACT_PRIVATE        = NO
 
 # If the EXTRACT_PRIV_VIRTUAL tag is set to YES, documented private virtual
 # methods of a class will be included in the documentation.
@@ -1028,6 +1028,7 @@ WARN_LOGFILE           =
 
 INPUT                  = README.md \
                          CHANGELOG.md \
+                         docs/pages \
                          src/include
 
 # This tag can be used to specify the character encoding of the source files
@@ -1109,12 +1110,12 @@ EXCLUDE_PATTERNS       =
 # ANamespace::AClass, ANamespace::*Test
 
 # internal (reserved) names: macros like _MSTD_*, _ENUM_* and implementation details
-EXCLUDE_SYMBOLS        = _[A-Z]*
+EXCLUDE_SYMBOLS        = _* utils detail
 # The EXAMPLE_PATH tag can be used to specify one or more files or directories
 # that contain example code fragments that are included (see the \include
 # command).
 
-EXAMPLE_PATH           =
+EXAMPLE_PATH           = examples
 
 # If the value of the EXAMPLE_PATH tag contains directories, you can use the
 # EXAMPLE_PATTERNS tag to specify one or more wildcard pattern (like *.cpp and
@@ -1134,7 +1135,7 @@ EXAMPLE_RECURSIVE      = NO
 # that contain images that are to be included in the documentation (see the
 # \image command).
 
-IMAGE_PATH             =
+IMAGE_PATH             = docs/images
 
 # The INPUT_FILTER tag can be used to specify a program that Doxygen should
 # invoke to filter for each input file. Doxygen will invoke the filter program
@@ -2546,6 +2547,13 @@ PREDEFINED             = __cplusplus=202302L \
                          _MSTD_HAS_CXX17=1 \
                          _MSTD_HAS_CXX20=1 \
                          _MSTD_HAS_CXX23=1 \
+                         _MSTD_HAS_CXX26=1 \
+                         _MSTD_HAS_REFLECTION=1 \
+                         _MSTD_HAS_PACK_INDEXING=0 \
+                         _MSTD_HAS_STATIC_ASSERT_MESSAGE=0 \
+                         _MSTD_HAS_CONSTEXPR_VOID_CAST=1 \
+                         "_MSTD_CONSTEXPR_VOID_CAST=constexpr" \
+                         "_MSTD_DELETE(reason)=delete" \
                          _MSTD_HAS_BYTESWAP=1 \
                          _MSTD_HAS_MULTIDIMENSIONAL_SUBSCRIPT=1 \
                          _MSTD_HAS_CUDA=0 \

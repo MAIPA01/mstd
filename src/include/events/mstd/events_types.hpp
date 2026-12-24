@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_EVENTS_TYPES_HPP_
-	#define _MSTD_EVENTS_TYPES_HPP_
+#define _MSTD_EVENTS_TYPES_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/events_utils.hpp>
+#include <mstd/events_utils.hpp>
 
 /**
  * @defgroup mstd_events_types events_types

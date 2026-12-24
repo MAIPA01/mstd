@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_FUNCTION_TRAITS_HPP_
-	#define _MSTD_FUNCTION_TRAITS_HPP_
+#define _MSTD_FUNCTION_TRAITS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/functions_libs.hpp>
+#include <mstd/functions_libs.hpp>
 
 /**
  * @defgroup mstd_functions_function_traits function_traits
@@ -23,7 +23,7 @@
  */
 namespace mstd {
 	namespace utils {
-	#pragma region DEFAULT_TYPE_TRAITS
+#pragma region DEFAULT_TYPE_TRAITS
 
 		/**
 		 * @brief Default flags of function traits.
@@ -58,9 +58,9 @@ namespace mstd {
 			static constexpr bool is_volatile	  = false;
 		};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CORE_TRAITS
+#pragma region CORE_TRAITS
 		/**
 		 * @brief Types common to all functions with the same signature.
 		 * @tparam F function type R(Args...)
@@ -68,6 +68,15 @@ namespace mstd {
 		 */
 		template<class F, class C = void>
 		struct function_core_traits;
+
+#if _MSTD_HAS_PACK_INDEXING
+		/// @brief N-th type of Ts (pack indexing of C++26; in a struct, so an empty pack is indexed only when used).
+		template<size_t N, class... Ts>
+		struct pack_element {
+			/// @brief The type.
+			using type = Ts...[N];
+		};
+#endif
 
 		/// @brief Types of free function signature R(Args...).
 		template<class R, class... Args>
@@ -89,12 +98,22 @@ namespace mstd {
 			/// @brief Number of arguments.
 			static constexpr size_t args_num = sizeof...(Args);
 
+#if _MSTD_HAS_PACK_INDEXING
+			// C++26: pack indexing instead of an instantiation of std::tuple and std::tuple_element
+			/// @brief Type of the N-th argument.
+			template<size_t N>
+			using arg_type = typename pack_element<N, Args...>::type;
+			/// @brief Decayed type of the N-th argument.
+			template<size_t N>
+			using decayed_arg_type = std::decay_t<typename pack_element<N, Args...>::type>;
+#else
 			/// @brief Type of the N-th argument.
 			template<size_t N>
 			using arg_type = typename std::tuple_element_t<N, args_tuple>;
 			/// @brief Decayed type of the N-th argument.
 			template<size_t N>
 			using decayed_arg_type = typename std::tuple_element_t<N, decayed_args_tuple>;
+#endif
 		};
 
 		/// @brief Types of member function signature R(Args...) of class C.
@@ -104,10 +123,10 @@ namespace mstd {
 			using parent_type = C;
 		};
 
-	#pragma endregion
+#pragma endregion
 	} // namespace utils
 
-	#pragma region FUNCTION_TRAITS
+#pragma region FUNCTION_TRAITS
 
 	/**
 	 * @brief Compile-time information about a function, function pointer, reference, std::function or callable object.
@@ -120,7 +139,7 @@ namespace mstd {
 		static constexpr bool is_free = false;
 	};
 
-	#pragma region STATIC
+#pragma region STATIC
 
 	/// @brief Traits of free function types.
 	template<class R, class... Args>
@@ -140,9 +159,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region MEMBER
+#pragma region MEMBER
 
 	/// @brief Traits of member function types (with parent class C).
 	template<class R, class... Args, class C>
@@ -202,7 +221,7 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma region CONST
+#pragma region CONST
 
 	/// @brief Traits of const volatile member function types.
 	template<class C, class R, class... Args>
@@ -244,9 +263,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_VOLATILE
+#pragma region CONST_VOLATILE
 
 	/// @brief Traits of const volatile lvalue-ref member function types.
 	template<class C, class R, class... Args>
@@ -278,9 +297,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_VOLATILE_PARENT_REF
+#pragma region CONST_VOLATILE_PARENT_REF
 
 	/// @brief Traits of const volatile lvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -292,9 +311,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_VOLATILE_PARENT_MOVED
+#pragma region CONST_VOLATILE_PARENT_MOVED
 
 	/// @brief Traits of const volatile rvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -306,9 +325,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_PARENT_REF
+#pragma region CONST_PARENT_REF
 
 	/// @brief Traits of const lvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -320,9 +339,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_PARENT_MOVED
+#pragma region CONST_PARENT_MOVED
 
 	/// @brief Traits of const rvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -334,9 +353,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region VOLATILE
+#pragma region VOLATILE
 
 	/// @brief Traits of volatile lvalue-ref member function types.
 	template<class C, class R, class... Args>
@@ -368,9 +387,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region VOLATILE_PARENT_REF
+#pragma region VOLATILE_PARENT_REF
 
 	/// @brief Traits of volatile lvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -382,9 +401,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region VOLATILE_PARENT_MOVED
+#pragma region VOLATILE_PARENT_MOVED
 
 	/// @brief Traits of volatile rvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -396,9 +415,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region PARENT_REF
+#pragma region PARENT_REF
 
 	/// @brief Traits of lvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -410,9 +429,9 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region PARENT_MOVED
+#pragma region PARENT_MOVED
 
 	/// @brief Traits of rvalue-ref noexcept member function types.
 	template<class C, class R, class... Args>
@@ -424,10 +443,10 @@ namespace mstd {
 		static constexpr bool is_noexcept = true;
 	};
 
-	#pragma endregion
-	#pragma endregion
+#pragma endregion
+#pragma endregion
 
-	#pragma region STD_FUNCTION
+#pragma region STD_FUNCTION
 
 	/// @brief Traits of std::function.
 	template<class R, class... Args>
@@ -443,9 +462,9 @@ namespace mstd {
 		static constexpr bool is_free		  = false;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region STATIC_POINTER
+#pragma region STATIC_POINTER
 
 	/// @brief Traits of free function pointers.
 	template<class R, class... Args>
@@ -461,9 +480,9 @@ namespace mstd {
 		static constexpr bool is_ptr = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region STATIC_REFERENCE
+#pragma region STATIC_REFERENCE
 
 	/// @brief Traits of free function references.
 	template<class R, class... Args>
@@ -479,9 +498,9 @@ namespace mstd {
 		static constexpr bool is_ref = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region STATIC_MOVED
+#pragma region STATIC_MOVED
 
 	/// @brief Traits of free function rvalue references.
 	template<class R, class... Args>
@@ -497,9 +516,9 @@ namespace mstd {
 		static constexpr bool is_moved = true;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region LAMBDA_AND_FUNCTORS
+#pragma region LAMBDA_AND_FUNCTORS
 
 	/// @brief Traits of callable objects (lambdas, functors) based on their operator().
 	template<class F>
@@ -512,9 +531,9 @@ namespace mstd {
 		static constexpr bool is_free	 = false;
 	};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region MEMBER_POINTER
+#pragma region MEMBER_POINTER
 
 	/// @brief Traits of member function pointers.
 	template<class C, class R, class... Args>
@@ -540,7 +559,7 @@ namespace mstd {
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) noexcept> : function_traits<R(Args...) noexcept, C> {};
 
-	#pragma region CONST
+#pragma region CONST
 
 	/// @brief Traits of const volatile member function pointers.
 	template<class C, class R, class... Args>
@@ -558,9 +577,9 @@ namespace mstd {
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) const noexcept> : function_traits<R(Args...) const noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_VOLATILE
+#pragma region CONST_VOLATILE
 
 	/// @brief Traits of const volatile lvalue-ref member function pointers.
 	template<class C, class R, class... Args>
@@ -574,43 +593,43 @@ namespace mstd {
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) const volatile noexcept> : function_traits<R(Args...) const volatile noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_VOLATILE_PARENT_REF
+#pragma region CONST_VOLATILE_PARENT_REF
 
 	/// @brief Traits of const volatile lvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) const volatile & noexcept>
 		: function_traits<R(Args...) const volatile & noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_VOLATILE_PARENT_MOVED
+#pragma region CONST_VOLATILE_PARENT_MOVED
 
 	/// @brief Traits of const volatile rvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) const volatile && noexcept>
 		: function_traits<R(Args...) const volatile && noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_PARENT_REF
+#pragma region CONST_PARENT_REF
 
 	/// @brief Traits of const lvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) const & noexcept> : function_traits<R(Args...) const & noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region CONST_PARENT_MOVED
+#pragma region CONST_PARENT_MOVED
 
 	/// @brief Traits of const rvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) const && noexcept> : function_traits<R(Args...) const && noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region VOLATILE
+#pragma region VOLATILE
 
 	/// @brief Traits of volatile lvalue-ref member function pointers.
 	template<class C, class R, class... Args>
@@ -624,43 +643,43 @@ namespace mstd {
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) volatile noexcept> : function_traits<R(Args...) volatile noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region VOLATILE_PARENT_REF
+#pragma region VOLATILE_PARENT_REF
 
 	/// @brief Traits of volatile lvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) volatile & noexcept> : function_traits<R(Args...) volatile & noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region VOLATILE_PARENT_MOVED
+#pragma region VOLATILE_PARENT_MOVED
 
 	/// @brief Traits of volatile rvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) volatile && noexcept> : function_traits<R(Args...) volatile && noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region PARENT_REF
+#pragma region PARENT_REF
 
 	/// @brief Traits of lvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) & noexcept> : function_traits<R(Args...) & noexcept, C> {};
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region PARENT_MOVED
+#pragma region PARENT_MOVED
 
 	/// @brief Traits of rvalue-ref noexcept member function pointers.
 	template<class C, class R, class... Args>
 	struct function_traits<R (C::*)(Args...) && noexcept> : function_traits<R(Args...) && noexcept, C> {};
 
-	#pragma endregion
-	#pragma endregion
-	#pragma endregion
+#pragma endregion
+#pragma endregion
+#pragma endregion
 
-	#pragma region TYPE_TRAITS
+#pragma region TYPE_TRAITS
 	/// @brief True if F is std::function.
 	template<class F>
 	inline constexpr bool is_std_function_v = function_traits<F>::is_std_function;
@@ -698,7 +717,7 @@ namespace mstd {
 	template<class F>
 	inline constexpr bool is_volatile_function_v = function_traits<F>::is_volatile;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Concepts of the is_*_v traits above (C++20).
 	/// @{
 	template<class F> concept function_ptr			= is_function_ptr_v<F>;
@@ -712,11 +731,11 @@ namespace mstd {
 	template<class F> concept const_function		= is_const_function_v<F>;
 	template<class F> concept noexcept_function		= is_noexcept_function_v<F>;
 	template<class F> concept volatile_function		= is_volatile_function_v<F>;
-	/// @}
-	#endif
-	#pragma endregion
+/// @}
+#endif
+#pragma endregion
 
-	#pragma region CORE_TRAITS
+#pragma region CORE_TRAITS
 	/// @brief Exact function type with qualifiers.
 	template<class F>
 	using function_type_t = typename function_traits<F>::function_type;
@@ -756,9 +775,9 @@ namespace mstd {
 	/// @brief Parent class of a member function.
 	template<class F>
 	using function_parent_t = typename function_traits<F>::parent_type;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region IS_CALLABLE
+#pragma region IS_CALLABLE
 
 	/// @brief Checks if F is callable (has function_traits).
 	template<class, class = void>
@@ -772,11 +791,11 @@ namespace mstd {
 	template<class F>
 	inline constexpr bool is_callable_v = is_callable<F>::value;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Callable concept (C++20).
 	template<class F> concept callable = mstd::is_callable_v<F>;
-	#endif
-	#pragma endregion
+#endif
+#pragma endregion
 } // namespace mstd
 
 /// @}

@@ -4,7 +4,7 @@ name: Documentation
 on:
   push:
     branches: [main]
-    paths: [src/**, benchmarks/**, tests/**, cmake/**, CMakeLists.txt, README.md, CHANGELOG.md, Doxyfile, .github/workflows/docs.yml]
+    paths: [src/**, benchmarks/**, tests/**, examples/**, docs/**, tools/coverage/**, cmake/**, CMakeLists.txt, README.md, CHANGELOG.md, Doxyfile, .github/workflows/docs.yml]
   workflow_dispatch:
 
 permissions:
@@ -24,28 +24,19 @@ jobs:
       - uses: ssciwr/doxygen-install@v1
         with:
           version: "1.16.1"
-      - run: sudo apt-get update && sudo apt-get install -y graphviz ninja-build llvm-18 libclang-rt-18-dev
+      - run: sudo apt-get update && sudo apt-get install -y graphviz ninja-build llvm-18 libclang-rt-18-dev clang-tools-18
       # doxygen creates only the last folder of OUTPUT_DIRECTORY
       - name: Generate documentation
         run: mkdir -p build/docs && doxygen Doxyfile
       - name: Generate coverage report
         run: |
           cmake -S . -B build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18 \
-            -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_COVERAGE=ON
+            -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_COVERAGE=ON -DMSTD_BUILD_MODULES=ON
           cmake --build build/coverage --target coverage_report_mstd-tests
           cp -r build/coverage/coverage_report build/docs/html/coverage
+      # every test program and example, summary in the step summary
       - name: Generate coverage badge
-        run: |
-          llvm-cov-18 export -summary-only -instr-profile=build/coverage/coverage_report/coverage.profdata \
-            build/coverage/tests/mstd-tests -ignore-filename-regex='[\\/](tests|third_party|_deps)[\\/]' > summary.json
-          python3 - <<'EOF'
-          import json
-          percent = json.load(open('summary.json'))['data'][0]['totals']['lines']['percent']
-          color = 'brightgreen' if percent >= 90 else 'green' if percent >= 75 else 'yellow' if percent >= 60 else 'red'
-          badge = {'schemaVersion': 1, 'label': 'coverage', 'message': f'{percent:.1f}%', 'color': color}
-          json.dump(badge, open('build/docs/html/coverage/badge.json', 'w'))
-          print(badge)
-          EOF
+        run: LLVM_COV=llvm-cov-18 python3 tools/coverage/check_coverage.py build/coverage --badge build/docs/html/coverage/badge.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

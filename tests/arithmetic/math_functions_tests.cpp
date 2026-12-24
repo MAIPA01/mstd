@@ -4,7 +4,7 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(ARITHMETIC_TESTS_MATH_FUNCTIONS, ALL) {
+	TEST(math_functions, all) {
 		// signum
 		ASSERT_EQ(mstd::signum(0), 0);
 		ASSERT_EQ(mstd::signum(1), 1);
@@ -44,7 +44,7 @@ namespace mstd::test {
 		ASSERT_FLOAT_NEAR(mstd::q_rsqrt(2.f), 0.70693f);
 	}
 
-	TEST(ARITHMETIC_TESTS_MATH_FUNCTIONS, CONSTANTS_AND_COMPARISONS) {
+	TEST(math_functions, constants_and_comparisons) {
 		static_assert(mstd::pi_v<float> > 3.14159f && mstd::pi_v<float> < 3.1416f);
 		static_assert(mstd::signum(-7) == -1 && mstd::step(2, 3) == 1);
 		EXPECT_TRUE(mstd::is_equal(1, 1.00001f));
@@ -55,10 +55,10 @@ namespace mstd::test {
 		EXPECT_NEAR(mstd::q_rsqrt(4.f), 0.5f, 1e-2f);
 	}
 
-	TEST(ARITHMETIC_TESTS_MATH_FUNCTIONS, DEVICE_HELPERS_ON_HOST) {
-		const auto [sinA, cosA] = utils::sin_cos(0.5f);
-		EXPECT_FLOAT_NEAR(sinA, std::sin(0.5f));
-		EXPECT_FLOAT_NEAR(cosA, std::cos(0.5f));
+	TEST(math_functions, device_helpers_on_host) {
+		const auto [sin_a, cos_a] = utils::sin_cos(0.5f);
+		EXPECT_FLOAT_NEAR(sin_a, std::sin(0.5f));
+		EXPECT_FLOAT_NEAR(cos_a, std::cos(0.5f));
 		EXPECT_FLOAT_NEAR(utils::rsqrt(4.0), 0.5);
 
 		enum class flag : unsigned char { off, on };

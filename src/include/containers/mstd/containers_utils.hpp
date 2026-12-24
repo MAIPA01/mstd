@@ -9,13 +9,13 @@
 
 #pragma once
 #ifndef _MSTD_CONTAINERS_UTILS_HPP_
-	#define _MSTD_CONTAINERS_UTILS_HPP_
+#define _MSTD_CONTAINERS_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/containers_libs.hpp>
+#include <mstd/containers_libs.hpp>
 
-	#include <mstd/management_utils.hpp>
+#include <mstd/management_utils.hpp>
 
 /**
  * @defgroup mstd_containers_utils containers_utils
@@ -35,7 +35,7 @@ namespace mstd {
 		}
 	} // namespace utils
 
-	#pragma region HETEROGENEOUS_LOOKUP
+#pragma region HETEROGENEOUS_LOOKUP
 	/// @brief True if T has the is_transparent member type (std::less<>, std::equal_to<>, mstd::string_hash, ...).
 	template<class T, class = void>
 	inline constexpr bool is_transparent_v = false;
@@ -73,9 +73,9 @@ namespace mstd {
 	 */
 	template<class Map>
 	inline constexpr bool has_transparent_lookup_v = utils::has_transparent_compare_v<Map> || utils::has_transparent_hash_v<Map>;
-	#pragma endregion // HETEROGENEOUS_LOOKUP
+#pragma endregion // HETEROGENEOUS_LOOKUP
 
-	#pragma region IS_ITERATOR
+#pragma region IS_ITERATOR
 
 	/// @brief Checks if T is an iterator (has std::iterator_traits).
 	template<class, class = void>
@@ -89,13 +89,13 @@ namespace mstd {
 	template<class T>
 	inline constexpr bool is_iterator_v = is_iterator<T>::value;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Iterator concept (C++20).
 	template<class T> concept iterator = is_iterator_v<T>;
-	#endif
-	#pragma endregion
+#endif
+#pragma endregion
 
-	#pragma region IS_ITERATOR_OF
+#pragma region IS_ITERATOR_OF
 
 	/// @brief Checks if Iter is an iterator of values convertible to T.
 	template<class, class, class = void>
@@ -113,13 +113,13 @@ namespace mstd {
 	template<class Iter, class T>
 	inline constexpr bool is_iterator_of_v = is_iterator_of<Iter, T>::value;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Iterator of T concept (C++20).
 	template<class Iter, class T> concept iterator_of = is_iterator_of_v<Iter, T>;
-	#endif
-	#pragma endregion
+#endif
+#pragma endregion
 
-	#pragma region IS_SAME_WITHOUT_CVREF
+#pragma region IS_SAME_WITHOUT_CVREF
 
 	/// @brief Checks if T and U are the same after removing cv-qualifiers and references.
 	template<class T, class U>
@@ -133,11 +133,11 @@ namespace mstd {
 	template<class T, class U>
 	inline constexpr bool is_same_without_cvref_v = is_same_without_cvref<T, U>::value;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Same type without cv-qualifiers and references concept (C++20).
 	template<class T, class U> concept same_without_cvref_as = mstd::is_same_without_cvref_v<T, U>;
-	#endif
-	#pragma endregion
+#endif
+#pragma endregion
 
 } // namespace mstd
 

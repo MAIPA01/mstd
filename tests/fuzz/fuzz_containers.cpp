@@ -26,14 +26,14 @@ namespace {
 	void ordered_map_ops(FuzzedDataProvider& data) {
 		mstd::ordered_map<uint8_t, uint8_t> map;
 		std::vector<pair_t> model;
-		const auto findKey = [&](const uint8_t key) {
+		const auto find_key = [&](const uint8_t key) {
 			return std::find_if(model.begin(), model.end(), [&](const pair_t& p) { return p.first == key; });
 		};
 			while (data.remaining_bytes() >= 3) {
 				const auto op	 = data.ConsumeIntegralInRange<int>(0, 3);
 				const auto key	 = data.ConsumeIntegral<uint8_t>();
 				const auto value = data.ConsumeIntegral<uint8_t>();
-				const auto it	 = findKey(key);
+				const auto it	 = find_key(key);
 					switch (op) {
 					case 0: // insert_back: an existing key is moved to the end and gets the new value
 						map.insert_back({ key, value });
@@ -127,9 +127,9 @@ namespace {
 				const size_t id	 = data.ConsumeIntegralInRange<size_t>(0, 31);
 				const auto value = data.ConsumeIntegral<uint8_t>();
 					if (op == 0) {
-						const size_t nextId = vector.get_next_id();
+						const size_t next_id = vector.get_next_id();
 						vector.insert(value);
-						model[nextId] = value;
+						model[next_id] = value;
 					}
 					else if (op == 1) {
 						vector.insert_at(id, value);
@@ -140,8 +140,8 @@ namespace {
 						model.erase(id);
 					}
 				require(vector.active_slots() == model.size());
-					for (const auto& [modelId, modelValue] : model) {
-						require(vector.has_value(modelId) && vector.at(modelId) == modelValue);
+					for (const auto& [model_id, model_value] : model) {
+						require(vector.has_value(model_id) && vector.at(model_id) == model_value);
 					}
 			}
 	}

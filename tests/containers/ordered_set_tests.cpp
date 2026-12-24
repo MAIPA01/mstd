@@ -4,17 +4,17 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	class OrderedSetTest : public ::testing::Test {
+	class ordered_set_test : public ::testing::Test {
 	protected:
 		mstd::ordered_set<int> set;
 	};
 
-	TEST_F(OrderedSetTest, DefaultConstructorIsEmpty) {
+	TEST_F(ordered_set_test, default_constructor_is_empty) {
 		EXPECT_TRUE(set.empty());
 		EXPECT_EQ(set.size(), 0);
 	}
 
-	TEST_F(OrderedSetTest, InitializerListConstructor) {
+	TEST_F(ordered_set_test, initializer_list_constructor) {
 		mstd::ordered_set<int> s = { 1, 2, 3, 2, 1 };
 		EXPECT_EQ(s.size(), 3);
 
@@ -23,7 +23,7 @@ namespace mstd::test {
 			for (const auto& val : s) { EXPECT_EQ(val, expected[i++]); }
 	}
 
-	TEST_F(OrderedSetTest, InsertNewElements) {
+	TEST_F(ordered_set_test, insert_new_elements) {
 		set.insert(set.end(), 10);
 		set.insert(set.end(), 20);
 		set.insert(set.begin(), 5);
@@ -35,7 +35,7 @@ namespace mstd::test {
 		EXPECT_EQ(*it++, 20);
 	}
 
-	TEST_F(OrderedSetTest, InsertExistingElementMovesIt) {
+	TEST_F(ordered_set_test, insert_existing_element_moves_it) {
 		set = { 1, 2, 3, 4 };
 		set.insert(set.end(), 2);
 
@@ -45,7 +45,7 @@ namespace mstd::test {
 			for (const auto& val : set) { EXPECT_EQ(val, expected[i++]); }
 	}
 
-	TEST_F(OrderedSetTest, EraseElement) {
+	TEST_F(ordered_set_test, erase_element) {
 		set = { 10, 20, 30 };
 		set.erase(20);
 
@@ -55,13 +55,13 @@ namespace mstd::test {
 		EXPECT_EQ(*(++set.begin()), 30);
 	}
 
-	TEST_F(OrderedSetTest, EraseNonExistentElement) {
+	TEST_F(ordered_set_test, erase_non_existent_element) {
 		set = { 1, 2 };
 		set.erase(99);
 		EXPECT_EQ(set.size(), 2);
 	}
 
-	TEST_F(OrderedSetTest, FindAndContains) {
+	TEST_F(ordered_set_test, find_and_contains) {
 		set = { 100, 200, 300 };
 
 		EXPECT_TRUE(set.contains(200));
@@ -75,7 +75,7 @@ namespace mstd::test {
 		EXPECT_EQ(it_missing, set.end());
 	}
 
-	TEST_F(OrderedSetTest, ReverseIterators) {
+	TEST_F(ordered_set_test, reverse_iterators) {
 		set		 = { 1, 2, 3 };
 		auto rit = set.rbegin();
 		EXPECT_EQ(*rit++, 3);
@@ -84,7 +84,7 @@ namespace mstd::test {
 		EXPECT_EQ(rit, set.rend());
 	}
 
-	TEST_F(OrderedSetTest, EqualityOperators) {
+	TEST_F(ordered_set_test, equality_operators) {
 		mstd::ordered_set<int> s1 = { 1, 2, 3 };
 		mstd::ordered_set<int> s2 = { 1, 2, 3 };
 		mstd::ordered_set<int> s3 = { 3, 2, 1 };
@@ -93,7 +93,7 @@ namespace mstd::test {
 		EXPECT_NE(s1, s3);
 	}
 
-	TEST_F(OrderedSetTest, Clear) {
+	TEST_F(ordered_set_test, clear) {
 		set = { 1, 2, 3, 4, 5 };
 		set.clear();
 		EXPECT_TRUE(set.empty());
@@ -129,19 +129,19 @@ struct std::hash<mstd::test::NonCopyableValue> {
 };
 
 namespace mstd::test {
-	TEST_F(OrderedSetTest, NonCopyableValue) {
-		mstd::ordered_set<NonCopyableValue> valueContainer;
+	TEST_F(ordered_set_test, non_copyable_value) {
+		mstd::ordered_set<NonCopyableValue> value_container;
 
 		// EMPLACE
 		{
-			// valueContainer.emplace(valueContainer.cend(), 1); // is not copyable
+			// value_container.emplace(value_container.cend(), 1); // is not copyable
 
 			ASSERT_TRUE(true);
 		}
 
 		// EMPLACE BACK
 		{
-			// valueContainer.emplace_back(2); // is not copyable
+			// value_container.emplace_back(2); // is not copyable
 
 			ASSERT_TRUE(true);
 		}
@@ -149,13 +149,13 @@ namespace mstd::test {
 		// INSERT
 		{
 			// auto test = NonCopyableValue(3);
-			// valueContainer.insert(valueContainer.cend(), NonCopyableValue(4)); // is not copyable
-			// valueContainer.insert(valueContainer.cend(), test);							// is not copyable
-			// valueContainer.insert(valueContainer.cend(), std::move(test)); // is not copyable
+			// value_container.insert(value_container.cend(), NonCopyableValue(4)); // is not copyable
+			// value_container.insert(value_container.cend(), test);							// is not copyable
+			// value_container.insert(value_container.cend(), std::move(test)); // is not copyable
 
-			// valueContainer.insert(valueContainer.cend(), { NonCopyableValue(3) });		// is not copyable
-			// valueContainer.insert(valueContainer.cend(), { test });						// is not copyable
-			// valueContainer.insert(valueContainer.cend(), { std::move(test) });			// is not copyable
+			// value_container.insert(value_container.cend(), { NonCopyableValue(3) });		// is not copyable
+			// value_container.insert(value_container.cend(), { test });						// is not copyable
+			// value_container.insert(value_container.cend(), { std::move(test) });			// is not copyable
 
 			ASSERT_TRUE(true);
 		}
@@ -163,13 +163,13 @@ namespace mstd::test {
 		// INSERT BACK
 		{
 			// auto test = NonCopyableValue(5);
-			// valueContainer.insert_back(NonCopyableValue(6)); // is not copyable
-			// valueContainer.insert_back(test);							// is not copyable
-			// valueContainer.insert_back(std::move(test)); // is not copyable
+			// value_container.insert_back(NonCopyableValue(6)); // is not copyable
+			// value_container.insert_back(test);							// is not copyable
+			// value_container.insert_back(std::move(test)); // is not copyable
 
-			// valueContainer.insert_back({ NonCopyableValue(3) });			// is not copyable
-			// valueContainer.insert_back({ test });						// is not copyable
-			// valueContainer.insert_back({ std::move(test) });				// is not copyable
+			// value_container.insert_back({ NonCopyableValue(3) });			// is not copyable
+			// value_container.insert_back({ test });						// is not copyable
+			// value_container.insert_back({ std::move(test) });				// is not copyable
 
 			ASSERT_TRUE(true);
 		}
@@ -177,9 +177,9 @@ namespace mstd::test {
 		// ERASE
 		{
 			// auto test = NonCopyableValue(3);
-			// valueContainer.erase(NonCopyableValue(4)); // is not copyable
-			// valueContainer.erase(test); // is not copyable
-			// valueContainer.erase(std::move(test)); // is not copyable
+			// value_container.erase(NonCopyableValue(4)); // is not copyable
+			// value_container.erase(test); // is not copyable
+			// value_container.erase(std::move(test)); // is not copyable
 
 			ASSERT_TRUE(true);
 		}
@@ -187,9 +187,9 @@ namespace mstd::test {
 		// CONTAINS
 		{
 			auto test	= NonCopyableValue(3);
-			std::ignore = valueContainer.contains(NonCopyableValue(4));
-			std::ignore = valueContainer.contains(test);
-			std::ignore = valueContainer.contains(std::move(test));
+			std::ignore = value_container.contains(NonCopyableValue(4));
+			std::ignore = value_container.contains(test);
+			std::ignore = value_container.contains(std::move(test));
 
 			ASSERT_TRUE(true);
 		}
@@ -197,9 +197,9 @@ namespace mstd::test {
 		// FIND
 		{
 			auto test	= NonCopyableValue(3);
-			std::ignore = valueContainer.find(NonCopyableValue(4));
-			std::ignore = valueContainer.find(test);
-			std::ignore = valueContainer.find(std::move(test));
+			std::ignore = value_container.find(NonCopyableValue(4));
+			std::ignore = value_container.find(test);
+			std::ignore = value_container.find(std::move(test));
 
 			ASSERT_TRUE(true);
 		}
@@ -233,19 +233,19 @@ struct std::hash<mstd::test::NonMovableValue> {
 };
 
 namespace mstd::test {
-	TEST_F(OrderedSetTest, NonMovableValue) {
-		mstd::ordered_set<NonMovableValue> valueContainer;
+	TEST_F(ordered_set_test, non_movable_value) {
+		mstd::ordered_set<NonMovableValue> value_container;
 
 		// EMPLACE
 		{
-			// valueContainer.emplace(valueContainer.cend(), 1); // is not movable
+			// value_container.emplace(value_container.cend(), 1); // is not movable
 
 			ASSERT_TRUE(true);
 		}
 
 		// EMPLACE BACK
 		{
-			// valueContainer.emplace_back(2); // is not movable
+			// value_container.emplace_back(2); // is not movable
 
 			ASSERT_TRUE(true);
 		}
@@ -253,13 +253,13 @@ namespace mstd::test {
 		// INSERT
 		{
 			// auto test = NonMovableValue(3);
-			// valueContainer.insert(valueContainer.cend(), NonMovableValue(4)); // is not movable
-			// valueContainer.insert(valueContainer.cend(), test);							// is not movable
-			// valueContainer.insert(valueContainer.cend(), std::move(test)); // is not movable
+			// value_container.insert(value_container.cend(), NonMovableValue(4)); // is not movable
+			// value_container.insert(value_container.cend(), test);							// is not movable
+			// value_container.insert(value_container.cend(), std::move(test)); // is not movable
 
-			// valueContainer.insert(valueContainer.cend(), { NonMovableValue(3) });		// is not movable
-			// valueContainer.insert(valueContainer.cend(), { test });						// is not movable
-			// valueContainer.insert(valueContainer.cend(), { std::move(test) });			// is not movable
+			// value_container.insert(value_container.cend(), { NonMovableValue(3) });		// is not movable
+			// value_container.insert(value_container.cend(), { test });						// is not movable
+			// value_container.insert(value_container.cend(), { std::move(test) });			// is not movable
 
 			ASSERT_TRUE(true);
 		}
@@ -267,13 +267,13 @@ namespace mstd::test {
 		// INSERT BACK
 		{
 			// auto test = NonMovableValue(5);
-			// valueContainer.insert_back(NonMovableValue(6)); // is not movable
-			// valueContainer.insert_back(test);							// is not movable
-			// valueContainer.insert_back(std::move(test)); // is not movable
+			// value_container.insert_back(NonMovableValue(6)); // is not movable
+			// value_container.insert_back(test);							// is not movable
+			// value_container.insert_back(std::move(test)); // is not movable
 
-			// valueContainer.insert_back({ NonMovableValue(3) });			// is not movable
-			// valueContainer.insert_back({ test });						// is not movable
-			// valueContainer.insert_back({ std::move(test) });				// is not movable
+			// value_container.insert_back({ NonMovableValue(3) });			// is not movable
+			// value_container.insert_back({ test });						// is not movable
+			// value_container.insert_back({ std::move(test) });				// is not movable
 
 			ASSERT_TRUE(true);
 		}
@@ -281,9 +281,9 @@ namespace mstd::test {
 		// ERASE
 		{
 			// auto test = NonMovableValue(3);
-			// valueContainer.erase(NonMovableValue(4)); // is not movable
-			// valueContainer.erase(test); // is not movable
-			// valueContainer.erase(std::move(test)); // is not movable
+			// value_container.erase(NonMovableValue(4)); // is not movable
+			// value_container.erase(test); // is not movable
+			// value_container.erase(std::move(test)); // is not movable
 
 			ASSERT_TRUE(true);
 		}
@@ -291,9 +291,9 @@ namespace mstd::test {
 		// CONTAINS
 		{
 			auto test	= NonMovableValue(3);
-			std::ignore = valueContainer.contains(NonMovableValue(4));
-			std::ignore = valueContainer.contains(test);
-			std::ignore = valueContainer.contains(std::move(test));
+			std::ignore = value_container.contains(NonMovableValue(4));
+			std::ignore = value_container.contains(test);
+			std::ignore = value_container.contains(std::move(test));
 
 			ASSERT_TRUE(true);
 		}
@@ -301,15 +301,15 @@ namespace mstd::test {
 		// FIND
 		{
 			auto test	= NonMovableValue(3);
-			std::ignore = valueContainer.find(NonMovableValue(4));
-			std::ignore = valueContainer.find(test);
-			std::ignore = valueContainer.find(std::move(test));
+			std::ignore = value_container.find(NonMovableValue(4));
+			std::ignore = value_container.find(test);
+			std::ignore = value_container.find(std::move(test));
 
 			ASSERT_TRUE(true);
 		}
 	}
 
-	TEST_F(OrderedSetTest, EmplaceExistingElementDoesNotDuplicate) {
+	TEST_F(ordered_set_test, emplace_existing_element_does_not_duplicate) {
 		set = { 1, 2, 3 };
 		set.emplace(set.cbegin(), 3);
 		EXPECT_EQ(set.size(), 3);
@@ -321,7 +321,7 @@ namespace mstd::test {
 	}
 
 	// erase gets a reference to the erased element itself
-	TEST(OrderedSetRegressionTest, EraseByOwnElementReference) {
+	TEST(ordered_set_regression, erase_by_own_element_reference) {
 		ordered_set<std::string> set = { "a", "b", "c" };
 		set.erase(set.front());
 		set.erase(set.back());
@@ -331,7 +331,7 @@ namespace mstd::test {
 	}
 
 #if _MSTD_HAS_GENERIC_UNORDERED_LOOKUP
-	TEST(OrderedSetHeterogeneousTest, StringViewLookup) {
+	TEST(ordered_set_heterogeneous, string_view_lookup) {
 		ordered_set<std::string, string_hash, std::equal_to<>> set = { "a", "b" };
 		EXPECT_TRUE(set.contains(std::string_view("a")));
 		EXPECT_EQ(*set.find(std::string_view("b")), "b");
@@ -342,7 +342,7 @@ namespace mstd::test {
 #endif
 
 	// comparison is lexicographical in insertion order, like std::vector
-	TEST(OrderedSetComparisonTest, Lexicographical) {
+	TEST(ordered_set_comparison, lexicographical) {
 		const ordered_set<int> a = { 1, 2 }, b = { 1, 3 }, c = { 2, 1 }, d = { 1, 2, 0 };
 		EXPECT_TRUE(a < b);
 		EXPECT_TRUE(b < c);

@@ -9,10 +9,10 @@
 
 #pragma once
 #ifndef _MSTD_STRING_TYPES_HPP_
-	#define _MSTD_STRING_TYPES_HPP_
+#define _MSTD_STRING_TYPES_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/string_utils.hpp>
+#include <mstd/string_utils.hpp>
 
 #endif

@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_ID_MANAGER_HPP_
-	#define _MSTD_ID_MANAGER_HPP_
+#define _MSTD_ID_MANAGER_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/types.hpp>
+#include <mstd/types.hpp>
 
 /**
  * @defgroup mstd_management_id_manager id_manager
@@ -22,15 +22,15 @@
  * @{
  */
 namespace mstd {
-	/**
-	 * @brief Generates unique ids, returned ids are reused (smallest first).
-	 * @tparam IdT unsigned integer type of ids
-	 */
-	#if _MSTD_HAS_CXX20
+/**
+ * @brief Generates unique ids, returned ids are reused (smallest first).
+ * @tparam IdT unsigned integer type of ids
+ */
+#if _MSTD_HAS_CXX20
 	template<unsigned_integral IdT>
-	#else
+#else
 	template<class IdT, std::enable_if_t<mstd::is_unsigned_integral_v<IdT>, bool> >
-	#endif
+#endif
 	class base_id_manager {
 	public:
 		/// @brief Type of ids.
@@ -41,22 +41,15 @@ namespace mstd {
 
 	private:
 		/// @brief Next never used id.
-		id_type _nextId				  = 0;
+		id_type _next_id			   = 0;
 		/// @brief Returned ids available for reuse.
-		std::set<id_type> _removedIds = {};
+		std::set<id_type> _removed_ids = {};
 
-		/// @brief Shrinks _nextId while the last ids are returned.
+		/// @brief Shrinks _next_id while the last ids are returned.
 		_MSTD_CONSTEXPR20 void _update_removed_ids() {
-				if (_removedIds.empty()) { return; }
-
-			auto last = std::prev(_removedIds.end());
-				while (*last == _nextId - 1) {
-					--_nextId;
-					_removedIds.erase(*last);
-
-						if (_removedIds.empty()) { return; }
-
-					last = std::prev(_removedIds.end());
+				while (!_removed_ids.empty() && *std::prev(_removed_ids.end()) == _next_id - 1) {
+					_removed_ids.erase(std::prev(_removed_ids.end()));
+					--_next_id;
 				}
 		}
 
@@ -79,38 +72,38 @@ namespace mstd {
 
 		/// @brief Next free id (smallest returned id first), bad_id() if all ids are used.
 		[[nodiscard]] _MSTD_CONSTEXPR20 id_type get_next_id() {
-				if (!_removedIds.empty()) {
-					const id_type id = *_removedIds.begin();
-					_removedIds.erase(id);
+				if (!_removed_ids.empty()) {
+					const id_type id = *_removed_ids.begin();
+					_removed_ids.erase(id);
 					return id;
 				}
 
-				if (_nextId == max_ids) { return bad_id(); }
+				if (_next_id == max_ids) { return bad_id(); }
 
-			const id_type id = _nextId;
-			++_nextId;
+			const id_type id = _next_id;
+			++_next_id;
 			return id;
 		}
 
 		/// @brief Returns the id for reuse, false if it was not in use.
 		_MSTD_CONSTEXPR20 bool return_id(id_type id) {
-	#if _MSTD_HAS_CXX20
-				if (id == bad_id() || id >= _nextId || _removedIds.contains(id)) {
-	#else
-				if (id == bad_id() || id >= _nextId || _removedIds.find(id) != _removedIds.end()) {
-	#endif
+#if _MSTD_HAS_CXX20
+				if (id == bad_id() || id >= _next_id || _removed_ids.contains(id)) {
+#else
+				if (id == bad_id() || id >= _next_id || _removed_ids.find(id) != _removed_ids.end()) {
+#endif
 					return false;
 				}
 
-			_removedIds.insert(id);
+			_removed_ids.insert(id);
 			_update_removed_ids();
 			return true;
 		}
 
 		/// @brief Marks all ids as free.
 		_MSTD_CONSTEXPR20 void reset() noexcept {
-			_nextId = 0;
-			_removedIds.clear();
+			_next_id = 0;
+			_removed_ids.clear();
 		}
 
 		/// @brief Invalid id.
