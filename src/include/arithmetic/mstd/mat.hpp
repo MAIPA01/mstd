@@ -61,7 +61,7 @@ namespace mstd {
 	template<size_t C, size_t R, arithmetic T>
 	requires (C > 0 && R > 0)
 #else
-	template<size_t C, size_t R, class T, std::enable_if_t<(C > 0 && R > 0 && std::is_arithmetic_v<T>), bool> >
+	template<size_t C, size_t R, class T, std::enable_if_t<(C > 0 && R > 0 && std::is_arithmetic_v<T>), bool>>
 #endif
 	class mat {
 	public:
@@ -81,6 +81,18 @@ namespace mstd {
 	private:
 		/// @brief Columns.
 		column_type _values[C] = {};
+
+		/// @brief Determinant of the values of the rows y0 and y1 in the columns x and x + 1.
+		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T _sub_determinant(const size_t x, const size_t y0,
+		  const size_t y1) const noexcept {
+			return static_cast<T>((_values[x][y0] * _values[x + 1][y1]) - (_values[x + 1][y0] * _values[x][y1]));
+		}
+
+		/// @brief Cofactor of a 4x4 matrix: 3x3 determinant expanded along a column (a, b, c) with 2x2 determinants.
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 T _cofactor(const T& a, const T& sub_a, const T& b,
+		  const T& sub_b, const T& c, const T& sub_c) noexcept {
+			return static_cast<T>((a * sub_a) - (b * sub_b) + (c * sub_c));
+		}
 
 		/// @brief Copies values column by column from a table with rows_num values in a column.
 		template<class OT>
@@ -248,11 +260,13 @@ namespace mstd {
 			return res;
 		}
 
-		/// @brief Uniform scale matrix.
-		_MSTD_SQUARE_MAT
-		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 mat scale(const T& scale_factor) noexcept _MSTD_REQUIRES(C ==
-																														  R) {
-			return fill_identity(scale_factor);
+		/// @brief Uniform scale matrix, same as scale(vec(scale_factor)): the last value on the diagonal is 1.
+		_MSTD_ENABLE_IF_TEMPLATE(Type = value_type, (C == R && R > 1 && std::is_same_v<Type, value_type>))
+
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 mat scale(const T& scale_factor) noexcept _MSTD_REQUIRES(
+		  C == R && R > 1
+		) {
+			return scale(vec<R - 1, T>(scale_factor));
 		}
 
 #pragma region PREDEFINED_MATRIX_3x3
@@ -570,11 +584,19 @@ namespace mstd {
 			return *this;
 		}
 
-		/// @brief Determinant (Laplace expansion).
+		/// @brief Determinant (Laplace expansion, by pairs of columns for 4x4).
 		_MSTD_SQUARE_MAT
 		[[nodiscard]] _MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 T determinant() const noexcept _MSTD_REQUIRES(C == R) {
 				if constexpr (R == 1) { return _values[0][0]; }
 				else if constexpr (R == 2) { return (_values[0][0] * _values[1][1]) - (_values[0][1] * _values[1][0]); }
+				else if constexpr (R == 4) {
+					return static_cast<T>((_sub_determinant(0, 0, 1) * _sub_determinant(2, 2, 3)) -
+										  (_sub_determinant(0, 0, 2) * _sub_determinant(2, 1, 3)) +
+										  (_sub_determinant(0, 0, 3) * _sub_determinant(2, 1, 2)) +
+										  (_sub_determinant(0, 1, 2) * _sub_determinant(2, 0, 3)) -
+										  (_sub_determinant(0, 1, 3) * _sub_determinant(2, 0, 2)) +
+										  (_sub_determinant(0, 2, 3) * _sub_determinant(2, 0, 1)));
+				}
 				else {
 					// Laplace expansion along the first row
 					T det = T(0);
@@ -599,6 +621,29 @@ namespace mstd {
 				if constexpr (R == 1) { return mat(inv_d); }
 				else if constexpr (R == 2) {
 					return mat(_values[1][1] * inv_d, -_values[0][1] * inv_d, -_values[1][0] * inv_d, _values[0][0] * inv_d);
+				}
+				else if constexpr (R == 4) {
+					// determinants of pairs of rows in the first and the last two columns are shared by the cofactors
+					const T a01 = _sub_determinant(0, 0, 1), a02 = _sub_determinant(0, 0, 2), a03 = _sub_determinant(0, 0, 3);
+					const T a12 = _sub_determinant(0, 1, 2), a13 = _sub_determinant(0, 1, 3), a23 = _sub_determinant(0, 2, 3);
+					const T b01 = _sub_determinant(2, 0, 1), b02 = _sub_determinant(2, 0, 2), b03 = _sub_determinant(2, 0, 3);
+					const T b12 = _sub_determinant(2, 1, 2), b13 = _sub_determinant(2, 1, 3), b23 = _sub_determinant(2, 2, 3);
+					const auto& [m0, m1, m2, m3] = _values;
+
+					mat res;
+					res._values[0] =
+					  column_type(_cofactor(m1[1], b23, m1[2], b13, m1[3], b12), -_cofactor(m0[1], b23, m0[2], b13, m0[3], b12),
+						_cofactor(m3[1], a23, m3[2], a13, m3[3], a12), -_cofactor(m2[1], a23, m2[2], a13, m2[3], a12));
+					res._values[1] =
+					  column_type(-_cofactor(m1[0], b23, m1[2], b03, m1[3], b02), _cofactor(m0[0], b23, m0[2], b03, m0[3], b02),
+						-_cofactor(m3[0], a23, m3[2], a03, m3[3], a02), _cofactor(m2[0], a23, m2[2], a03, m2[3], a02));
+					res._values[2] =
+					  column_type(_cofactor(m1[0], b13, m1[1], b03, m1[3], b01), -_cofactor(m0[0], b13, m0[1], b03, m0[3], b01),
+						_cofactor(m3[0], a13, m3[1], a03, m3[3], a01), -_cofactor(m2[0], a13, m2[1], a03, m2[3], a01));
+					res._values[3] =
+					  column_type(-_cofactor(m1[0], b12, m1[1], b02, m1[2], b01), _cofactor(m0[0], b12, m0[1], b02, m0[2], b01),
+						-_cofactor(m3[0], a12, m3[1], a02, m3[2], a01), _cofactor(m2[0], a12, m2[1], a02, m2[2], a01));
+					return res *= inv_d;
 				}
 				else {
 					mat res;
@@ -788,14 +833,21 @@ namespace mstd {
 		}
 #endif
 
-		/// @brief Writes the matrix row by row with aligned columns.
+		/// @brief Writes the matrix row by row with aligned columns, numbers have the format of the stream.
 		friend std::ostream& operator<<(std::ostream& str, const mat& matrix) {
+			// characters are written as numbers
+			const auto value_at = [&matrix](const size_t x, const size_t y) {
+				return static_cast<utils::format_value_t<T>>(matrix[x][y]);
+			};
 			size_t cell_width = 0;
-			_MSTD_MAT_FOR_EACH(std::ostringstream oss; oss << matrix[x][y]; cell_width = utils::max(cell_width, oss.str().size()))
+			_MSTD_MAT_FOR_EACH(std::ostringstream oss; oss.copyfmt(str); oss.width(0); oss << value_at(x, y);
+			  cell_width = utils::max(cell_width, oss.str().size()))
 
 				for (size_t y = 0; y != R; ++y) {
 					str << (R == 1 ? '[' : (y == 0 ? '/' : (y == R - 1 ? '\\' : '|'))) << ' ';
-						for (size_t x = 0; x != C; ++x) { str << std::setw(static_cast<int>(cell_width)) << matrix[x][y] << ' '; }
+						for (size_t x = 0; x != C; ++x) {
+							str << std::setw(static_cast<int>(cell_width)) << value_at(x, y) << ' ';
+						}
 					str << (R == 1 ? ']' : (y == 0 ? '\\' : (y == R - 1 ? '/' : '|')));
 						if (y != R - 1) { str << '\n'; }
 				}

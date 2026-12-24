@@ -78,6 +78,10 @@ namespace mstd {
 #else
 		  alignof(T);
 #endif
+
+		/// @brief Type used to write values of T (characters are written as numbers).
+		template<class T>
+		using format_value_t = std::conditional_t<sizeof(T) == 1 && !std::is_same_v<T, bool>, int, T>;
 	} // namespace utils
 
 /**
@@ -89,7 +93,7 @@ namespace mstd {
 	template<size_t N, arithmetic T>
 	requires (N > 0)
 #else
-	template<size_t N, class T, std::enable_if_t<(N > 0 && std::is_arithmetic_v<T>), bool> >
+	template<size_t N, class T, std::enable_if_t<(N > 0 && std::is_arithmetic_v<T>), bool>>
 #endif
 	class vec {
 	public:
@@ -113,12 +117,22 @@ namespace mstd {
 		/// @brief Zero vector.
 		constexpr vec() noexcept = default;
 
-		/// @brief Vector from components, missing components are zero.
+		/// @brief Vector with every component equal to value (like in GLSL, same as fill()).
+#if _MSTD_HAS_CXX20
+		template<arithmetic OT>
+#else
+		template<class OT, std::enable_if_t<std::is_arithmetic_v<OT>, bool> = true>
+#endif
+		_MSTD_HOST_DEVICE constexpr explicit vec(const OT& value) noexcept {
+				for (size_t i = 0; i != N; ++i) { _values[i] = static_cast<T>(value); }
+		}
+
+		/// @brief Vector from two or more components, missing components are zero.
 #if _MSTD_HAS_CXX20
 		template<arithmetic... Ts>
-		requires (sizeof...(Ts) > 0 && sizeof...(Ts) <= N)
+		requires (sizeof...(Ts) > 1 && sizeof...(Ts) <= N)
 #else
-		template<class... Ts, std::enable_if_t<(sizeof...(Ts) > 0 && sizeof...(Ts) <= N && are_arithmetic_v<Ts...>), bool> = true>
+		template<class... Ts, std::enable_if_t<(sizeof...(Ts) > 1 && sizeof...(Ts) <= N && are_arithmetic_v<Ts...>), bool> = true>
 #endif
 		_MSTD_HOST_DEVICE constexpr vec(const Ts&... values) noexcept : _values { static_cast<T>(values)... } {
 		}
@@ -187,14 +201,10 @@ namespace mstd {
 		[[nodiscard]] _MSTD_HOST_DEVICE static constexpr vec zero() noexcept { return vec(); }
 
 		/// @brief Vector of ones.
-		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 vec one() noexcept { return fill(T(1)); }
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 vec one() noexcept { return vec(T(1)); }
 
 		/// @brief Vector with every component equal to value.
-		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 vec fill(const T& value) noexcept {
-			vec res;
-				for (size_t i = 0; i != N; ++i) { res._values[i] = value; }
-			return res;
-		}
+		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 vec fill(const T& value) noexcept { return vec(value); }
 
 #pragma endregion // PREDEFINED
 
@@ -437,11 +447,11 @@ namespace mstd {
 		/// @{
 		_MSTD_VEC_ELEMENT_WISE(fract, fracted, (), (), ::mstd::fract(_values[i]))
 		/// @}
-		/// @brief Modulo of components by divisor, floored for floats (in place / copy).
+		/// @brief Modulo of components by divisor, floored for floats, integers modulo 0 are unchanged (in place / copy).
 		/// @{
 		_MSTD_VEC_ELEMENT_WISE(mod, modded, (const T divisor), (divisor), _mod(_values[i], divisor))
 		/// @}
-		/// @brief Component-wise modulo, floored for floats (in place / copy).
+		/// @brief Component-wise modulo, floored for floats, integers modulo 0 are unchanged (in place / copy).
 		/// @{
 		_MSTD_VEC_ELEMENT_WISE(mod, modded, (const vec& other), (other), _mod(_values[i], other._values[i]))
 		/// @}
@@ -516,10 +526,16 @@ namespace mstd {
 		_MSTD_VEC_OPERATOR(*, *=)
 		/// @}
 
-		/// @brief Component-wise division, division by zero vector leaves the vector unchanged.
+		/// @brief Component-wise division, division by zero vector leaves the vector unchanged. For integers also a component
+		/// divided by zero is unchanged.
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 vec& operator/=(const vec& other) noexcept {
 				if (other.is_zero()) { return *this; }
-				for (size_t i = 0; i != N; ++i) { _values[i] /= other._values[i]; }
+				for (size_t i = 0; i != N; ++i) {
+						if constexpr (std::is_integral_v<T>) {
+								if (other._values[i] == T(0)) { continue; }
+						}
+					_values[i] /= other._values[i];
+				}
 			return *this;
 		}
 
@@ -598,20 +614,22 @@ namespace mstd {
 		/// @brief Component at idx (unchecked).
 		[[nodiscard]] _MSTD_HOST_DEVICE constexpr const T& operator[](const size_t idx) const noexcept { return _values[idx]; }
 
-		/// @brief Writes the vector as [x, y, ...].
+		/// @brief Writes the vector as [x, y, ...], numbers have the format of the stream (std::setprecision, std::fixed, ...).
 		friend std::ostream& operator<<(std::ostream& str, const vec& vector) {
 			str << "[";
-				for (size_t i = 0; i != N; ++i) { str << (i == 0 ? "" : ", ") << std::to_string(vector[i]); }
+				for (size_t i = 0; i != N; ++i) {
+					str << (i == 0 ? "" : ", ") << static_cast<utils::format_value_t<T>>(vector[i]);
+				}
 			return str << "]";
 		}
 
 #pragma endregion // OPERATORS
 
 	private:
-		/// @brief Floored modulo for floats, % for integers.
+		/// @brief Floored modulo for floats, % for integers (value for divisor 0).
 		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR23 T _mod(const T& value, const T& divisor) noexcept {
 				if constexpr (std::is_floating_point_v<T>) { return value - (divisor * std::floor(value / divisor)); }
-				else { return value % divisor; }
+				else { return divisor == T(0) ? value : static_cast<T>(value % divisor); }
 		}
 	};
 
@@ -766,11 +784,6 @@ namespace mstd {
 
 #pragma endregion // EXTRA_OPERATORS
 
-	namespace utils {
-		/// @brief Type used to format values of T (characters are formatted as numbers, like in operator<<).
-		template<class T>
-		using format_value_t = std::conditional_t<sizeof(T) == 1 && !std::is_same_v<T, bool>, int, T>;
-	} // namespace utils
 } // namespace mstd
 
 /// @}

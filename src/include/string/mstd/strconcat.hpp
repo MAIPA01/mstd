@@ -29,7 +29,11 @@ namespace mstd {
 				if constexpr (std::is_pointer_v<String>) {
 						if (str == nullptr) { return; }
 				}
-			out += str;
+				// also signed and unsigned characters
+				if constexpr (std::is_pointer_v<String> || std::is_array_v<String>) {
+					out += reinterpret_cast<const char*>(&str[0]);
+				}
+				else { out += str; }
 		}
 	} // namespace utils
 

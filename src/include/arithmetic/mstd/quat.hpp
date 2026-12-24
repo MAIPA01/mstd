@@ -32,7 +32,7 @@ namespace mstd {
 #if _MSTD_HAS_CXX20
 	template<arithmetic T>
 #else
-	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool> >
+	template<class T, std::enable_if_t<std::is_arithmetic_v<T>, bool>>
 #endif
 	class alignas(utils::vec_alignment<4, T>) quat {
 	public:
@@ -100,10 +100,13 @@ namespace mstd {
 			return static_cast<T>(std::sqrt(scalar(*this)));
 		}
 
-		/// @brief Scales the quaternion to length one.
+		/// @brief Scales the quaternion to length one (zero quaternion stays unchanged).
 		_MSTD_HOST_DEVICE _MSTD_CONSTEXPR20 quat& normalize() noexcept {
 #if _MSTD_DEVICE_CODE
-				if constexpr (std::is_floating_point_v<T>) { return *this *= utils::rsqrt(scalar(*this)); }
+				if constexpr (std::is_floating_point_v<T>) {
+					const T sq = scalar(*this);
+					return sq == T(0) ? *this : (*this *= utils::rsqrt(sq));
+				}
 #endif
 			return *this /= magnitude();
 		}
@@ -302,9 +305,9 @@ namespace mstd {
 			return !(*this == other);
 		}
 
-		/// @brief Writes the quaternion as (s, [x, y, z]).
+		/// @brief Writes the quaternion as (s, [x, y, z]), numbers have the format of the stream.
 		friend std::ostream& operator<<(std::ostream& str, const quat& quaternion) {
-			return str << "(" << std::to_string(quaternion.s) << ", " << quaternion.v << ")";
+			return str << "(" << static_cast<utils::format_value_t<T>>(quaternion.s) << ", " << quaternion.v << ")";
 		}
 
 #pragma endregion // OPERATORS

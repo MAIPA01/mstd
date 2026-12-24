@@ -51,4 +51,12 @@ namespace mstd::test {
 		EXPECT_LE(reallocations, 20u);
 		EXPECT_EQ(text.size(), 30'000u);
 	}
+
+	TEST(strconcat_regression, signed_and_unsigned_characters) {
+		const unsigned char text[]		   = { 'a', 'b', 0 };
+		const signed char other[]		   = { 'c', 0 };
+		const unsigned char* const pointer = text;
+		const signed char* const null	   = nullptr;
+		EXPECT_EQ(concat(text, other, pointer, null, static_cast<unsigned char>('d')), "abcabd");
+	}
 } // namespace mstd::test

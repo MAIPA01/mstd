@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <functional>
 #include <memory>
 #include <mstd/event_handler.hpp>
 #include <pch.hpp>
@@ -35,7 +36,7 @@ namespace mstd::test {
 
 	TEST(event_handler, reentrancy_safety_self_removal) {
 		mstd::method_event_handler handler;
-		size_t id1;
+		mstd::event_id id1;
 		bool second_called	 = false;
 		int first_call_count = 0;
 
@@ -251,6 +252,63 @@ namespace mstd::test {
 		*handler += [&calls] { ++calls; };
 		(*handler)();
 		EXPECT_EQ(handler, nullptr);
+		EXPECT_EQ(calls, 2);
+	}
+
+	TEST(event_handler, id_is_not_reused) {
+		mstd::method_event_handler handler;
+		int calls		 = 0;
+		const auto first = handler += [] {};
+		EXPECT_TRUE(handler.remove_callback(first));
+		const auto second = handler += [&calls] { ++calls; };
+
+		// the same place, another callback
+		EXPECT_EQ(first.id, second.id);
+		EXPECT_NE(first, second);
+		EXPECT_FALSE(handler.remove_callback(first));
+		EXPECT_FALSE(handler -= first);
+		handler();
+		EXPECT_EQ(calls, 1);
+		EXPECT_TRUE(handler -= second);
+		EXPECT_FALSE(handler -= second);
+
+		// also after removing every callback and after an assignment
+		const auto third = handler += [] {};
+		handler.remove_all_callbacks();
+		handler += [&calls] { ++calls; };
+		EXPECT_FALSE(handler.remove_callback(third));
+		const auto fourth = handler += [] {};
+		handler			  = mstd::method_event_handler();
+		handler += [] {};
+		handler += [&calls] { ++calls; };
+		EXPECT_FALSE(handler.remove_callback(fourth));
+		handler();
+		EXPECT_EQ(calls, 2);
+	}
+
+	TEST(event_handler, id_of_another_handler) {
+		mstd::method_event_handler first;
+		mstd::method_event_handler second;
+		const auto first_id	 = first += [] {};
+		const auto second_id = second += [] {};
+		EXPECT_FALSE(second.remove_callback(first_id));
+		EXPECT_TRUE(second.remove_callback(second_id));
+		EXPECT_TRUE(first.remove_callback(first_id));
+	}
+
+	TEST(event_handler, empty_id) {
+		static_assert(!mstd::event_id() && mstd::event_id { 0, 1 });
+		static_assert(!std::is_convertible_v<mstd::event_id, bool> && !std::is_convertible_v<size_t, mstd::event_id>);
+		mstd::method_event_handler handler;
+		int calls = 0;
+		EXPECT_TRUE(static_cast<bool>(handler += [&calls] { ++calls; }));
+		EXPECT_FALSE(handler.remove_callback(mstd::event_id()));
+
+		// an empty callback is not added (invoke() threw std::bad_function_call and skipped the next callbacks)
+		EXPECT_FALSE(static_cast<bool>(handler.add_callback(nullptr)));
+		EXPECT_EQ(handler += std::function<void()>(), mstd::event_id());
+		handler += [&calls] { ++calls; };
+		EXPECT_NO_THROW(handler());
 		EXPECT_EQ(calls, 2);
 	}
 } // namespace mstd::test

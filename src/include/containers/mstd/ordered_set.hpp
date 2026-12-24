@@ -95,36 +95,23 @@ namespace mstd {
 				else { return _index_of(value_type(item)); }
 		}
 
-		/// @brief Recalculates indexes of values from the given position.
-		_MSTD_CONSTEXPR20 void _update_indexes(const size_type from) {
-			static_assert(std::is_copy_constructible_v<value_type>, "Is not copy constructible");
-				for (size_type i = from; i != _ordered_elements.size(); ++i) { _elements_map[_ordered_elements[i]] = i; }
-		}
-
 		/// @brief Inserts the value before where, an existing value is moved there. Returns its index.
 		template<class U>
 		_MSTD_CONSTEXPR20 size_type _insert(const_iterator where, U&& item) {
-			const auto where_offset = static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where));
-			const auto it			= _elements_map.find(item);
-				if (it == _elements_map.end()) {
-					_ordered_elements.insert(where, std::forward<U>(item));
-					_update_indexes(where_offset);
-					return where_offset;
-				}
-
-			// existing value is moved to where (no reallocation, item can be a reference to an element)
-			const size_type from = it->second, to = from < where_offset ? where_offset - 1 : where_offset;
-			utils::move_element(_ordered_elements.begin(), from, to);
-			_update_indexes(std::min(from, to));
-			return to;
+			static_assert(std::is_copy_constructible_v<value_type>, "Is not copy constructible");
+			return utils::insert_ordered<false>(_ordered_elements, _elements_map,
+			  static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where)), std::forward<U>(item),
+			  utils::whole_element());
 		}
 
 		/// @brief Appends the values which are not in the set yet.
 		template<class Iter>
 		_MSTD_CONSTEXPR20 void _append_new(Iter begin, Iter end) {
 				for (Iter iter = begin; iter != end; ++iter) {
-					value_type value(*iter); // once, a std::move_iterator moves from the element
-						if (!contains(value)) { insert_back(std::move(value)); }
+					_ordered_elements.emplace_back(*iter);
+						if (!_elements_map.emplace(_ordered_elements.back(), _ordered_elements.size() - 1).second) {
+							_ordered_elements.pop_back();
+						}
 				}
 		}
 
@@ -221,11 +208,8 @@ namespace mstd {
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
-			auto offset = std::distance(_ordered_elements.cbegin(), where);
-				for (Iter iter = begin; iter != end; ++iter) {
-					offset =
-					  static_cast<difference_type>(_insert(std::next(_ordered_elements.cbegin(), offset), value_type(*iter))) + 1;
-				}
+			utils::insert_ordered_range<false>(_ordered_elements, _elements_map,
+			  static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where)), begin, end, utils::whole_element());
 		}
 
 		/// @brief Inserts the values before where.
@@ -263,8 +247,7 @@ namespace mstd {
 				if (element_offset == size()) { return; }
 			// before the vector, item can be a reference to its element
 			_elements_map.erase(_ordered_elements[element_offset]);
-			_ordered_elements.erase(std::next(_ordered_elements.begin(), static_cast<difference_type>(element_offset)));
-			_update_indexes(element_offset);
+			utils::erase_ordered(_ordered_elements, _elements_map, element_offset, utils::whole_element());
 		}
 
 		/// @brief Checks if the value is in the set (K: see erase()).

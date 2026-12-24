@@ -13,7 +13,9 @@
 
 #include <mstd/config.hpp>
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 #endif

@@ -118,7 +118,8 @@ namespace mstd {
 	}
 
 /// @brief Maps input from [curr_start, curr_end] to [expected_start, expected_end]. Integers are rounded towards
-/// expected_start, the product of the distances has to fit in 64 bits (always true for types up to 32 bits).
+/// expected_start, the product of the distances has to fit in 64 bits (always true for types up to 32 bits). If curr_start
+/// equals curr_end, the result is expected_start for integers.
 #if _MSTD_HAS_CXX20
 	template<arithmetic T>
 #else
@@ -127,6 +128,7 @@ namespace mstd {
 	_MSTD_HOST_DEVICE constexpr T remap(const T& input, const T& curr_start, const T& curr_end, const T& expected_start,
 	  const T& expected_end) noexcept {
 			if constexpr (std::is_integral_v<T>) {
+					if (curr_start == curr_end) { return expected_start; }
 				const uintmax_t moved = utils::distance(expected_start, expected_end) * utils::distance(curr_start, input) /
 										utils::distance(curr_start, curr_end);
 				const bool backwards  = ((expected_end < expected_start) != (input < curr_start)) != (curr_end < curr_start);

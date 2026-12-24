@@ -97,12 +97,6 @@ namespace mstd {
 				else { return _index_of(key_type(key)); }
 		}
 
-		/// @brief Recalculates indexes of keys from the given position.
-		_MSTD_CONSTEXPR20 void _update_indexes(const size_type from) {
-			static_assert(std::is_copy_constructible_v<key_type>, "Key is not copy constructible!");
-				for (size_type i = from; i != _ordered_elements.size(); ++i) { _elements_map[_ordered_elements[i].first] = i; }
-		}
-
 		/// @brief Inserts the pair before where.
 		template<class UK, class U>
 		_MSTD_CONSTEXPR20 mapped_type& _emplace(const_iterator where, UK&& key, U&& value) {
@@ -118,20 +112,10 @@ namespace mstd {
 		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced. Returns its index.
 		template<class U>
 		_MSTD_CONSTEXPR20 size_type _insert(const_iterator where, U&& value) {
-			const auto where_offset = static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where));
-			const auto it			= _elements_map.find(value.first);
-				if (it == _elements_map.end()) {
-					_ordered_elements.insert(where, std::forward<U>(value));
-					_update_indexes(where_offset);
-					return where_offset;
-				}
-
-			// existing pair gets the new value and is moved to where (no reallocation, value can be a reference to it)
-			const size_type from = it->second, to = from < where_offset ? where_offset - 1 : where_offset;
-			_ordered_elements[from] = std::forward<U>(value);
-			utils::move_element(_ordered_elements.begin(), from, to);
-			_update_indexes(std::min(from, to));
-			return to;
+			static_assert(std::is_copy_constructible_v<key_type>, "Key is not copy constructible!");
+			return utils::insert_ordered<true>(_ordered_elements, _elements_map,
+			  static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where)), std::forward<U>(value),
+			  utils::first_of_pair());
 		}
 
 		/// @brief Value of the key, inserts a default value if the key is missing.
@@ -244,11 +228,8 @@ namespace mstd {
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
-			auto offset = std::distance(_ordered_elements.cbegin(), where);
-				for (Iter iter = begin; iter != end; ++iter) {
-					offset =
-					  static_cast<difference_type>(_insert(std::next(_ordered_elements.cbegin(), offset), value_type(*iter))) + 1;
-				}
+			utils::insert_ordered_range<true>(_ordered_elements, _elements_map,
+			  static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where)), begin, end, utils::first_of_pair());
 		}
 
 		/// @brief Inserts the pairs before where.
@@ -285,8 +266,7 @@ namespace mstd {
 				if (element_offset == size()) { return; }
 			// before the vector, key can be a reference to its element
 			_elements_map.erase(_ordered_elements[element_offset].first);
-			_ordered_elements.erase(std::next(_ordered_elements.begin(), static_cast<difference_type>(element_offset)));
-			_update_indexes(element_offset);
+			utils::erase_ordered(_ordered_elements, _elements_map, element_offset, utils::first_of_pair());
 		}
 
 		/// @brief Value of the key, throws std::out_of_range if it is missing (K: see erase()).

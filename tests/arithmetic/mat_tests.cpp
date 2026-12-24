@@ -1,4 +1,7 @@
 #include <gtest/gtest.h>
+#include <cmath>
+#include <cstdint>
+#include <iomanip>
 #include <mstd/mat.hpp>
 #include <pch.hpp>
 #include <sstream>
@@ -287,7 +290,7 @@ namespace mstd::test {
 		const vec4 point(1.f, 2.f, 3.f, 1.f);
 		EXPECT_EQ(mat4::translation(vec3(1.f, 1.f, 1.f)) * point, vec4(2.f, 3.f, 4.f, 1.f));
 		EXPECT_EQ(mat4::scale(vec3(2.f, 3.f, 4.f)) * point, vec4(2.f, 6.f, 12.f, 1.f));
-		EXPECT_EQ(mat4::scale(2.f) * point, vec4(2.f, 4.f, 6.f, 2.f));
+		EXPECT_EQ(mat4::scale(2.f) * point, vec4(2.f, 4.f, 6.f, 1.f));
 	}
 
 	TEST(mat, view_and_projection) {
@@ -434,5 +437,52 @@ namespace mstd::test {
 		EXPECT_EQ(m, mat2(0.f, 2.f, 4.f, 6.f));
 		m.clamp(m[0][1], m[1][0]);
 		EXPECT_EQ(m, mat2(2.f, 2.f, 4.f, 4.f));
+	}
+
+	TEST(mat_regression, uniform_scale) {
+		EXPECT_EQ(mat4::scale(2.f), mat4::scale(vec3(2.f, 2.f, 2.f)));
+		EXPECT_EQ(mat4::scale(2.f) * vec4(1.f, 2.f, 3.f, 1.f), vec4(2.f, 4.f, 6.f, 1.f)); // w stays 1
+		EXPECT_EQ(mat3::scale(3.f), mat3::scale(vec2(3.f)));
+	}
+
+	TEST(mat_regression, inverse_and_determinant_4x4) {
+		// integers with the determinant 1 are exact
+		const mat<4, 4, int> exact(1, 2, 3, 4, 0, 1, 5, 6, 0, 0, 1, 7, 0, 0, 0, 1);
+		EXPECT_EQ(exact.determinant(), 1);
+		EXPECT_TRUE((exact * exact.inverted() == mat<4, 4, int>::identity()));
+		EXPECT_EQ((mat<4, 4, int>(2, 0, 1, 3, 1, 4, 0, 2, 3, 1, 5, 0, 0, 2, 1, 6).determinant()), 213);
+		EXPECT_TRUE(mat4(1.f, 2.f, 3.f, 4.f, 2.f, 4.f, 6.f, 8.f).inverted() == mat4()); // singular
+
+		uint32_t state	  = 3;
+		const auto random = [&state] {
+			state = (state * 1'664'525u) + 1'013'904'223u;
+			return (static_cast<double>(state >> 16u) / 32'768.) - 1.;
+		};
+			for (int test = 0; test != 200; ++test) {
+				dmat4 m;
+					for (size_t x = 0; x != 4; ++x) {
+							for (size_t y = 0; y != 4; ++y) { m[x][y] = random(); }
+					}
+				// Laplace expansion along the first column
+				double det = 0.;
+					for (size_t x = 0; x != 4; ++x) {
+						det += (x % 2 == 0 ? 1. : -1.) * m[x][0] * m.get_sub_matrix(0, x).determinant();
+					}
+				ASSERT_NEAR(m.determinant(), det, 1e-12);
+					if (std::abs(det) < 0.01) { continue; }
+				const dmat4 product = m * m.inverted();
+					for (size_t x = 0; x != 4; ++x) {
+							for (size_t y = 0; y != 4; ++y) { ASSERT_NEAR(product[x][y], x == y ? 1. : 0., 1e-10); }
+					}
+			}
+	}
+
+	TEST(mat_regression, stream_has_the_format_of_numbers) {
+		std::ostringstream stream;
+		stream << std::fixed << std::setprecision(1) << mat2(1.f, 2.f, 3.25f, 14.f);
+		EXPECT_EQ(stream.str(), "/  1.0  3.2 \\\n\\  2.0 14.0 /");
+		stream.str("");
+		stream << mat<1, 2, uint8_t>(uint8_t { 65 }, uint8_t { 1 });
+		EXPECT_EQ(stream.str(), "/ 65 \\\n\\  1 /");
 	}
 } // namespace mstd::test

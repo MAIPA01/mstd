@@ -41,6 +41,17 @@
 - `mstd_assert` writes the message to `stderr`. Debug builds of GCC and Clang (without `NDEBUG`) stop at a failed
   assert, like the ones of MSVC, it did nothing there before.
 - `at()` of `ordered_map` and `bimap` only throws `std::out_of_range` with the key, without an assert before it.
+- `event_handler::add_callback` returns `mstd::event_id` (the place of the callback and a unique version) instead of
+  `size_t`: an id of a removed callback does not remove another one which was added in its place. `if (id)` is false for
+  the id of no callback.
+- `event_handler::add_callback(nullptr)` does not add the callback and returns an empty `event_id` (`invoke()` threw
+  `std::bad_function_call` and skipped the next callbacks). `event_handler::events_type` is private.
+- `vec` from one scalar is `explicit` and fills every component, like in GLSL: `vec3(2.f)` is `(2, 2, 2)`, it was
+  `(2, 0, 0)`. `vec3 v = 2.f;` does not compile.
+- `mat::scale(factor)` is the same as `scale(vec(factor))`: it leaves the last value of the diagonal equal to 1 (`w` was
+  also scaled, so the division by `w` cancelled the scale). `fill_identity(factor)` gives the old matrix.
+- `operator<<` of `vec` and `quat` writes numbers in the format of the stream (`[1, 2.5]`, `std::setprecision`) instead of
+  always 6 digits after the point (`1e-7` was `0.000000`).
 - Names of the tests are `snake_case` (`TEST(vec, size_names)`), filters of test names have to be changed.
 
 ### Added
@@ -109,7 +120,19 @@
 - `ordered_map[key]` and `emplace` with values which can only be moved (`std::unique_ptr`).
 - `add_overflow` and the others with NaN or a too big floating point: the conversion to the integer was undefined, now
   the function returns `true` and the result is clamped (0 for NaN).
-- `concat` and `concat_to`: `nullptr` is an empty string (it crashed), appending in a loop is amortized O(1).
+- `concat` and `concat_to`: `nullptr` is an empty string (it crashed), appending in a loop is amortized O(1), they accept
+  `const unsigned char*` and `const signed char*`.
+- `stable_vector::insert(first, last)` with iterators which can be read only once (`std::istream_iterator`): only one value
+  was inserted.
+- `quat::normalize()` of the zero quaternion in device code leaves it unchanged (it was NaN), like on the host.
+- Division of integers by zero does not stop the program: `ivec / ivec` and `mod` leave the component unchanged, `remap`
+  of an empty range gives `expected_start`.
+- `ordered_map`, `ordered_set` and `bimap` stay consistent if an insertion throws (e.g. `std::bad_alloc`): inserting one
+  element changes nothing then.
+- `operator<<` of `mat` writes 8-bit integers as numbers and uses the precision of the stream.
+- Inverse and determinant of 4x4 matrices are about 25 times faster. `ordered_map` and `ordered_set` recalculate the
+  indexes once for an inserted range (it was after every element). Erasing from the beginning of a big `bimap` is about 15
+  times faster.
 
 ## 2.1.2
 

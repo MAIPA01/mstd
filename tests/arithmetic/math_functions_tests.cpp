@@ -97,4 +97,9 @@ namespace mstd::test {
 		static_assert(remap<uint8_t>(128, 0, 255, 0, 100) == 50);
 		EXPECT_FLOAT_EQ(remap(5.f, 0.f, 10.f, 0.f, 5.f), 2.5f);
 	}
+
+	TEST(math_functions_regression, remap_of_an_empty_range) {
+		static_assert(remap(5, 3, 3, 10, 20) == 10);
+		SUCCEED();
+	}
 } // namespace mstd::test

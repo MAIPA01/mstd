@@ -106,12 +106,12 @@ namespace mstd {
 		/// @brief Index of every value.
 		_inverted_map_type _inverted_map;
 
-		/// @brief Recalculates indexes of pairs from the given position.
-		_MSTD_CONSTEXPR20 void _update_indexes(const size_type from) {
-				for (size_type i = from; i != _data.size(); ++i) {
-					_map[_data[i].first]		   = i;
-					_inverted_map[_data[i].second] = i;
-				}
+		/// @brief Removes the pair at the index, its key and value are not in the maps any more.
+		_MSTD_CONSTEXPR20 void _erase_data(const size_type idx) {
+			const size_type old_size = _data.size();
+			_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
+			utils::shift_indexes(_data, _map, idx + 1, old_size, -1, utils::first_of_pair());
+			utils::shift_indexes(_data, _inverted_map, idx + 1, old_size, -1, utils::second_of_pair());
 		}
 
 		/// @brief Removes the pair at the index.
@@ -119,8 +119,7 @@ namespace mstd {
 			// maps first, the key or value passed to erase() can be a reference to the erased pair
 			_map.erase(_data[idx].first);
 			_inverted_map.erase(_data[idx].second);
-			_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
-			_update_indexes(idx);
+			_erase_data(idx);
 		}
 
 		/// @brief Inserts the pair (see _insert()).
@@ -129,26 +128,34 @@ namespace mstd {
 			return _insert(std::make_pair(std::forward<UK>(key), std::forward<U>(value)));
 		}
 
-		/// @brief Inserts the pair, replacing pairs with the same key or the same value.
+		/// @brief Inserts the pair, replacing pairs with the same key or the same value. If an exception is thrown (memory, a
+		/// copy of the pair), nothing changes.
 		template<class U>
 		_MSTD_CONSTEXPR20 const mapped_type& _insert(U&& value) {
 			const size_type old_size  = _data.size();
-			const auto key_it		  = _map.find(value.first);
-			const auto value_it		  = _inverted_map.find(value.second);
-			const size_type key_idx	  = key_it != _map.end() ? key_it->second : old_size;
-			const size_type value_idx = value_it != _inverted_map.end() ? value_it->second : old_size;
+			const size_type key_idx	  = _index_of(_map, value.first);
+			const size_type value_idx = _index_of(_inverted_map, value.second);
 				if (key_idx == value_idx && key_idx != old_size) { return _data[key_idx].second; }
 
-				// erase bigger index first, so the smaller one stays valid
-				for (const size_type idx : { std::max(key_idx, value_idx), std::min(key_idx, value_idx) }) {
-						if (idx == old_size) { continue; }
-					_map.erase(_data[idx].first);
-					_inverted_map.erase(_data[idx].second);
-					_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
+			_data.push_back(std::forward<U>(value));
+			const value_type& pair = _data.back();
+				try {
+					_map[pair.first]		   = old_size;
+					_inverted_map[pair.second] = old_size;
+				}
+				catch (...) {
+						if (key_idx == old_size) { _map.erase(pair.first); }
+						else { _map[pair.first] = key_idx; }
+					_data.pop_back();
+					throw;
 				}
 
-			_data.push_back(std::forward<U>(value));
-			_update_indexes(std::min(std::min(key_idx, value_idx), _data.size() - 1));
+				// pairs replaced by the new one, bigger index first, so the smaller one stays valid
+				if (key_idx != old_size) { _inverted_map.erase(_data[key_idx].second); }
+				if (value_idx != old_size) { _map.erase(_data[value_idx].first); }
+				for (const size_type idx : { std::max(key_idx, value_idx), std::min(key_idx, value_idx) }) {
+						if (idx != old_size) { _erase_data(idx); }
+				}
 			return _data.back().second;
 		}
 

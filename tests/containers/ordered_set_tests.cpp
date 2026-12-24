@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cctype>
 #include <iterator>
 #include <mstd/hash.hpp>
 #include <mstd/ordered_set.hpp>
@@ -403,5 +404,26 @@ namespace mstd::test {
 		set.insert(set.find(3), { 4, 7, 2, 8 });
 		EXPECT_TRUE(set == (ordered_set<int> { 1, 4, 7, 2, 8, 3 }));
 			for (const int value : set) { EXPECT_EQ(*set.find(value), value); }
+	}
+
+	TEST(ordered_set_regression, range_keeps_the_existing_values) {
+		// equal values can be different: the ones from the set are kept
+		struct no_case_hash {
+			size_t operator()(const std::string& text) const { return text.size(); }
+		};
+
+		struct no_case_equal {
+			bool operator()(const std::string& a, const std::string& b) const {
+				return a.size() == b.size() && (a.empty() || std::tolower(a[0]) == std::tolower(b[0]));
+			}
+		};
+
+		ordered_set<std::string, no_case_hash, no_case_equal> set = { "a", "b", "c" };
+		set.insert(set.begin(), { "C", "d", "D" });
+		ASSERT_EQ(set.size(), 4u);
+		EXPECT_EQ(set[0], "c");
+		EXPECT_EQ(set[1], "d");
+		EXPECT_EQ(set[2], "a");
+		EXPECT_EQ(set.find("B")->front(), 'b');
 	}
 } // namespace mstd::test

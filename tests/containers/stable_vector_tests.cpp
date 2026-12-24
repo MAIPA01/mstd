@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
+#include <iterator>
 #include <limits>
 #include <mstd/stable_vector.hpp>
 #include <pch.hpp>
+#include <sstream>
 #include <string>
 #include <type_traits>
 
@@ -896,5 +898,15 @@ namespace mstd::test {
 		EXPECT_EQ(constant.try_at(5), nullptr);
 		EXPECT_EQ(values.try_get(5), values.end());
 		EXPECT_EQ(constant.try_get(5), constant.cend());
+	}
+
+	TEST(stable_vector_regression, insert_of_a_range_which_is_read_once) {
+		std::istringstream stream("1 2 3");
+		stable_vector<int> values = { 0 };
+		const auto it			  = values.insert(std::istream_iterator<int>(stream), std::istream_iterator<int>());
+		EXPECT_EQ(*it, 1);
+		EXPECT_EQ(values.size(), 4u);
+		EXPECT_EQ(values.active_slots(), 4u);
+			for (size_t id = 0; id != 4; ++id) { EXPECT_EQ(values.at(id), static_cast<int>(id)); }
 	}
 } // namespace mstd::test

@@ -1,4 +1,7 @@
 #include <gtest/gtest.h>
+#include <cstdint>
+#include <iomanip>
+#include <limits>
 #include <mstd/mat.hpp>
 #include <mstd/vec.hpp>
 #include <pch.hpp>
@@ -523,5 +526,33 @@ namespace mstd::test {
 		const vec2 straight = refract(vec2(0.f, -1.f), normal, 1.5f);
 		EXPECT_FLOAT_NEAR(straight[0], 0.f);
 		EXPECT_FLOAT_NEAR(straight[1], -1.f);
+	}
+
+	TEST(vec_regression, one_scalar_fills_the_vector) {
+		static_assert(!std::is_convertible_v<float, vec3> && !std::is_convertible_v<int, ivec2>);
+		static_assert(std::is_constructible_v<vec3, float> && std::is_constructible_v<vec3, int>);
+		constexpr vec3 filled(2.f);
+		EXPECT_EQ(filled, vec3(2.f, 2.f, 2.f));
+		EXPECT_EQ(vec3 { 3 }, vec3::fill(3.f));
+		EXPECT_EQ(ivec4(1.9), ivec4::one());
+		EXPECT_EQ(vec3(1.f, 2.f), vec3(1.f, 2.f, 0.f)); // two or more: the missing ones are zero
+	}
+
+	TEST(vec_regression, integer_division_by_zero) {
+		EXPECT_EQ(ivec3(7, 8, 9) / ivec3(2, 0, 3), ivec3(3, 8, 3));
+		EXPECT_EQ(ivec2(7, 8) / 0, ivec2(7, 8));
+		EXPECT_EQ(mod(ivec3(7, 8, 9), ivec3(4, 0, 5)), ivec3(3, 8, 4));
+		EXPECT_EQ(mod(ivec2(7, 8), 0), ivec2(7, 8));
+		const vec2 divided = vec2(1.f, 2.f) / vec2(0.f, 2.f); // like in IEEE 754
+		EXPECT_EQ(divided, vec2(std::numeric_limits<float>::infinity(), 1.f));
+	}
+
+	TEST(vec_regression, stream_has_the_format_of_numbers) {
+		std::ostringstream stream;
+		stream << vec2(1e-7f, 2.5f) << vec<2, uint8_t>(uint8_t { 65 }, uint8_t { 1 });
+		EXPECT_EQ(stream.str(), "[1e-07, 2.5][65, 1]");
+		stream.str("");
+		stream << std::fixed << std::setprecision(2) << vec2(1.f, 2.345f) << fquat(1.f, 2.f, 3.f, 4.f);
+		EXPECT_EQ(stream.str(), "[1.00, 2.35](1.00, [2.00, 3.00, 4.00])");
 	}
 } // namespace mstd::test

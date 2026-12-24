@@ -250,9 +250,17 @@ namespace mstd {
 #else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
 #endif
-		_MSTD_CONSTEXPR20 iterator insert(Iter first, Iter last) {
-			_reserve_free_slots(static_cast<size_type>(std::distance(first, last)));
-			return _data.insert(_data.cend(), first, last);
+		_MSTD_CONSTEXPR20 iterator insert(Iter first, const Iter& last) {
+				if constexpr (std::is_base_of_v<std::forward_iterator_tag,
+								typename std::iterator_traits<Iter>::iterator_category>) {
+					_reserve_free_slots(static_cast<size_type>(std::distance(first, last)));
+					return _data.insert(_data.cend(), first, last);
+				}
+				else { // the range can be read only once
+					const auto position = static_cast<difference_type>(_data.size());
+						for (; first != last; ++first) { _insert(value_type(*first)); }
+					return std::next(_data.begin(), position);
+				}
 		}
 
 		/// @brief Inserts the values on free ids.

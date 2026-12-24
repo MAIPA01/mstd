@@ -1,10 +1,15 @@
 #include <gtest/gtest.h>
+#include <cstdint>
+#include <functional>
+#include <iterator>
 #include <memory>
 #include <mstd/hash.hpp>
 #include <mstd/ordered_map.hpp>
 #include <pch.hpp>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace mstd::test {
 	class ordered_map_test : public ::testing::Test {
@@ -483,5 +488,56 @@ namespace mstd::test {
 		// a key which cannot be formatted
 		const ordered_map<std::unique_ptr<int>, int> pointers;
 		EXPECT_THROW(std::ignore = pointers.at(std::unique_ptr<int>()), std::out_of_range);
+	}
+
+	TEST(ordered_map_regression, insert_of_a_range_is_like_inserts_one_after_another) {
+		uint32_t state	  = 7;
+		const auto random = [&state](const uint32_t end) {
+			state = (state * 1'664'525u) + 1'013'904'223u;
+			return static_cast<int>((state >> 16u) % end);
+		};
+			for (int test = 0; test != 500; ++test) {
+				ordered_map<int, int> map;
+					for (int i = random(20); i != 0; --i) { map[random(30)] = i; }
+				ordered_map<int, int> expected = map;
+				std::vector<std::pair<int, int>> values;
+					for (int i = random(20); i != 0; --i) { values.emplace_back(random(30), 100 + i); }
+
+				const auto where = random(static_cast<uint32_t>(map.size()) + 1);
+				map.insert(std::next(map.begin(), where), values.begin(), values.end());
+				auto offset = where;
+					for (const auto& value : values) {
+						expected.insert(std::next(expected.begin(), offset), value);
+						offset = static_cast<int>(std::distance(expected.begin(), expected.find(value.first))) + 1;
+					}
+				ASSERT_TRUE(map == expected);
+					for (auto it = map.begin(); it != map.end(); ++it) { ASSERT_TRUE(map.find(it->first) == it); }
+			}
+	}
+
+	// hashes are counted: indexes were recalculated after every element of the range
+	TEST(ordered_map_regression, number_of_lookups) {
+		static size_t hashes = 0;
+
+		struct counting_hash {
+			size_t operator()(const int value) const noexcept {
+				++hashes;
+				return std::hash<int>()(value);
+			}
+		};
+
+		ordered_map<int, int, counting_hash> map;
+			for (int i = 0; i != 1000; ++i) { map[i] = i; }
+		std::vector<std::pair<int, int>> values;
+			for (int i = 0; i != 1000; ++i) { values.emplace_back(-1 - i, i); }
+
+		hashes = 0;
+		map.insert(map.begin(), values.begin(), values.end());
+		EXPECT_LE(hashes, 20'000u);
+		hashes = 0;
+			for (int i = 0; i != 100; ++i) { map.erase(map.begin()->first); }
+		EXPECT_LE(hashes, 10'000u);
+		EXPECT_EQ(map.size(), 1900u);
+		EXPECT_EQ(map.find(500)->second, 500);
 	}
 } // namespace mstd::test

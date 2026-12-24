@@ -239,4 +239,6 @@ namespace mstd::test {
 		EXPECT_NEAR(angles[1], 90.f, 0.01f);
 		EXPECT_EQ(angles[2], 0.f);
 	}
+
+	TEST(quat_regression, normalize_zero) { EXPECT_EQ(fquat().normalized(), fquat()); }
 } // namespace mstd::test

@@ -212,7 +212,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
     - `assert`: `mstd_assert(expression, "format {}", value)`, which writes to `stderr` and stops in the debugger in debug
       builds, and macros for easy defining your own assert
 - **Events**:
-    - `event_handler`: List of callbacks called on an event, they can add and remove callbacks (also themselves)
+    - `event_handler`: List of callbacks called on an event, they can add and remove callbacks (also themselves),
+      `mstd::event_id` returned for a callback is never reused
 
 ## Macros
 
