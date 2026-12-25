@@ -250,6 +250,7 @@
 
 #ifdef MSTD_ENABLE_ENUMS_MACROS
 #include <array>
+#include <cstdlib>
 #include <initializer_list>
 #include <ostream>
 #include <stdexcept>
@@ -307,13 +308,17 @@ namespace mstd::utils {
 	}
 
 	/// @brief Value of the item with the text.
-	/// @throws std::invalid_argument for an unknown text
+	/// @throws std::invalid_argument for an unknown text (std::abort without exceptions: -fno-exceptions)
 	template<class E, bool Bits, size_t N>
 	[[nodiscard]] constexpr E enum_from_text(const std::array<enum_item<E, Bits>, N>& items, const std::string_view text) {
 			for (const auto& item : items) {
 					if (item.text == text) { return item.value; }
 			}
+#ifdef __cpp_exceptions
 		throw std::invalid_argument("Unknown enum string: " + std::string(text));
+#else
+		std::abort();
+#endif
 	}
 } // namespace mstd::utils
 

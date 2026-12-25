@@ -463,6 +463,7 @@ namespace mstd::test {
 		const vec3 zero;
 		const vec3 x(1.f, 0.f, 0.f);
 		EXPECT_FLOAT_NEAR(x.angle_between(zero), 0.f);
+		EXPECT_FLOAT_NEAR(zero.angle_between(x), 0.f);
 		EXPECT_FLOAT_NEAR(x.angle_between(vec3(0.f, 2.f, 0.f)), pi_v<float> / 2.f);
 
 		vec3 divided(2.f, 4.f, 6.f);

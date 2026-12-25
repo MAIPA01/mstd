@@ -702,7 +702,7 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Checks if both vectors have the same values and ids.
+		/// @brief Checks if both vectors have the same values, ids and order of free ids (the next inserts get the same ids).
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator==(const stable_vector& other) const {
 			return _data == other._data && _to_id == other._to_id; // _to_data is the inverse of _to_id
 		}
@@ -711,7 +711,7 @@ namespace mstd {
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator!=(const stable_vector& other) const { return !(*this == other); }
 
 #if _MSTD_HAS_CXX20
-		/// @brief Lexicographical comparison of values, then ids.
+		/// @brief Lexicographical comparison of values, then ids (also the order of free ids).
 		[[nodiscard]] constexpr auto operator<=>(const stable_vector& other) const {
 			// values can have a weaker ordering than ids (std::partial_ordering of double)
 			using category = std::common_comparison_category_t<decltype(_data <=> other._data), std::strong_ordering>;
@@ -720,7 +720,7 @@ namespace mstd {
 			return category(_to_id <=> other._to_id); // _to_data is the inverse of _to_id
 		}
 #else
-		/// @brief Lexicographical comparison of values, then ids.
+		/// @brief Lexicographical comparison of values, then ids (also the order of free ids).
 		/// @{
 		[[nodiscard]] bool operator<(const stable_vector& other) const {
 				if (_data < other._data) { return true; }

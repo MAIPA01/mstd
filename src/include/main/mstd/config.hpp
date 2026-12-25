@@ -280,6 +280,19 @@
 #define _MSTD_DELETE(reason) delete
 #endif
 #pragma endregion
+
+#pragma region EXCEPTIONS
+// cleanup after exceptions of other code (std::bad_alloc, copies of values), nothing without exceptions (-fno-exceptions)
+#ifdef __cpp_exceptions
+#define _MSTD_TRY		try
+#define _MSTD_CATCH_ALL catch (...)
+#define _MSTD_RETHROW	throw
+#else
+#define _MSTD_TRY		if constexpr (true)
+#define _MSTD_CATCH_ALL else
+#define _MSTD_RETHROW	((void)0)
+#endif
+#pragma endregion
 /// @}
 
 #endif

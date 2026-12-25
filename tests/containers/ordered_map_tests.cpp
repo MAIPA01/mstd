@@ -443,11 +443,18 @@ namespace mstd::test {
 		 }));
 	}
 
-	TEST(ordered_map_test_missing, at_throws) {
+	// debug builds stop at the assert (MSVC only reports it here, see test_environment.cpp), others throw
+#if _MSTD_DEBUG_BUILD && !defined(_MSC_VER)
+#define EXPECT_MISSING(expression, text) EXPECT_DEATH(std::ignore = (expression), text)
+#else
+#define EXPECT_MISSING(expression, text) EXPECT_THROW(std::ignore = (expression), std::out_of_range)
+#endif
+
+	TEST(ordered_map_test_missing, at_asserts_or_throws) {
 		const ordered_map<int, int> map = {
 			{ 1, 10 }
 		};
-		EXPECT_THROW(std::ignore = map.at(2), std::out_of_range);
+		EXPECT_MISSING(map.at(2), "Key '2' not found");
 		EXPECT_EQ(map.at(1), 10);
 	}
 
@@ -476,18 +483,13 @@ namespace mstd::test {
 		EXPECT_EQ(map.size(), 3u);
 	}
 
-	TEST(ordered_map_regression, exception_of_a_missing_key) {
+	TEST(ordered_map_regression, message_of_a_missing_key) {
 		const ordered_map<std::string, int> map;
-			try {
-				std::ignore = map.at("name");
-				ADD_FAILURE();
-			}
-			catch (const std::out_of_range& error) {
-				EXPECT_STREQ(error.what(), "'name' not found");
-			}
+		EXPECT_MISSING(map.at("name"), "Key 'name' not found");
+		EXPECT_MISSING(map["name"], "Key 'name' not found");
 		// a key which cannot be formatted
 		const ordered_map<std::unique_ptr<int>, int> pointers;
-		EXPECT_THROW(std::ignore = pointers.at(std::unique_ptr<int>()), std::out_of_range);
+		EXPECT_MISSING(pointers.at(std::unique_ptr<int>()), "Key not found");
 	}
 
 	TEST(ordered_map_regression, insert_of_a_range_is_like_inserts_one_after_another) {

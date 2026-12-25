@@ -67,7 +67,7 @@ namespace mstd {
 		constexpr flags(const bits_type bit) noexcept : _flags(static_cast<value_type>(bit)) {}
 
 		/// @brief Set from raw bits.
-		explicit constexpr flags(const value_type flags) noexcept : _flags(flags) {}
+		explicit constexpr flags(const value_type bits) noexcept : _flags(bits) {}
 
 #pragma endregion
 

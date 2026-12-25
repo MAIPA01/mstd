@@ -792,6 +792,19 @@ namespace mstd::test {
 		EXPECT_EQ(values.active_slots(), 2u);
 	}
 
+	// equal vectors give the same ids to the next values
+	TEST(stable_vector_regression, comparison_of_free_ids) {
+		stable_vector<int> a = { 1, 2, 3 }, b = a;
+		a.erase(0);
+		a.erase(1);
+		b.erase(1);
+		b.erase(0);
+		EXPECT_EQ(a[2], b[2]);
+		EXPECT_EQ(a.get_next_id(), 1u);
+		EXPECT_EQ(b.get_next_id(), 0u);
+		EXPECT_FALSE(a == b);
+	}
+
 // a failed assert stops the program in debug builds outside Windows
 #if !_MSTD_DEBUG_BUILD || defined(_WIN32)
 	TEST(stable_vector_regression, id_out_of_range) {
@@ -859,6 +872,7 @@ namespace mstd::test {
 		EXPECT_EQ(values.active_slots(), 1u);
 		EXPECT_EQ(values.size(), 1u);
 		values = { 0, 1, 2, 3 };
+		values.erase(1, 1);	  // nothing
 		values.erase(1, 100); // ids
 		EXPECT_EQ(values.size(), 1u);
 	}

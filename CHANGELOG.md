@@ -23,8 +23,8 @@
   `MSTD_ENABLE_CLONE_FUNC_MACROS` and the component `clone_func_macros` are removed: write `Clone()` with the copy
   constructor (`return new type(*this);`).
 - `to_string(flags)` of the set of every bit of `All` is `"All"`.
-- `bimap::operator[]` works like `at()`: it throws `std::out_of_range` for a missing key. It inserted a default value,
-  which could replace the pair of another key.
+- `bimap::operator[]` works like `at()`: a missing key is a failed assert (and `std::out_of_range`). It inserted a
+  default value, which could replace the pair of another key.
 - Values of `ordered_set` are read-only (iterators, `front()`, `at()`, `operator[]`, results of `insert`), like in
   `std::set`: a changed value was not found any more.
 - `ordered_set` and `ordered_map`: `insert` and `emplace` move an existing element right before `where` (it was one
@@ -40,7 +40,6 @@
 - `refract` returns the zero vector for total internal reflection, like in GLSL.
 - `mstd_assert` writes the message to `stderr`. Debug builds of GCC and Clang (without `NDEBUG`) stop at a failed
   assert, like the ones of MSVC, it did nothing there before.
-- `at()` of `ordered_map` and `bimap` only throws `std::out_of_range` with the key, without an assert before it.
 - `event_handler::add_callback` returns `mstd::event_id` (the place of the callback and its version) instead of
   `size_t`: an id of a removed callback does not remove another one which was added in its place. `if (id)` is false for
   the id of no callback.
@@ -90,6 +89,8 @@
   `mstd::to_string(value)` and `mstd::enum_values<E>` of any enum, `enum_range` of enums without `All`, `MinNum` and
   `MaxNum`.
 - `MSTD_ENABLE_THREAD_SANITIZER` (tests with ThreadSanitizer), its preset and CI job, preset `linux-clang-sanitizers`.
+- A test of the library without exceptions (`-fno-exceptions`), also with the ENUM macros: there `from_string` of an
+  unknown text calls `std::abort()`.
 - Examples (`examples/`, run as tests), presets and CI jobs of C++26 (GCC 16, Clang 23, MSVC `/std:c++latest`), target
   `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
   `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the
@@ -147,6 +148,7 @@
 - `ordered_map`, `ordered_set` and `bimap` stay consistent if an insertion throws (e.g. `std::bad_alloc`): inserting one
   element changes nothing then.
 - `operator<<` of `mat` writes 8-bit integers as numbers and uses the precision of the stream.
+- `mat::rot` of a zero axis is identity, like for `quat::rotation` (the matrix was scaled by the cosine of the angle).
 - Inverse and determinant of 4x4 matrices are about 25 times faster. `ordered_map` and `ordered_set` recalculate the
   indexes once for an inserted range (it was after every element). Erasing from the beginning of a big `bimap` is about 15
   times faster.

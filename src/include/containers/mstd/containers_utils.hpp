@@ -89,13 +89,11 @@ namespace mstd {
 			auto it				  = indexes.find(key_of(value));
 				if (it == indexes.end()) {
 					data.push_back(std::forward<U>(value));
-						try {
-							it = indexes.emplace(key_of(data.back()), old_size).first;
-						}
-						catch (...) {
-							data.pop_back();
-							throw;
-						}
+					_MSTD_TRY { it = indexes.emplace(key_of(data.back()), old_size).first; }
+					_MSTD_CATCH_ALL {
+						data.pop_back();
+						_MSTD_RETHROW;
+					}
 						if (where != old_size) {
 							move_element(data.begin(), old_size, where);
 							shift_indexes(data, indexes, where, old_size, 1, key_of);
@@ -161,23 +159,23 @@ namespace mstd {
 			const size_t old_size = data.size();
 			size_t indexed_size	  = old_size;
 			std::vector<size_t> removed;
-				try {
-						for (; first != last; ++first) {
-							data.emplace_back(*first);
-							const auto [it, is_new] = indexes.emplace(key_of(data.back()), indexed_size);
-								if (!is_new) {
-									removed.push_back(it->second);
-										if constexpr (!Assign) { data.back() = std::move(data[it->second]); }
-									it->second = indexed_size;
-								}
-							++indexed_size;
-						}
-				}
-				catch (...) {
-					data.erase(std::next(data.begin(), static_cast<std::ptrdiff_t>(indexed_size)), data.end());
-					finish_ordered_range(data, indexes, where, old_size, removed, key_of);
-					throw;
-				}
+			_MSTD_TRY {
+					for (; first != last; ++first) {
+						data.emplace_back(*first);
+						const auto [it, is_new] = indexes.emplace(key_of(data.back()), indexed_size);
+							if (!is_new) {
+								removed.push_back(it->second);
+									if constexpr (!Assign) { data.back() = std::move(data[it->second]); }
+								it->second = indexed_size;
+							}
+						++indexed_size;
+					}
+			}
+			_MSTD_CATCH_ALL {
+				data.erase(std::next(data.begin(), static_cast<std::ptrdiff_t>(indexed_size)), data.end());
+				finish_ordered_range(data, indexes, where, old_size, removed, key_of);
+				_MSTD_RETHROW;
+			}
 			finish_ordered_range(data, indexes, where, old_size, removed, key_of);
 		}
 
@@ -187,13 +185,6 @@ namespace mstd {
 			const size_t old_size = data.size();
 			data.erase(std::next(data.begin(), static_cast<std::ptrdiff_t>(index)));
 			shift_indexes(data, indexes, index + 1, old_size, -1, key_of);
-		}
-
-		/// @brief Throws std::out_of_range for the missing key (or value), the message has it if it can be formatted.
-		template<class K>
-		[[noreturn]] void throw_not_found([[maybe_unused]] const K& key) {
-				if constexpr (fmt::is_formattable<K>::value) { throw std::out_of_range(fmt::format("'{}' not found", key)); }
-				else { throw std::out_of_range("key not found"); }
 		}
 	} // namespace utils
 

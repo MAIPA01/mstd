@@ -353,13 +353,14 @@ namespace mstd {
 			  column_type(T(0), T(0), T(1), T(0)), column_type(T(0), T(0), T(0), T(1)));
 		}
 
-		/// @brief Rotation around the axis, same as rot(quat::rotation(axis, radians)).
+		/// @brief Rotation around the axis, same as rot(quat::rotation(axis, radians)): identity for a zero axis.
 		_MSTD_MAT4
 		[[nodiscard]] _MSTD_HOST_DEVICE static _MSTD_CONSTEXPR20 mat rot(const vec<R - 1, Type>& axis,
 		  const T& radians) noexcept _MSTD_REQUIRES(C == R && C == 4) {
 			const auto [sin_a, cos_a] = utils::sin_cos(radians);
 			const T t				  = T(1) - cos_a;
 			const vec<R - 1, T> n	  = axis.normalized();
+				if (n.is_zero()) { return identity(); }
 			const T x = n[0], y = n[1], z = n[2];
 			return mat(column_type(cos_a + (x * x * t), (x * y * t) + (z * sin_a), (x * z * t) - (y * sin_a), T(0)),
 			  column_type((x * y * t) - (z * sin_a), cos_a + (y * y * t), (y * z * t) + (x * sin_a), T(0)),

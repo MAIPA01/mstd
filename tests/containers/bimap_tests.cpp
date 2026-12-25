@@ -392,12 +392,19 @@ namespace mstd::test {
 		  }));
 	}
 
-	TEST(bimap_test_missing, at_throws) {
+	// debug builds stop at the assert (MSVC only reports it here, see test_environment.cpp), others throw
+#if _MSTD_DEBUG_BUILD && !defined(_MSC_VER)
+#define EXPECT_MISSING(expression, text) EXPECT_DEATH(std::ignore = (expression), text)
+#else
+#define EXPECT_MISSING(expression, text) EXPECT_THROW(std::ignore = (expression), std::out_of_range)
+#endif
+
+	TEST(bimap_test_missing, at_asserts_or_throws) {
 		const bimap<int, std::string> map = {
 			{ 1, "one" }
 		};
-		EXPECT_THROW(std::ignore = map.at(2), std::out_of_range);
-		EXPECT_THROW(std::ignore = map.at_value(std::string("two")), std::out_of_range);
+		EXPECT_MISSING(map.at(2), "Key '2' not found");
+		EXPECT_MISSING(map.at_value(std::string("two")), "Value 'two' not found");
 		EXPECT_EQ(map.at(1), "one");
 		EXPECT_EQ(map.at_value(std::string("one")), 1);
 	}
@@ -412,7 +419,7 @@ namespace mstd::test {
 		EXPECT_EQ(map.size(), 2u);
 		EXPECT_EQ(map[1], "one");
 		// not inserted: a default value could replace another pair
-		EXPECT_THROW(std::ignore = map[3], std::out_of_range);
+		EXPECT_MISSING(map[3], "Key '3' not found");
 		EXPECT_EQ(map.size(), 2u);
 		map.erase_value(std::string("two"));
 		EXPECT_FALSE(map.contains(2));
@@ -422,7 +429,7 @@ namespace mstd::test {
 		bimap<std::string, int> map = {
 			{ "a", 0 }
 		};
-		EXPECT_THROW(std::ignore = map["b"], std::out_of_range);
+		EXPECT_MISSING(map["b"], "Key 'b' not found");
 		EXPECT_EQ(map["a"], 0);
 		EXPECT_EQ(map.size(), 1u);
 		EXPECT_EQ(map.at_value(0), "a");

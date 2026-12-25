@@ -69,6 +69,16 @@ endif()
 gtest_discover_tests(mstd-tests DISCOVERY_MODE PRE_TEST)
 # endregion
 
+# region NO_EXCEPTIONS_TEST
+# mstd compiles and works without exceptions
+if(NOT MSVC)
+	add_executable(mstd-no-exceptions-test ${CMAKE_CURRENT_SOURCE_DIR}/no_exceptions/no_exceptions.cpp)
+	target_link_libraries(mstd-no-exceptions-test PRIVATE mstd_tested mstd_warnings)
+	target_compile_options(mstd-no-exceptions-test PRIVATE -fno-exceptions)
+	add_test(NAME mstd-no-exceptions-test COMMAND mstd-no-exceptions-test)
+endif()
+# endregion
+
 # region MODULE_TESTS
 if(MSTD_BUILD_MODULES)
 	file(GLOB MSTD_MODULE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/modules/*.cpp)

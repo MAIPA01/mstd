@@ -13,6 +13,7 @@
 
 #include <mstd/config.hpp>
 
+#include <mstd/assert.hpp>
 #include <mstd/containers_types.hpp>
 
 /**
@@ -269,14 +270,15 @@ namespace mstd {
 			utils::erase_ordered(_ordered_elements, _elements_map, element_offset, utils::first_of_pair());
 		}
 
-		/// @brief Value of the key, throws std::out_of_range if it is missing (K: see erase()).
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing (K: see erase()).
 		/// @{
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& at(const K& key) const {
 			const size_type idx = _index_of(key);
-				if (idx == size()) { utils::throw_not_found(key); }
-			return _ordered_elements[idx].second;
+				if constexpr (fmt::is_formattable<K>::value) { mstd_assert(idx != size(), "Key '{}' not found", key); }
+				else { mstd_assert(idx != size(), "Key not found"); }
+			return _ordered_elements.at(idx).second;
 		}
 
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
@@ -373,7 +375,7 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief Value of the key, throws std::out_of_range if it is missing.
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing.
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.

@@ -52,6 +52,8 @@ namespace mstd::test {
 		static_assert(mstd::signum(-7) == -1 && mstd::step(2, 3) == 1);
 		EXPECT_TRUE(mstd::is_equal(1, 1.00001f));
 		EXPECT_FALSE(mstd::is_equal(1, 1.1));
+		EXPECT_FALSE(mstd::is_equal(1, 2));
+		EXPECT_FALSE(mstd::is_equal(-1, 1));
 		EXPECT_TRUE(mstd::is_not_equal(2u, 3u));
 		EXPECT_FLOAT_NEAR(mstd::saturate(-0.5f), 0.f);
 		EXPECT_FLOAT_NEAR(mstd::fract(-1.25f), 0.75f);

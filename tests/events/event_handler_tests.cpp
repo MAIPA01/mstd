@@ -326,6 +326,7 @@ namespace mstd::test {
 		// an empty callback is not added (invoke() threw std::bad_function_call and skipped the next callbacks)
 		EXPECT_FALSE(static_cast<bool>(handler.add_callback(nullptr)));
 		EXPECT_EQ(handler += std::function<void()>(), mstd::event_id());
+		EXPECT_NE(mstd::event_id({ 1, 1 }), mstd::event_id({ 2, 1 }));
 		handler += [&calls] { ++calls; };
 		EXPECT_NO_THROW(handler());
 		EXPECT_EQ(calls, 2);

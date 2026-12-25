@@ -285,6 +285,10 @@ namespace mstd::test {
 					}
 			}
 		EXPECT_NEAR(from_axis.determinant(), 1.f, 1e-5f);
+
+		// a zero axis: identity like for a quaternion, the matrix was scaled by the cosine
+		EXPECT_EQ(mat4::rot(vec3(), 1.2f), mat4::identity());
+		EXPECT_EQ(mat4::rot(fquat::rotation(vec3(), 1.2f)), mat4::identity());
 	}
 
 	TEST(mat, transform_points) {
