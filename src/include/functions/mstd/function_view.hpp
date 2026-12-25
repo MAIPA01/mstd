@@ -197,8 +197,8 @@ namespace mstd {
 				return utils::invoke_r<Ret>(*static_cast<Functor*>(storage.object_ptr), std::forward<Args>(args)...);
 			}
 
-			/// @brief Type of invoker functions.
-			using _invoker_type = Ret (*)(const function_storage&, Args...) noexcept(is_noexcept_function_v<F>);
+			/// @brief Type of invoker functions (without noexcept, operator() has it: Clang before 18 cannot assign to it).
+			using _invoker_type = Ret (*)(const function_storage&, Args...);
 
 			/// @brief Stored callable.
 			function_storage _storage {};

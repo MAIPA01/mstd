@@ -250,11 +250,9 @@
 
 #ifdef MSTD_ENABLE_ENUMS_MACROS
 #include <array>
-#include <cstdlib>
 #include <initializer_list>
+#include <optional>
 #include <ostream>
-#include <stdexcept>
-#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -307,18 +305,14 @@ namespace mstd::utils {
 		return result;
 	}
 
-	/// @brief Value of the item with the text.
-	/// @throws std::invalid_argument for an unknown text (std::abort without exceptions: -fno-exceptions)
+	/// @brief Value of the item with the text, std::nullopt for an unknown text.
 	template<class E, bool Bits, size_t N>
-	[[nodiscard]] constexpr E enum_from_text(const std::array<enum_item<E, Bits>, N>& items, const std::string_view text) {
+	[[nodiscard]] constexpr std::optional<E> enum_from_text(const std::array<enum_item<E, Bits>, N>& items,
+	  const std::string_view text) noexcept {
 			for (const auto& item : items) {
 					if (item.text == text) { return item.value; }
 			}
-#ifdef __cpp_exceptions
-		throw std::invalid_argument("Unknown enum string: " + std::string(text));
-#else
-		std::abort();
-#endif
+		return std::nullopt;
 	}
 } // namespace mstd::utils
 
@@ -377,9 +371,9 @@ namespace mstd::utils {
 	}                                                                                                                       \
 	inline ::std::ostream& operator<<(::std::ostream& stream, const enum_name value) { return stream << to_string(value); } \
 	template<class E>                                                                                                       \
-	E from_string(::std::string_view text);                                                                                 \
+	[[nodiscard]] ::std::optional<E> from_string(::std::string_view text) noexcept;                                         \
 	template<>                                                                                                              \
-	inline enum_name from_string<enum_name>(const ::std::string_view text) {                                                \
+	[[nodiscard]] constexpr ::std::optional<enum_name> from_string<enum_name>(const ::std::string_view text) noexcept {     \
 		return ::mstd::utils::enum_from_text(mstd_enum_items(static_cast<const enum_name*>(nullptr)), text);                \
 	}
 
@@ -408,7 +402,7 @@ namespace mstd::utils {
 
 /**
  * @brief Enum with MinNum and MaxNum, constexpr to_string() (std::string_view, "UNKNOWN" for other values), operator<<
- * and from_string<name>() (std::invalid_argument for an unknown text): ENUM(name, prefix, enumerators...).
+ * and from_string<name>() (std::optional, std::nullopt for an unknown text): ENUM(name, prefix, enumerators...).
  *
  * - name: the name or (name, underlying type), e.g. ENUM((code, uint8_t), Code, Ok, Error);
  * - prefix: added to the name of every enumerator, also MinNum and MaxNum: ENUM(shape, Shape, Circle) has ShapeCircle,

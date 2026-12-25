@@ -89,9 +89,10 @@ namespace mstd {
 				else { return true; }
 		}
 
-		/// @brief Unsigned integer of the bits of E.
+		/// @brief Unsigned integer of the bits of E (std::make_unsigned does not accept bool).
 		template<class E>
-		using enum_bits_t = std::make_unsigned_t<std::underlying_type_t<E>>;
+		using enum_bits_t = std::make_unsigned_t<std::conditional_t<std::is_same_v<std::underlying_type_t<E>, bool>,
+		  unsigned char, std::underlying_type_t<E>>>;
 
 		/// @brief Lowest set bit.
 		template<class T>

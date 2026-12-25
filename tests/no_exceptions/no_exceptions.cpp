@@ -40,5 +40,5 @@ int main() {
 	event(3);
 	require(sum == 3);
 
-	require(from_string<color>("Green") == color::Green);
+	require(from_string<color>("Green") == color::Green && !from_string<color>("Blue"));
 }

@@ -25,6 +25,17 @@ namespace enums_test_types {
 		return "UNKNOWN";
 	}
 
+	// std::make_unsigned does not accept bool
+	enum class switch_state : bool { Off, On };
+
+	[[nodiscard]] constexpr std::string_view to_string(const switch_state value) noexcept {
+		return value == switch_state::On ? "On" : "Off";
+	}
+
+	enum class limited_switch : bool { Off, On, MinNum = Off, MaxNum = On };
+
+	enum class switch_bits : bool { None, On, All = On };
+
 	// consecutive values without to_string, MaxNum is the highest value of the underlying type
 	enum class level : uint8_t { First = 254, Last = 255, MinNum = First, MaxNum = Last };
 
@@ -176,6 +187,17 @@ TEST(enum_range, default_range_of_enum_with_to_string) {
 	EXPECT_EQ(values_of<named_byte>(), expected_bytes);
 	static_assert(mstd::enum_size<named>() == 3 && mstd::enum_size<named_byte>() == 2);
 	static_assert(!mstd::is_enumeration_v<unscoped>);
+}
+
+TEST(enum_range, bool_as_the_underlying_type) {
+	using namespace enums_test_types;
+	const std::vector<switch_state> expected { switch_state::Off, switch_state::On };
+	EXPECT_EQ(values_of<switch_state>(), expected);
+	const std::vector<limited_switch> expected_limited { limited_switch::Off, limited_switch::On };
+	EXPECT_EQ(values_of<limited_switch>(), expected_limited);
+	const std::vector<switch_bits> expected_bits(1, switch_bits::On);
+	EXPECT_EQ(values_of<switch_bits>(), expected_bits);
+	static_assert(mstd::enum_size<switch_state>() == 2 && mstd::is_bits_enum_v<switch_bits>);
 }
 
 TEST(enum_range, values_with_big_gaps) {

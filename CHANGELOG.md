@@ -19,6 +19,9 @@
 - ENUM macros: `to_string()` is `constexpr` and returns `std::string_view` (`std::string s = to_string(e);` needs
   `std::string(to_string(e))`), the enums have `MinNum` and `MaxNum` (unscoped `ENUM` enums in one scope need different
   prefixes: `ENUM(name, prefix, A, ...)`), `size<E>()` is removed: use `mstd::enum_size<E>()`.
+- ENUM macros: `from_string<E>()` returns `std::optional<E>`, `std::nullopt` for an unknown text (it threw
+  `std::invalid_argument`), and is `constexpr`: `E e = from_string<E>(text);` needs `.value()`, which throws, or
+  `.value_or(E::A)`.
 - CLONE macros (`DECLARE_CLONE_FUNC_WITH_DEFINITION`, `CLONE_FUNC_DEFINITION`, ...), the option
   `MSTD_ENABLE_CLONE_FUNC_MACROS` and the component `clone_func_macros` are removed: write `Clone()` with the copy
   constructor (`return new type(*this);`).
@@ -89,8 +92,8 @@
   `mstd::to_string(value)` and `mstd::enum_values<E>` of any enum, `enum_range` of enums without `All`, `MinNum` and
   `MaxNum`.
 - `MSTD_ENABLE_THREAD_SANITIZER` (tests with ThreadSanitizer), its preset and CI job, preset `linux-clang-sanitizers`.
-- A test of the library without exceptions (`-fno-exceptions`), also with the ENUM macros: there `from_string` of an
-  unknown text calls `std::abort()`.
+- A test of the library without exceptions (`-fno-exceptions`), also with the ENUM macros.
+- `enum_range` and `enum_size` of enums with `bool` as the underlying type.
 - Examples (`examples/`, run as tests), presets and CI jobs of C++26 (GCC 16, Clang 23, MSVC `/std:c++latest`), target
   `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
   `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the
@@ -126,6 +129,7 @@
   `false` instead of an infinity.
 - Hashes of `vec`, `mat`, `quat` and `hash_append`: close values had equal hashes (65 thousand different ones for a
   million points of a grid).
+- `function_view` with a `noexcept` signature compiles with Clang before 18.
 - `ordered_map[key]` and `emplace` with values which can only be moved (`std::unique_ptr`).
 - Values moved from the same container: `map.insert(where, std::move(*map.find(key)))` and
   `stable_vector::insert_at(id, std::move(v[id]))` cleared the value. `stable_vector::insert_at(end(), value)` uses the

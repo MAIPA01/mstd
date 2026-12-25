@@ -6,9 +6,10 @@
 #include <pch.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -42,6 +43,7 @@ namespace mstd::test {
 	// every form of an enumerator: value and text, only a value, only a text, nothing (the next number)
 	ENUM_CLASS((HttpCode, int), (Ok, 200, "OK"), (Created, 201), (Accepted, , "202"), (Mixed, (1 + 2) * 100, "a, b"), Next)
 	ENUM_CLASS((Priority, int8_t), (High, 5), (Low, -3), (Normal, 1))
+	ENUM_CLASS((Switch, bool), Off, On)
 
 	// bits: a combination and a bit in another place do not change the bits of the other enumerators
 	ENUM_CLASS_FLAGS((Permission, uint8_t), Read, Write, (Edit, Read | Write), Execute, (Admin, 1u << 7u, "root"))
@@ -97,7 +99,7 @@ namespace mstd::test {
 		EXPECT_EQ(from_string<Permission>("None"), Permission::None);
 		EXPECT_EQ(from_string<Permission>("Edit"), Permission::Edit);
 		EXPECT_EQ(from_string<Permission>("root"), Permission::Admin);
-		EXPECT_THROW(from_string<Permission>("All"), std::invalid_argument);
+		EXPECT_EQ(from_string<Permission>("All"), std::nullopt);
 
 		EXPECT_EQ(to_string(Mode::Safe), "safe");
 		EXPECT_EQ(from_string<Mode>("fast"), Mode::Fast);
@@ -133,7 +135,7 @@ namespace mstd::test {
 		EXPECT_EQ(to_string(ShapeCircle), "Circle");
 		EXPECT_EQ(to_string(Winter), "Winter");
 		EXPECT_EQ(from_string<Shape>("Square"), ShapeSquare);
-		EXPECT_THROW(from_string<Shape>("ShapeSquare"), std::invalid_argument);
+		EXPECT_EQ(from_string<Shape>("ShapeSquare"), std::nullopt);
 		EXPECT_EQ(to_string(mstd::flags<Access>()), "None");
 		EXPECT_EQ(to_string(AccessRead | AccessWrite), "ReadWrite");
 		EXPECT_EQ(to_string(mstd::flags<Access>(AccessAll)), "All");
@@ -168,7 +170,17 @@ namespace mstd::test {
 		const std::string text = "OK";
 		EXPECT_EQ(from_string<HttpCode>(text), HttpCode::Ok);
 
-		EXPECT_THROW(from_string<HttpCode>("Invalid"), std::invalid_argument);
+		EXPECT_EQ(from_string<HttpCode>("Invalid"), std::nullopt);
+		EXPECT_EQ(from_string<HttpCode>("Invalid").value_or(HttpCode::Ok), HttpCode::Ok);
+		static_assert(from_string<TaskStatus>("Running") == TaskStatus::Running && !from_string<TaskStatus>(""));
+		static_assert(noexcept(from_string<TaskStatus>(std::string_view())));
+	}
+
+	TEST(macro_enum, bool_as_the_underlying_type) {
+		static_assert(std::is_same_v<std::underlying_type_t<Switch>, bool> && mstd::enum_size<Switch>() == 2);
+		static_assert(Switch::MinNum == Switch::Off && Switch::MaxNum == Switch::On);
+		EXPECT_EQ(to_string(Switch::On), "On");
+		EXPECT_EQ(from_string<Switch>("Off"), Switch::Off);
 	}
 
 	TEST(macro_for_each, list_iteration) {

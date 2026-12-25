@@ -241,7 +241,7 @@ In C++20 and newer the macros use `__VA_OPT__` and accept up to 1024 elements, i
   with `MinNum` and `MaxNum` (the lowest and the highest value), `ENUM_FLAGS` and `ENUM_CLASS_FLAGS` (the same arguments)
   an enum of bits with `None` and `All` (every bit) and the operators of `MSTD_FLAGS_OPERATORS` (include
   `<mstd/flags.hpp>`). Every enum has constexpr `to_string()` (`std::string_view`, `"UNKNOWN"` for other values),
-  `operator<<` and `from_string<Enum>()`.
+  `operator<<` and constexpr `from_string<Enum>()` (`std::optional`, `std::nullopt` for an unknown text).
 
     - `name` or `(name, underlying type)`;
     - `prefix` is added to the name of every enumerator, also `MinNum`, `MaxNum`, `None` and `All`, so many unscoped enums
@@ -259,7 +259,8 @@ In C++20 and newer the macros use `__VA_OPT__` and accept up to 1024 elements, i
   to_string(Color::Red);                   // "Red"
   to_string(TPBRTShapeCircle);             // "Circle"
   mstd::enum_size<Color>();                // 3
-  from_string<HttpCode>("Not Found");      // HttpCode::NotFound
+  from_string<HttpCode>("Not Found");      // HttpCode::NotFound in std::optional
+  from_string<Color>("Pink").value_or(Color::Red); // Color::Red, "Pink" is std::nullopt
   to_string(Permission::Read | Permission::Write); // "Edit" (mstd::flags<Permission>)
   to_string(Permission::Read | Permission::Run);   // "Read | Run"
   for (const auto& [value, text] : mstd::enum_items<HttpCode>) {} // values and texts in the order of the definition
