@@ -224,7 +224,7 @@ namespace mstd {
 			for (; i != str.size() && (str[i] == '+' || str[i] == '-'); ++i) { negative = negative != (str[i] == '-'); }
 			if (i == str.size()) { return false; }
 
-		const size_t start = i;
+		[[maybe_unused]] const size_t start = i;
 		utils::decimal number;
 			for (; i != str.size() && utils::digit_value(str[i]) < 10u; ++i) { number.append(utils::digit_value(str[i]), false); }
 			if (i != str.size()) {

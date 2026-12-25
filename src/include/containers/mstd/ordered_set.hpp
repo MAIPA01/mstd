@@ -13,6 +13,7 @@
 
 #include <mstd/config.hpp>
 
+#include <mstd/bool_vector.hpp>
 #include <mstd/containers_types.hpp>
 
 /**
@@ -46,7 +47,7 @@ namespace mstd {
 
 	private:
 		/// @brief Storage of values.
-		using _data_type = std::vector<value_type, allocator_type>;
+		using _data_type = utils::vector_of<value_type, allocator_type>;
 
 	public:
 		/// @brief Size and difference types.

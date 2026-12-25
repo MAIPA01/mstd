@@ -1,11 +1,16 @@
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <mstd/stable_vector.hpp>
 #include <pch.hpp>
+#include <random>
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace mstd::test {
 
@@ -804,6 +809,113 @@ namespace mstd::test {
 		EXPECT_EQ(b.get_next_id(), 0u);
 		EXPECT_FALSE(a == b);
 	}
+
+	// std::vector<bool> has no bool&, the containers work with bool like with other types
+	TEST(stable_vector_bool, references_pointers_and_iterators) {
+		stable_vector<bool> values = { true, false, true };
+		static_assert(std::is_same_v<decltype(values[0]), bool&>);
+		static_assert(std::is_same_v<decltype(std::as_const(values)[0]), const bool&>);
+		static_assert(std::is_same_v<decltype(*values.begin()), bool&>);
+		static_assert(std::is_convertible_v<stable_vector<bool>::iterator, stable_vector<bool>::const_iterator>);
+		static_assert(!std::is_convertible_v<stable_vector<bool>::const_iterator, stable_vector<bool>::iterator>);
+#if _MSTD_HAS_CXX20
+		static_assert(std::contiguous_iterator<stable_vector<bool>::iterator>);
+		static_assert(std::contiguous_iterator<stable_vector<bool>::const_iterator>);
+		stable_vector<bool> empty;
+		EXPECT_EQ(std::to_address(empty.begin()), empty.data());
+		EXPECT_EQ(std::to_address(values.end()), values.data() + 3);
+#endif
+		bool& reference = values[1];
+		reference		= true;
+		EXPECT_TRUE(std::as_const(values)[1]);
+		EXPECT_EQ(values.data() + 1, &reference);
+		*values.try_at(1) = false;
+		values.data()[0]  = false;
+		*values.begin()	  = !values.front();
+		EXPECT_TRUE(values == (stable_vector<bool> { true, false, true }));
+			for (bool& value : values) { value = !value; }
+		EXPECT_TRUE(values == (stable_vector<bool> { false, true, false }));
+		std::sort(values.begin(), values.end());
+		EXPECT_TRUE(values.back());
+		EXPECT_FALSE(*std::next(values.crbegin()));
+		EXPECT_EQ(values.cend() - values.begin(), 3);
+	}
+
+	TEST(stable_vector_bool, is_like_vector_of_other_type) {
+		stable_vector<bool> bools;
+		stable_vector<int> ints;
+		std::mt19937 random(1); // NOLINT(bugprone-random-generator-seed,cert-msc51-cpp): the same values in every run
+		const auto check = [&] {
+			ASSERT_EQ(bools.size(), ints.size());
+			ASSERT_TRUE(std::equal(bools.begin(), bools.end(), ints.begin(), ints.end(),
+			  [](const bool& a, const int b) { return a == (b != 0); }));
+				for (size_t id = 0; id != ints.size(); ++id) {
+					ASSERT_EQ(bools.has_value(id), ints.has_value(id));
+						if (ints.has_value(id)) { ASSERT_EQ(bools[id], ints[id] != 0); }
+				}
+		};
+			for (int i = 0; i != 5000; ++i) {
+				const size_t id	  = random() % 12;
+				const bool value  = random() % 2 != 0;
+				const auto copies = random() % 4;
+				const std::vector<bool> range(copies, value);
+				const std::vector<int> int_range(copies, value ? 1 : 0);
+					switch (random() % 8) {
+					case 0:
+						bools.push_back(value);
+						ints.push_back(value ? 1 : 0);
+						break;
+					case 1:
+						bools.insert_at(id, value);
+						ints.insert_at(id, value ? 1 : 0);
+						break;
+					case 2:
+							if (id < ints.size()) {
+								bools.erase(id);
+								ints.erase(id);
+							}
+						break;
+					case 3:
+						bools.resize(id, value);
+						ints.resize(id, value ? 1 : 0);
+						break;
+					case 4:
+						bools.insert(range.begin(), range.end());
+						ints.insert(int_range.begin(), int_range.end());
+						break;
+					case 5:
+						bools.insert_at(id, value, copies);
+						ints.insert_at(id, value ? 1 : 0, copies);
+						break;
+					case 6:
+							if (!ints.empty()) {
+								const auto pos = static_cast<std::ptrdiff_t>(id % ints.active_slots());
+								bools.erase(bools.begin() + pos);
+								ints.erase(ints.begin() + pos);
+							}
+						break;
+						default: {
+							stable_vector<bool> copy(bools);
+							EXPECT_EQ(copy, bools);
+							bools = std::move(copy);
+							break;
+						}
+					}
+				check();
+			}
+	}
+
+#if _MSTD_HAS_CXX20 && defined(__cpp_lib_constexpr_vector)
+	TEST(stable_vector_bool, constexpr_in_cxx20) {
+		static_assert([] {
+			stable_vector<bool> values = { true, false, true };
+			values.erase(0);
+			values.push_back(true);
+			values[1] = true;
+			return values[0] && values[1] && values[2] && values.size() == 3;
+		}());
+	}
+#endif
 
 // a failed assert stops the program in debug builds outside Windows
 #if !_MSTD_DEBUG_BUILD || defined(_WIN32)

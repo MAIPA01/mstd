@@ -134,6 +134,10 @@
   `std::function`). A view created from another view with the same arguments (e.g. `function_view<int(int)>` from
   `function_view<int(int) noexcept>`) refers to its function and not to the view. `std::function` and functors with a
   static `operator()` (C++23) can be called by a view with a `const` signature.
+- `function_view` of functors with a template or overloaded `operator()`: `auto` lambdas, `std::less<>`, results of
+  `std::bind`.
+- `stable_vector<bool>` and `ordered_set<bool>` work like with other types: `values[id]` is `bool&`, `data()` is `bool*`.
+  `operator[]` did not compile or returned a reference to a temporary, because `std::vector<bool>` packs bits.
 - `angle_between` is exact for small angles (an angle of 0.0001 was 0 for `float`).
 - `is_equal` of equal infinities is `true` and of `-1` and the highest unsigned integer `false`.
 - `add_overflow` and the others with NaN or a too big floating point: the conversion to the integer was undefined, now

@@ -426,4 +426,23 @@ namespace mstd::test {
 		EXPECT_EQ(set[2], "a");
 		EXPECT_EQ(set.find("B")->front(), 'b');
 	}
+
+	// std::vector<bool> has no bool&
+	TEST(ordered_set_regression, bool_is_like_other_types) {
+		ordered_set<bool> set = { true, false, true };
+		static_assert(std::is_same_v<decltype(set[0]), const bool&>);
+		static_assert(std::is_same_v<decltype(*set.begin()), const bool&>);
+		EXPECT_TRUE(set == (ordered_set<bool> { true, false }));
+		EXPECT_EQ(&set[1], &*set.find(false));
+		set.insert(set.begin(), false);
+		EXPECT_FALSE(set.front());
+		EXPECT_TRUE(set.at(1));
+		set.erase(false);
+		EXPECT_EQ(set.size(), 1u);
+		EXPECT_TRUE(set.contains(true) && !set.contains(false));
+		const std::vector<bool> values = { false, true };
+		set.insert(set.begin(), values.begin(), values.end());
+		EXPECT_TRUE(set == (ordered_set<bool> { false, true }));
+		EXPECT_THROW(std::ignore = set.at(2), std::out_of_range);
+	}
 } // namespace mstd::test

@@ -64,13 +64,14 @@ namespace mstd {
 		  is_member_function_v<MemberFunc> &&
 		  (!is_noexcept_function_v<F> || (is_noexcept_function_v<F> && is_noexcept_function_v<MemberFunc>));
 
-		/// @brief True if Functor (const if IsConst) can be stored in a view of function type F.
+		/// @brief True if Functor (const if IsConst) can be stored in a view of function type F: it can be called with Args,
+		/// also when its operator() is a template or overloaded (auto lambdas, std::less<>, std::bind).
 		template<class Functor, bool IsConst, class F, class Ret, class... Args>
 		inline constexpr bool is_valid_functor_v =
-		  (is_same_function_v<F, Functor> || std::is_invocable_r_v<Ret, Functor, Args...>) && is_functor_v<Functor> &&
-		  (!is_noexcept_function_v<F> || (is_noexcept_function_v<F> && is_noexcept_function_v<Functor>)) &&
-		  // a static operator() (C++23) and std::function can be called on a const object
-		  (!IsConst || is_const_function_v<Functor> || !is_member_function_v<Functor>);
+		  (std::is_class_v<Functor> || std::is_union_v<Functor>) &&
+		  std::is_invocable_r_v<Ret, std::conditional_t<IsConst, const Functor, Functor>&, Args...> &&
+		  (!is_noexcept_function_v<F> || is_noexcept_function_v<Functor> ||
+			std::is_nothrow_invocable_r_v<Ret, std::conditional_t<IsConst, const Functor, Functor>&, Args...>);
 
 #if _MSTD_HAS_CXX20
 		/// @brief Concepts of the validity checks above (C++20).
@@ -192,7 +193,7 @@ namespace mstd {
 			/// @brief Calls the stored functor.
 			template<class Functor>
 			_MSTD_CONSTEXPR_VOID_CAST static Ret _functor_invoker(const function_storage& storage,
-			  Args... args) noexcept(is_noexcept_function_v<Functor>) {
+			  Args... args) noexcept(is_noexcept_function_v<F> || is_noexcept_function_v<Functor>) {
 				return utils::invoke_r<Ret>(*static_cast<Functor*>(storage.object_ptr), std::forward<Args>(args)...);
 			}
 
@@ -361,7 +362,7 @@ namespace mstd {
 #pragma endregion
 
 #pragma region FUNCTORS
-			/// @brief View of a functor (it has to outlive the view, a const signature calls it as const).
+			/// @brief View of a functor, also a const one (it has to outlive the view, a const signature calls it as const).
 #if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, false> || (_is_const && is_valid_functor_v<Functor, true>))
@@ -374,17 +375,6 @@ namespace mstd {
 				_set_functor(functor);
 			}
 
-			/// @brief View of a const functor (it has to outlive the view).
-#if _MSTD_HAS_CXX20
-			template<class Functor>
-			requires (is_valid_functor_v<Functor, true>)
-#else
-			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
-#endif
-			_MSTD_CONSTEXPR_VOID_CAST base_function_view(const Functor& functor) noexcept {
-				_set_functor(functor);
-			}
-
 			/// @brief Temporary functors are not allowed (they would dangle).
 #if _MSTD_HAS_CXX20
 			template<class Functor>
@@ -394,7 +384,7 @@ namespace mstd {
 #endif
 			base_function_view(Functor&& functor) noexcept = _MSTD_DELETE("a temporary functor would dangle");
 
-			/// @brief Stores a functor (it has to outlive the view, a const signature calls it as const).
+			/// @brief Stores a functor, also a const one (it has to outlive the view, a const signature calls it as const).
 #if _MSTD_HAS_CXX20
 			template<class Functor>
 			requires (is_valid_functor_v<Functor, false> || (_is_const && is_valid_functor_v<Functor, true>))
@@ -404,18 +394,6 @@ namespace mstd {
 				true>
 #endif
 			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(Functor& functor) noexcept {
-				_set_functor(functor);
-				return *this;
-			}
-
-			/// @brief Stores a const functor (it has to outlive the view).
-#if _MSTD_HAS_CXX20
-			template<class Functor>
-			requires (is_valid_functor_v<Functor, true>)
-#else
-			template<class Functor, std::enable_if_t<is_valid_functor_v<Functor, true>, bool> = true>
-#endif
-			_MSTD_CONSTEXPR_VOID_CAST base_function_view& operator=(const Functor& functor) noexcept {
 				_set_functor(functor);
 				return *this;
 			}
@@ -540,12 +518,11 @@ namespace mstd {
 		/// @brief View of a free function or functor.
 #if _MSTD_HAS_CXX20
 		template<class Func>
-		requires (!std::is_same_v<remove_cvref_t<Func>, function_view> && can_be_noexcept_v<remove_cvref_t<Func>> &&
-				  std::is_constructible_v<_base, Func&>)
+		requires (!std::is_same_v<remove_cvref_t<Func>, function_view> && std::is_constructible_v<_base, Func&>)
 #else
-		template<class Func, std::enable_if_t<!std::is_same_v<remove_cvref_t<Func>, function_view> &&
-												can_be_noexcept_v<remove_cvref_t<Func>> && std::is_constructible_v<_base, Func&>,
-							   bool> = true>
+		template<class Func,
+		  std::enable_if_t<!std::is_same_v<remove_cvref_t<Func>, function_view> && std::is_constructible_v<_base, Func&>, bool> =
+			true>
 #endif
 		_MSTD_CONSTEXPR_VOID_CAST function_view(Func&& func) noexcept : _base(func) {
 		}

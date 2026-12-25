@@ -416,4 +416,45 @@ namespace mstd::tests {
 		const static_functor functor;
 		EXPECT_EQ(function_view<int(int) const>(functor)(5), 5);
 	}
+
+	namespace {
+		struct overloaded_functor {
+			int operator()(const int value) { return value + 1; }
+
+			int operator()(const int value) const noexcept { return value; }
+
+			size_t operator()(const std::string& text) const { return text.size(); }
+		};
+	} // namespace
+
+	// a template or overloaded operator() has no one address, such functors were rejected
+	TEST(function_view_regression, functors_with_many_signatures) {
+		const auto twice = [](const auto& value) { return value + value; };
+		const function_view<int(int)> numbers(twice);
+		const function_view<std::string(const std::string&) const> texts = twice;
+		EXPECT_EQ(numbers(4), 8);
+		EXPECT_EQ(texts("ab"), "abab");
+
+		int sum	 = 0;
+		auto add = [&sum](const auto... values) mutable { sum += (0 + ... + values); };
+		function_view<void(int, short)> view;
+		view = add;
+		view(1, short { 2 });
+		EXPECT_EQ(sum, 3);
+
+		const std::less<> less;
+		EXPECT_TRUE(function_view<bool(int, long)>(less)(1, 2));
+		const auto bound = std::bind(&doubled, std::placeholders::_1); // NOLINT(modernize-avoid-bind): it is tested
+		EXPECT_EQ(function_view<int(int)>(bound)(5), 10);
+
+		overloaded_functor functor;
+		EXPECT_EQ(function_view<int(int)>(functor)(5), 6);
+		EXPECT_EQ(function_view<int(int) const>(functor)(5), 5);
+		EXPECT_EQ(function_view<size_t(const char*)>(functor)("abc"), 3u);
+		// noexcept is checked for the overload which would be called
+		EXPECT_EQ(function_view<int(int) const noexcept>(functor)(5), 5);
+		static_assert(!std::is_constructible_v<function_view<int(int) noexcept>, overloaded_functor&>);
+		static_assert(!std::is_constructible_v<function_view<void(int*)>, overloaded_functor&>);
+		static_assert(!std::is_constructible_v<function_view<void(int) const>, decltype(add)&>);
+	}
 } // namespace mstd::tests

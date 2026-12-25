@@ -198,7 +198,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 - **`function_view`**: Non-owning reference to a free function, functor or member function (2 pointers in size, like
   `std::function_ref` of C++26, also with `const` signatures), e.g.
   `function_view<int(int)>(mstd::member<&type::function>, object)` or `mstd::make_function_view(lambda)` (the signature
-  is deduced).
+  is deduced). Functors with a template or overloaded `operator()` (`auto` lambdas, `std::less<>`) need the signature:
+  `function_view<bool(int, int)>(functor)`.
 - **Management Utilities**:
     - `flags`: A set of bits of an enum, `to_string(flags)` gives `"Read | Write | 0x40"` (names from `to_string` of the
       enum, bits without a name in hexadecimal), also `operator<<` and `fmt::formatter`; `MSTD_FLAGS_OPERATORS(E)`
