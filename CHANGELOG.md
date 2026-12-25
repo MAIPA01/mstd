@@ -93,7 +93,7 @@
   `MaxNum`.
 - `MSTD_ENABLE_THREAD_SANITIZER` (tests with ThreadSanitizer), its preset and CI job, preset `linux-clang-sanitizers`.
 - A test of the library without exceptions (`-fno-exceptions`), also with the ENUM macros.
-- `enum_range` and `enum_size` of enums with `bool` as the underlying type.
+- `flags`, `enum_range` and `enum_size` of enums with `bool` as the underlying type.
 - Examples (`examples/`, run as tests), presets and CI jobs of C++26 (GCC 16, Clang 23, MSVC `/std:c++latest`), target
   `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
   `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the

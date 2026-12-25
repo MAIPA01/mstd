@@ -5,6 +5,7 @@
 #include <limits>
 #include <sstream>
 #include <string_view>
+#include <type_traits>
 
 enum class TestEnum : uint8_t {
 	None = 0,
@@ -252,4 +253,59 @@ TEST(flags_global, operator_bool_is_explicit) {
 	const Flags value = Flags(TestEnum::Bit2) | TestEnum::Bit3;
 	EXPECT_TRUE(static_cast<bool>(value));
 	EXPECT_FALSE(!value);
+}
+
+namespace {
+	template<class T>
+	struct enum_of {
+		enum class type : T { None };
+	};
+
+	template<class T>
+	class flags_of_type : public ::testing::Test {};
+
+	using underlying_types = ::testing::Types<bool, char, signed char, unsigned char, wchar_t, char16_t, char32_t, short,
+	  unsigned short, int, unsigned int, long, unsigned long, long long, unsigned long long>;
+	TYPED_TEST_SUITE(flags_of_type, underlying_types, ); // the comma: C++17 needs an argument for ...
+} // namespace
+
+// flags work for an enum of every underlying type: every bit alone and with the others
+TYPED_TEST(flags_of_type, every_bit) {
+	using bits_enum	   = typename enum_of<TypeParam>::type;
+	using set		   = mstd::flags<bits_enum>;
+	using bits_type	   = mstd::utils::enum_bits_t<bits_enum>;
+	const size_t count = std::is_same_v<TypeParam, bool> ? 1 : std::numeric_limits<bits_type>::digits;
+	static_assert(std::is_same_v<typename set::value_type, TypeParam> && sizeof(set) == sizeof(bits_enum));
+	static_assert(!std::is_convertible_v<set, bool> && std::is_constructible_v<TypeParam, set>);
+
+	set all;
+		for (size_t i = 0; i != count; ++i) {
+			const auto bit	= static_cast<bits_enum>(static_cast<TypeParam>(static_cast<bits_type>(bits_type { 1 } << i)));
+			const set value = bit;
+			EXPECT_TRUE(static_cast<bool>(value) && value.contains(bit) && !all.contains(bit));
+			EXPECT_TRUE(!(~value).contains(bit) && ~~value == value);
+			EXPECT_TRUE(!(value & ~value) && !(value ^ bit) && (value | ~value) == ~set());
+			EXPECT_EQ(static_cast<TypeParam>(value), static_cast<TypeParam>(bit));
+			EXPECT_EQ(to_string(value), fmt::format("0x{:x}", static_cast<unsigned long long>(bits_type { 1 }) << i));
+			all |= bit;
+		}
+	EXPECT_EQ(all, ~set());
+}
+
+namespace flags_names {
+	enum class power : bool { Off, On, None = Off, All = On };
+
+	[[nodiscard]] constexpr std::string_view to_string(const power value) noexcept { return value == power::On ? "On" : "Off"; }
+
+	MSTD_FLAGS_OPERATORS(power)
+} // namespace flags_names
+
+TEST(flags_global, bool_as_the_underlying_type) {
+	using flags_names::power;
+	static_assert((power::Off | power::On) == power::All && (power::On & power::Off) == power::None);
+	// ~true is true for bool
+	static_assert(~power::On == power::Off && ~power::Off == power::On);
+	static_assert(mstd::flags<power>(true).value() && !mstd::flags<power>().value());
+	EXPECT_EQ(to_string(~power::Off), "On");
+	EXPECT_EQ(to_string(~power::On), "Off");
 }

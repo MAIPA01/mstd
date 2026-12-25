@@ -16,6 +16,7 @@
 #include <mstd/enums.hpp>
 #include <mstd/management_types.hpp>
 
+#include <limits>
 #include <ostream>
 #include <string>
 
@@ -45,10 +46,16 @@ namespace mstd {
 
 	private:
 		/// @brief Unsigned integer of the bits (bitwise operators on unsigned values).
-		using _unsigned_type = std::make_unsigned_t<value_type>;
+		using _unsigned_type = utils::enum_bits_t<BitsEnum>;
+
+		/// @brief Result of a conversion which is not used: for bool there is already operator bool.
+		struct _not_used {
+			/// @brief Nothing.
+			constexpr _not_used(const bool) noexcept {}
+		};
 
 		/// @brief Bits.
-		value_type _flags	 = 0;
+		value_type _flags = 0;
 
 	public:
 #pragma region DEFAULT_CONSTRUCTORS
@@ -88,7 +95,10 @@ namespace mstd {
 		[[nodiscard]] constexpr value_type value() const noexcept { return _flags; }
 
 		/// @brief Raw bits.
-		[[nodiscard]] constexpr explicit operator value_type() const noexcept { return value(); }
+		[[nodiscard]] constexpr explicit
+		  operator std::conditional_t<std::is_same_v<value_type, bool>, _not_used, value_type>() const noexcept {
+			return value();
+		}
 
 		/// @brief Union of sets (also with a bit on either side).
 		[[nodiscard]] friend constexpr flags operator|(const flags set, const flags other) noexcept {
@@ -135,7 +145,8 @@ namespace mstd {
 		/// @brief Complement of the set: every other bit of the underlying type, also bits without a name (~set & E::All has
 		/// only the named ones).
 		[[nodiscard]] constexpr flags operator~() const noexcept {
-			return flags(static_cast<value_type>(static_cast<_unsigned_type>(~static_cast<_unsigned_type>(_flags))));
+			// not ~_flags: it is true for both values of bool
+			return *this ^ flags(static_cast<value_type>(std::numeric_limits<_unsigned_type>::max()));
 		}
 
 		/// @brief True if no bit is set.
@@ -204,6 +215,7 @@ namespace mstd {
 #endif
 	[[nodiscard]] std::string to_string(const flags<BitsEnum>& value) {
 		using bits_type = utils::enum_bits_t<BitsEnum>;
+		// NOLINTNEXTLINE(bugprone-signed-char-misuse): bits_type has the size of the value, there is no sign extension
 		auto bits		= static_cast<bits_type>(value.value());
 		std::string result;
 

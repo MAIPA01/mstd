@@ -44,6 +44,7 @@ namespace mstd::test {
 	ENUM_CLASS((HttpCode, int), (Ok, 200, "OK"), (Created, 201), (Accepted, , "202"), (Mixed, (1 + 2) * 100, "a, b"), Next)
 	ENUM_CLASS((Priority, int8_t), (High, 5), (Low, -3), (Normal, 1))
 	ENUM_CLASS((Switch, bool), Off, On)
+	ENUM_CLASS_FLAGS((Lock, bool), Closed)
 
 	// bits: a combination and a bit in another place do not change the bits of the other enumerators
 	ENUM_CLASS_FLAGS((Permission, uint8_t), Read, Write, (Edit, Read | Write), Execute, (Admin, 1u << 7u, "root"))
@@ -181,6 +182,10 @@ namespace mstd::test {
 		static_assert(Switch::MinNum == Switch::Off && Switch::MaxNum == Switch::On);
 		EXPECT_EQ(to_string(Switch::On), "On");
 		EXPECT_EQ(from_string<Switch>("Off"), Switch::Off);
+
+		static_assert((Lock::Closed | Lock::None) == Lock::All && mstd::enum_size<Lock>() == 1);
+		EXPECT_EQ(to_string(~Lock::None), "Closed");
+		EXPECT_EQ(to_string(~Lock::Closed), "None");
 	}
 
 	TEST(macro_for_each, list_iteration) {
