@@ -16,7 +16,6 @@
 #include <mstd/enums.hpp>
 #include <mstd/management_types.hpp>
 
-#include <limits>
 #include <ostream>
 #include <string>
 
@@ -145,8 +144,9 @@ namespace mstd {
 		/// @brief Complement of the set: every other bit of the underlying type, also bits without a name (~set & E::All has
 		/// only the named ones).
 		[[nodiscard]] constexpr flags operator~() const noexcept {
-			// not ~_flags: it is true for both values of bool
-			return *this ^ flags(static_cast<value_type>(std::numeric_limits<_unsigned_type>::max()));
+				// ~ of a bool is an int which is never 0
+				if constexpr (std::is_same_v<value_type, bool>) { return flags(!_flags); }
+				else { return flags(static_cast<value_type>(static_cast<_unsigned_type>(~static_cast<_unsigned_type>(_flags)))); }
 		}
 
 		/// @brief True if no bit is set.

@@ -513,8 +513,9 @@ namespace mstd::test {
 	}
 
 	TEST(mat_regression, orthographic_with_planes_behind_the_camera) {
-		const auto depth = [](const float near, const float far, const float z) {
-			return (mat4::orthographic(-1.f, 1.f, -1.f, 1.f, near, far) * vec4(0.f, 0.f, z, 1.f)).z();
+		// near and far are macros of windows.h
+		const auto depth = [](const float z_near, const float z_far, const float z) {
+			return (mat4::orthographic(-1.f, 1.f, -1.f, 1.f, z_near, z_far) * vec4(0.f, 0.f, z, 1.f)).z();
 		};
 		EXPECT_FLOAT_NEAR(depth(-1.f, 1.f, 1.f), -1.f); // the depth was always 0
 		EXPECT_FLOAT_NEAR(depth(-1.f, 1.f, -1.f), 1.f);

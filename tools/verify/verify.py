@@ -148,8 +148,10 @@ def step_install(log, args):
 
 def step_docs(log, args):
     warnings = LOGS / 'doxygen-warnings.txt'
+    # without graphviz the graphs (and the errors of too big ones) are checked only in CI
     settings = ((ROOT / 'Doxyfile').read_text(encoding='utf-8') +
-                f'\nOUTPUT_DIRECTORY={LOGS / "docs"}\nWARN_LOGFILE={warnings}\nWARN_AS_ERROR=NO\nHAVE_DOT=NO\n')
+                f'\nOUTPUT_DIRECTORY={LOGS / "docs"}\nWARN_LOGFILE={warnings}\nWARN_AS_ERROR=NO\n' +
+                ('' if shutil.which('dot') else 'HAVE_DOT=NO\n'))
     (LOGS / 'docs').mkdir(exist_ok=True)
     log.write('$ doxygen -\n')
     log.flush()

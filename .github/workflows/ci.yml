@@ -13,8 +13,9 @@ concurrency:
 env:
   CLANG_FORMAT_VERSION: "23.1.5"
   CLANG_TIDY_VERSION: "23.1.6"
-  # CMake knows no option of MSVC for C++26 (cmake/msvc_cxx26.cmake)
-  MSVC_CXX26: "-DCMAKE_CXX_STANDARD=23 -DCMAKE_PROJECT_mstd_INCLUDE=cmake/msvc_cxx26.cmake"
+  # CMake knows no option of MSVC for C++26 (cmake/msvc_cxx26.cmake). The quotes are for PowerShell: it splits an option
+  # with a dot into two arguments (...msvc_cxx26 and .cmake)
+  MSVC_CXX26: "-DCMAKE_CXX_STANDARD=23 '-DCMAKE_PROJECT_mstd_INCLUDE=cmake/msvc_cxx26.cmake'"
   # minimal coverage of the library code (lines, functions, branches in %), the coverage job fails below them
   COVERAGE_MIN_LINES: "95"
   COVERAGE_MIN_FUNCTIONS: "95"
@@ -76,9 +77,10 @@ jobs:
           cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
           -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
-      - run: cmake --build build --config Debug
+      # -k 0: the log has the errors of every file, not only of the first one
+      - run: cmake --build build --config Debug -- -k 0
       - run: ctest --test-dir build -C Debug --output-on-failure
-      - run: cmake --build build --config Release
+      - run: cmake --build build --config Release -- -k 0
       - run: ctest --test-dir build -C Release --output-on-failure
 
   # the compilers of the build job accept -std=c++26, but they have only a part of its features
@@ -114,7 +116,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS=${{ matrix.flags }} -DCMAKE_CXX_STANDARD=26
           -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   modules:
@@ -142,7 +144,7 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMSTD_BUILD_MODULES=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
           ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   modules-gcc:
