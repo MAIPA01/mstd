@@ -93,7 +93,10 @@ namespace mstd::test {
 			for (int i = 0; i != 13; ++i) { set.insert_back(i); }
 		fail_every_allocation(set, true, [](set_type& copy) { copy.insert(std::next(copy.begin(), 3), 100); });
 		fail_every_allocation(set, false, [](set_type& copy) { copy.insert(std::next(copy.begin(), 5), { 50, 2, 51, 50, 9 }); });
+		// debug iterators of MSVC: std::vector(allocator) is noexcept, but it allocates, so the program would be terminated
+#if !defined(_ITERATOR_DEBUG_LEVEL) || _ITERATOR_DEBUG_LEVEL == 0
 		fail_every_allocation(set, true, [](set_type& copy) { copy = { 1, 2, 1, 3 }; });
+#endif
 	}
 
 	TEST(exception_safety, bimap) {
