@@ -1,15 +1,12 @@
 ---
-# bugprone-reserved-identifier: library uses _MSTD_ prefix for internal macros
-# modernize-avoid-c-arrays: vec and mat store values in C arrays (constexpr, CUDA, minimal size)
-# modernize-use-trailing-return-type, readability-identifier-length: style
-# readability-magic-numbers: numbers in tests and math formulas
-# readability-isolate-declaration, readability-avoid-nested-conditional-operator: compact code
-# modernize-use-ranges: library supports C++17
-# modernize-avoid-c-style-cast: functional casts T(0), T(1) are used in generic math code
-# readability-redundant-typename: typename is required in C++17
-# readability-trailing-comma: braced lists are written without trailing commas (clang-format layout)
+# Disabled: easily-swappable-parameters, macro-parentheses (macros with format arguments),
+# reserved-identifier (internal macros start with _MSTD_), trailing return types, identifier length, magic numbers,
+# cognitive complexity, designated initializers and ranges (C++17 code), nodiscard is written by hand,
+# avoid-c-arrays (small fixed storage: constexpr, minimal size).
 Checks: >-
   -*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-macro-parentheses,
@@ -17,7 +14,6 @@ Checks: >-
   -bugprone-chained-comparison,
   modernize-*,
   -modernize-avoid-c-arrays,
-  -modernize-avoid-c-style-cast,
   -modernize-macro-to-enum,
   -modernize-use-trailing-return-type,
   -modernize-use-nodiscard,
@@ -45,48 +41,49 @@ WarningsAsErrors: ''
 FormatStyle: file
 
 CheckOptions:
-  # --- Classes, unions, enums, types ---
+  # types and namespaces
   readability-identifier-naming.ClassCase:                    lower_case
+  readability-identifier-naming.ClassIgnoredRegexp:           '^_[a-z][a-z0-9_]*$'
   readability-identifier-naming.StructCase:                   lower_case
+  readability-identifier-naming.StructIgnoredRegexp:          '^_[a-z][a-z0-9_]*$'
   readability-identifier-naming.UnionCase:                    lower_case
-  readability-identifier-naming.EnumCase:                     CamelCase
-  readability-identifier-naming.EnumPrefix:                   ''
+  readability-identifier-naming.EnumCase:                     lower_case
   readability-identifier-naming.TypedefCase:                  lower_case
   readability-identifier-naming.TypeAliasCase:                lower_case
-  readability-identifier-naming.TypeAliasIgnoredRegexp:       '^_[a-z][a-z0-9_]*$|^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.TypeAliasIgnoredRegexp:       '^_[a-z][a-z0-9_]*$'
   readability-identifier-naming.ConceptCase:                  lower_case
   readability-identifier-naming.TemplateParameterCase:        CamelCase
   readability-identifier-naming.NamespaceCase:                lower_case
-
-  # --- Variables ---
-  readability-identifier-naming.LocalVariableCase:            camelBack
-  readability-identifier-naming.GlobalVariableCase:           lower_case
-  readability-identifier-naming.ParameterCase:                camelBack
-  readability-identifier-naming.ConstantCase:                 camelBack
-  readability-identifier-naming.VariableCase:                 camelBack
-
-  # --- Class and struct fields ---
-  readability-identifier-naming.PublicMemberCase:             camelBack
-  readability-identifier-naming.PrivateMemberCase:            camelBack
-  readability-identifier-naming.ProtectedMemberCase:          camelBack
+  # variables, parameters, members
+  readability-identifier-naming.LocalVariableCase:            lower_case
+  readability-identifier-naming.ParameterCase:                lower_case
+  readability-identifier-naming.VariableCase:                 lower_case
+  readability-identifier-naming.ConstantCase:                 lower_case
+  readability-identifier-naming.PublicMemberCase:             lower_case
+  readability-identifier-naming.PrivateMemberCase:            lower_case
   readability-identifier-naming.PrivateMemberPrefix:          '_'
-  readability-identifier-naming.PrivateMethodPrefix:          '_'
+  readability-identifier-naming.ProtectedMemberCase:          lower_case
   readability-identifier-naming.ProtectedMemberPrefix:        '_'
-  readability-identifier-naming.ProtectedMethodPrefix:        '_'
-
-  # --- Functions and methods ---
-  readability-identifier-naming.MethodCase:                   lower_case
+  # functions
   readability-identifier-naming.FunctionCase:                 lower_case
-
-  # --- Constants, macros, enumerators ---
+  readability-identifier-naming.MethodCase:                   lower_case
+  readability-identifier-naming.PrivateMethodPrefix:          '_'
+  readability-identifier-naming.ProtectedMethodPrefix:        '_'
+  # enumerators CamelCase, constants CamelCase (library::False) or lower_case; the ones with the conventions of the
+  # standard library are always lower_case: type traits (is_*_v, value), static members (numeric_limits<T>::digits), math
+  # constants (numbers::pi), tags (in_place); private ones start with _
   readability-identifier-naming.EnumConstantCase:             CamelCase
-  readability-identifier-naming.StaticConstantCase:           lower_case
-  readability-identifier-naming.StaticConstexprVariableCase:  lower_case
   readability-identifier-naming.ConstexprVariableCase:        lower_case
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^_[a-z][a-z0-9_]*$|^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.StaticConstantCase:           lower_case
+  readability-identifier-naming.StaticConstantIgnoredRegexp:  '^_[a-z][a-z0-9_]*$|^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.StaticVariableCase:           lower_case
+  readability-identifier-naming.GlobalConstantCase:           lower_case
+  readability-identifier-naming.GlobalConstantIgnoredRegexp:  '^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.GlobalVariableCase:           lower_case
   readability-identifier-naming.MacroDefinitionCase:          UPPER_CASE
   readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^_?[A-Z][A-Z0-9_]*_?$|^mstd_assert$'
-
-  # --- Other ---
+  # other
   readability-implicit-bool-conversion.AllowPointerConditions: true
   readability-function-size.LineThreshold:                    200
   bugprone-unchecked-optional-access.IgnoreSmartPointerDereference: true

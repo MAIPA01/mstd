@@ -3,7 +3,7 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(TraitsTest, ArithmeticEqualityCorrected) {
+	TEST(traits, arithmetic_equality_corrected) {
 #if _MSTD_HAS_CXX20
 		constexpr bool should_be_false = is_eq_arithmetic_v<10.5, 10.0, 0.1>;
 		EXPECT_FALSE(should_be_false);
@@ -16,7 +16,7 @@ namespace mstd::test {
 		static_assert(!is_eq_arithmetic_v<10, 9> && is_eq_arithmetic_v<10, 10> && is_neq_arithmetic_v<10, 9>);
 	}
 
-	TEST(TraitsTest, IsInEmptyList) {
+	TEST(traits, is_in_empty_list) {
 		constexpr bool in_empty = is_same_type_in_v<int, float>;
 		EXPECT_FALSE(in_empty);
 
@@ -24,7 +24,7 @@ namespace mstd::test {
 		EXPECT_FALSE(val_in_empty);
 	}
 
-	TEST(TraitsTest, UniqueTypesFinal) {
+	TEST(traits, unique_types_final) {
 		using TestList = unique_types<int, float, int, char, float, int>;
 
 		static_assert(TestList::types_num == 3, "Only 3 types should be left");
@@ -41,7 +41,7 @@ namespace mstd::test {
 	static_assert(!is_in_range_v<-1, 0, 10>, "out of range");
 
 #if _MSTD_HAS_CXX20
-	TEST(TraitsTest, Concepts) {
+	TEST(traits, concepts) {
 		EXPECT_TRUE(integral<size_t>);
 		EXPECT_TRUE(signed_integral<int>);
 		EXPECT_FALSE(signed_integral<unsigned int>);
@@ -49,19 +49,19 @@ namespace mstd::test {
 	}
 #endif
 
-	TEST(IfVTest, BooleanConditionLogic) {
+	TEST(if_v, boolean_condition_logic) {
 		EXPECT_EQ((mstd::if_v<true, 1, 0>), 1);
 		EXPECT_EQ((mstd::if_v<false, 1, 0>), 0);
 	}
 
-	TEST(IfVTest, CompileTimeValidation) {
+	TEST(if_v, compile_time_validation) {
 		static_assert(mstd::if_v<true, 100, 200> == 100, "Should be 100 on true");
 		static_assert(mstd::if_v<false, 100, 200> == 200, "Should be 200 on false");
 
 		SUCCEED();
 	}
 
-	TEST(IfVTest, DifferentAutoTypes) {
+	TEST(if_v, different_auto_types) {
 		static_assert(mstd::if_v<true, 'a', 'b'> == 'a');
 #if _MSTD_HAS_CXX20
 		static_assert(mstd::if_v<false, 3.14, 2.71> == 2.71);
@@ -73,7 +73,7 @@ namespace mstd::test {
 		static_assert(mstd::if_v<true, Status::Ok, Status::Error> == Status::Ok);
 	}
 
-	TEST(IfVTest, ConstantExpressionsAsCondition) {
+	TEST(if_v, constant_expressions_as_condition) {
 		constexpr int x = 10;
 		constexpr int y = 20;
 
@@ -81,7 +81,7 @@ namespace mstd::test {
 		static_assert(!mstd::if_v<(sizeof(int) > 100), true, false>);
 	}
 
-	TEST(IfVTest, PointerValues) {
+	TEST(if_v, pointer_values) {
 		static int a	  = 5;
 		static float b	  = 10;
 

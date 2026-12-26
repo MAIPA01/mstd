@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_MANAGEMENT_TYPES_HPP_
-	#define _MSTD_MANAGEMENT_TYPES_HPP_
+#define _MSTD_MANAGEMENT_TYPES_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/management_utils.hpp>
+#include <mstd/management_utils.hpp>
 
 /**
  * @defgroup mstd_management_types management_types
@@ -22,13 +22,13 @@
  * @{
  */
 namespace mstd {
-	#pragma region ARE_ALL
+#pragma region ARE_ALL
 	/// @brief True if Test<T>::value is true for all types.
 	template<template<class> class Test, class... Ts>
 	inline constexpr bool are_all_v = (Test<Ts>::value && ...);
-	#pragma endregion
+#pragma endregion
 
-	#pragma region INDEX_SEQUENCE_FROM_TO
+#pragma region INDEX_SEQUENCE_FROM_TO
 
 	/// @brief Index sequence with Start added to every index (used only in decltype).
 	template<size_t Start, size_t... Indices>
@@ -47,9 +47,9 @@ namespace mstd {
 	/// @brief Index sequence for the types starting from Start.
 	template<size_t Start, class... Ts>
 	using make_index_sequence_for_from = decltype(shift_index_sequence<Start>(std::index_sequence_for<Ts...>()));
-	#pragma endregion
+#pragma endregion
 
-	#pragma region UNIVERSAL_CHECKS
+#pragma region UNIVERSAL_CHECKS
 
 	/// @brief True if Check<T>::value is true for all types.
 	template<template<class> class Check, class... Ts>
@@ -64,9 +64,9 @@ namespace mstd {
 	/// @brief Value of any_check.
 	template<template<class> class Check, class... Ts>
 	inline constexpr bool any_check_v = any_check<Check, Ts...>::value;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region NUMERIC_TYPES
+#pragma region NUMERIC_TYPES
 
 	/// @brief True for signed integers.
 	template<class T>
@@ -132,7 +132,7 @@ namespace mstd {
 	template<class... Ns>
 	inline constexpr bool are_unsigned_integrals_v = are_unsigned_integrals<Ns...>::value;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Numeric concepts (C++20).
 	/// @{
 	template<class T> concept arithmetic		  = std::is_arithmetic_v<T>;
@@ -142,11 +142,11 @@ namespace mstd {
 	template<class T> concept integral			  = std::is_integral_v<T>;
 	template<class T> concept signed_integral	  = mstd::is_signed_integral_v<T>;
 	template<class T> concept unsigned_integral	  = mstd::is_unsigned_integral_v<T>;
-	/// @}
-	#endif
-	#pragma endregion
+/// @}
+#endif
+#pragma endregion
 
-	#pragma region COMPARE_ARITHMETIC
+#pragma region COMPARE_ARITHMETIC
 
 	namespace utils {
 		/// @brief Absolute value of A.
@@ -159,32 +159,32 @@ namespace mstd {
 	template<auto A>
 	inline constexpr auto abs_v = utils::abs_impl<A>::value;
 
-	/// @brief True if A == B, floating points are compared with Eps (C++20, default 1e-4).
-	#if _MSTD_HAS_CXX20
+/// @brief True if A == B, floating points are compared with Eps (C++20, default 1e-4).
+#if _MSTD_HAS_CXX20
 	template<auto A, auto B, auto Eps = 1e-4f, arithmetic AT = decltype(A), arithmetic BT = decltype(B),
 	  floating_point EpsT = decltype(Eps)>
 	inline constexpr bool is_eq_arithmetic_v =
 	  (std::is_floating_point_v<AT> || std::is_floating_point_v<BT>) ? (abs_v<A - B> < Eps) : (A == B);
-	#else
+#else
 	template<auto A, auto B, class AT = decltype(A), class BT = decltype(B),
 	  std::enable_if_t<(std::is_arithmetic_v<AT> && std::is_arithmetic_v<BT>), bool> = true>
 	inline constexpr bool is_eq_arithmetic_v = (A == B);
-	#endif
+#endif
 
-	/// @brief Negation of is_eq_arithmetic_v.
-	#if _MSTD_HAS_CXX20
+/// @brief Negation of is_eq_arithmetic_v.
+#if _MSTD_HAS_CXX20
 	template<auto A, auto B, auto Eps = 1e-4f, arithmetic AT = decltype(A), arithmetic BT = decltype(B),
 	  floating_point EpsT = decltype(Eps)>
 	inline constexpr bool is_neq_arithmetic_v = !is_eq_arithmetic_v<A, B, Eps>;
-	#else
+#else
 	template<auto A, auto B, class AT = decltype(A), class BT = decltype(B),
 	  std::enable_if_t<(std::is_arithmetic_v<AT> && std::is_arithmetic_v<BT>), bool> = true>
 	inline constexpr bool is_neq_arithmetic_v = !is_eq_arithmetic_v<A, B>;
-	#endif
+#endif
 
-	#pragma endregion
+#pragma endregion
 
-	#pragma region LOGIC_EXPRESIONS
+#pragma region LOGIC_EXPRESIONS
 
 	/// @brief A == B.
 	template<auto A, auto B>
@@ -233,9 +233,9 @@ namespace mstd {
 	/// @brief Value of is_lteq.
 	template<auto A, auto B>
 	inline constexpr bool is_lteq_v = is_lteq<A, B>::value;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region IS_IN
+#pragma region IS_IN
 	/// @brief True if Cmp<T, X> is true for any of the other types.
 	template<template<class, class> class Cmp, class T, class U, class... Us>
 	inline constexpr bool is_type_in_v = Cmp<T, U>::value || (Cmp<T, Us>::value || ...);
@@ -250,24 +250,24 @@ namespace mstd {
 	/// @brief True if A equals one of the other values.
 	template<auto A, auto B, auto... Cs>
 	inline constexpr bool is_eq_value_in_v = is_value_in_v<is_eq, A, B, Cs...>;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region IN_RANGE
+#pragma region IN_RANGE
 	/// @brief True if Min <= A <= Max.
 	template<auto A, auto Min, auto Max>
 	inline constexpr bool is_in_range_v = (is_gteq_v<A, Min> && is_lteq_v<A, Max>);
-	#pragma endregion
+#pragma endregion
 
-	#pragma region IS_BASED_ON
+#pragma region IS_BASED_ON
 	/// @brief True if T is a specialization of the template U.
 	template<class T, template<class...> class U>
 	inline constexpr bool is_based_on_v = false;
 	/// @brief Specialization for specializations of U.
 	template<template<class...> class U, class... Vs>
 	inline constexpr bool is_based_on_v<U<Vs...>, U> = true;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region UNIQUE_TYPES
+#pragma region UNIQUE_TYPES
 
 	/// @brief List of types.
 	template<class... Ts>
@@ -304,9 +304,9 @@ namespace mstd {
 	/// @brief types_holder of the types without repetitions (first occurrence order).
 	template<class... Ts>
 	using unique_types = typename utils::unique_impl<types_holder<>, types_holder<Ts...> >::type;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region IF
+#pragma region IF
 
 	namespace utils {
 		/// @brief Value chosen by the condition (false case).
@@ -326,15 +326,16 @@ namespace mstd {
 
 	/// @brief TrueValue if Condition is true, FalseValue otherwise.
 	template<bool Condition, auto TrueValue, auto FalseValue>
+	// NOLINTNEXTLINE(modernize-avoid-c-style-cast): false positive, there is no cast (template arguments of auto type)
 	inline constexpr auto if_v = utils::if_impl<Condition, TrueValue, FalseValue>::value;
-	#pragma endregion
+#pragma endregion
 
-	#pragma region ID_MANAGER
-	#if _MSTD_HAS_CXX20
+#pragma region ID_MANAGER
+#if _MSTD_HAS_CXX20
 	template<unsigned_integral IdT>
-	#else
+#else
 	template<class IdT, std::enable_if_t<mstd::is_unsigned_integral_v<IdT>, bool> = true>
-	#endif
+#endif
 	class base_id_manager;
 
 	/// @brief Id managers for size_t and fixed width ids.
@@ -344,18 +345,18 @@ namespace mstd {
 	using id16_manager = base_id_manager<uint16_t>;
 	using id32_manager = base_id_manager<uint32_t>;
 	using id64_manager = base_id_manager<uint64_t>;
-	/// @}
-	#pragma endregion
+/// @}
+#pragma endregion
 
-	#pragma region FLAGS
-	#if _MSTD_HAS_CXX20
+#pragma region FLAGS
+#if _MSTD_HAS_CXX20
 	template<class BitsEnum>
-	#else
+#else
 	template<class BitsEnum, std::enable_if_t<std::is_enum_v<BitsEnum>, bool> = true>
-	#endif
+#endif
 	_MSTD_REQUIRES(std::is_enum_v<BitsEnum>)
 	class flags;
-	#pragma endregion
+#pragma endregion
 } // namespace mstd
 
 /// @}

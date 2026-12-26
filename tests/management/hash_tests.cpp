@@ -3,7 +3,7 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(HashTest, Consistency) {
+	TEST(hash, consistency) {
 		std::string s = "test";
 		int i		  = 42;
 
@@ -14,14 +14,14 @@ namespace mstd::test {
 		EXPECT_NE(h1, 0);
 	}
 
-	TEST(HashTest, OrderMatters) {
+	TEST(hash, order_matters) {
 		size_t h1 = hash_combine(std::string("A"), std::string("B"));
 		size_t h2 = hash_combine(std::string("B"), std::string("A"));
 
 		EXPECT_NE(h1, h2);
 	}
 
-	TEST(HashTest, VariadicArguments) {
+	TEST(hash, variadic_arguments) {
 		size_t h2 = hash_combine(1, 2);
 		size_t h3 = hash_combine(1, 2, 3);
 		size_t h4 = hash_combine(1, 2, 3, 4);
@@ -30,7 +30,7 @@ namespace mstd::test {
 		EXPECT_NE(h3, h4);
 	}
 
-	TEST(HashTest, RangeHashing) {
+	TEST(hash, range_hashing) {
 		std::vector<int> vec = { 1, 2, 3, 4, 5 };
 		size_t seed1		 = 0;
 		hash_range(seed1, vec.begin(), vec.end());
@@ -41,7 +41,7 @@ namespace mstd::test {
 		EXPECT_EQ(seed1, seed2);
 	}
 
-	TEST(HashTest, EmptyRange) {
+	TEST(hash, empty_range) {
 		std::vector<int> empty_vec;
 		size_t seed = 12345;
 		hash_range(seed, empty_vec.begin(), empty_vec.end());
@@ -49,7 +49,7 @@ namespace mstd::test {
 		EXPECT_EQ(seed, 12345);
 	}
 
-	TEST(HashTest, CollisionResistanceBasic) {
+	TEST(hash, collision_resistance_basic) {
 		std::unordered_set<size_t> hashes;
 
 		hashes.insert(hash_combine(1, 2));

@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_MANAGEMENT_UTILS_HPP_
-	#define _MSTD_MANAGEMENT_UTILS_HPP_
+#define _MSTD_MANAGEMENT_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/management_libs.hpp>
+#include <mstd/management_libs.hpp>
 
 /**
  * @defgroup mstd_management_utils management_utils
@@ -22,16 +22,16 @@
  * @{
  */
 namespace mstd {
-	#pragma region REMOVE_CVREF
-	/// @brief std::remove_cvref_t for C++17.
-	#if _MSTD_HAS_CXX20
+#pragma region REMOVE_CVREF
+/// @brief std::remove_cvref_t for C++17.
+#if _MSTD_HAS_CXX20
 	template<class T>
 	using remove_cvref_t = std::remove_cvref_t<T>;
-	#else
+#else
 	template<class T>
 	using remove_cvref_t = std::remove_cv_t<std::remove_reference_t<T> >;
-	#endif
-	#pragma endregion
+#endif
+#pragma endregion
 } // namespace mstd
 
 /// @}

@@ -12,8 +12,8 @@ namespace {
 	}
 
 	// plain decimal number: optional single '-' (only for signed types) and digits
-	bool is_plain_decimal(std::string_view str, const bool allowMinus) {
-			if (allowMinus && !str.empty() && str[0] == '-') { str.remove_prefix(1); }
+	bool is_plain_decimal(std::string_view str, const bool allow_minus) {
+			if (allow_minus && !str.empty() && str[0] == '-') { str.remove_prefix(1); }
 		return !str.empty() && str.find_first_not_of("0123456789") == std::string_view::npos;
 	}
 
@@ -35,14 +35,31 @@ namespace {
 			if (is_plain_decimal(str, std::is_signed_v<N>)) {
 				N expected		  = 0;
 				const auto result = std::from_chars(str.data(), str.data() + str.size(), expected);
-				const bool stdOk  = result.ec == std::errc() && result.ptr == str.data() + str.size();
-				require(ok == stdOk && (!ok || num == expected));
+				const bool std_ok = result.ec == std::errc() && result.ptr == str.data() + str.size();
+				require(ok == std_ok && (!ok || num == expected));
 			}
 
 			if (str.size() > 2 && str[0] == '0' && str[1] == 'x') {
 				N hex = sentinel;
 				require(mstd::strxtonum(str, hex) == ok && (!ok || hex == num));
 			}
+	}
+
+	template<class N>
+	void check_floating_point(const std::string_view str) {
+		N num		  = N(0.5);
+		const bool ok = mstd::strtofp(str, num);
+		require(ok ? mstd::isstrfp(str) : num == N(0.5));
+#if _MSTD_HAS_FLOAT_FROM_CHARS
+			if (mstd::isstrfp(str)) { // without the signs at the beginning
+				const char* const begin = str.data() + str.find_first_not_of("+-");
+				N expected				= 0;
+				const auto result		= std::from_chars(begin, str.data() + str.size(), expected, std::chars_format::fixed);
+				const N value			= num < 0 ? -num : num;
+				// numbers out of range: too big ones do not fit, too small ones are close to 0
+				require(result.ec == std::errc() ? ok && value == expected : !ok || value < N(1));
+			}
+#endif
 	}
 } // namespace
 
@@ -53,8 +70,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 	check_integer<uint16_t>(str);
 	check_integer<uint64_t>(str);
 
-	double value  = 0.5;
-	const bool ok = mstd::strtofp(str, value);
-	require(ok == mstd::isstrfp(str) && (ok || value == 0.5));
+	check_floating_point<float>(str);
+	check_floating_point<double>(str);
 	return 0;
 }

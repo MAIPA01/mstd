@@ -9,19 +9,19 @@
 
 #pragma once
 #ifndef _MSTD_MANAGEMENT_LIBS_HPP_
-	#define _MSTD_MANAGEMENT_LIBS_HPP_
+#define _MSTD_MANAGEMENT_LIBS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <cstddef>
-	#include <cstdint>
-	#include <functional>
-	#include <iterator>
-	#include <limits>
-	#include <set>
-	#include <string>
-	#include <string_view>
-	#include <tuple>
-	#include <type_traits>
-	#include <utility>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <set>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 #endif

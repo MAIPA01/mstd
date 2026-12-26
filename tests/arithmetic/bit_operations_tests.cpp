@@ -3,7 +3,7 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(ARITHMETIC_TESTS_BIT_OPERATIONS, ALL) {
+	TEST(bit_operations, all) {
 		uint32_t i = 0x0000'000Fu;
 		uint32_t j = mstd::swap_endians(i);
 
@@ -14,7 +14,7 @@ namespace mstd::test {
 		ASSERT_EQ(i, j);
 	}
 
-	TEST(ARITHMETIC_TESTS_BIT_OPERATIONS, ALL_SIZES) {
+	TEST(bit_operations, all_sizes) {
 		static_assert(mstd::swap_endians(uint8_t { 0xAB }) == 0xAB);
 		static_assert(mstd::swap_endians(uint16_t { 0x1234 }) == 0x3412);
 		static_assert(mstd::swap_endians(0x1122'3344u) == 0x4433'2211u);

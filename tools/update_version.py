@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Sets the mstd version in every place that holds it and adds its section to CHANGELOG.md.
 
-Usage: python3 tools/update_version.py vX.Y.Z (or X.Y.Z)
-Changes CMakeLists.txt, src/include/main/mstd/config.hpp, Doxyfile, README.md (CPM and FetchContent examples) and
-tests/management/assert_tests.cpp. The new CHANGELOG.md section gets Added, Changed and Fixed headings: fill them in and
-remove the empty ones before the release (the release notes are taken from this section).
+Usage: python3 tools/update_version.py vX.Y.Z [--keep-date] (or X.Y.Z)
+Changes CMakeLists.txt, src/include/main/mstd/config.hpp (version and the date of the last update: today, --keep-date
+keeps it), Doxyfile and README.md (CPM, FetchContent and find_package examples). The new CHANGELOG.md section gets
+Added, Changed and Fixed headings: fill them in and remove the empty ones before the release (the release notes are
+taken from this section). CI runs it with the version of CMakeLists.txt and --keep-date: nothing may change.
 """
-import pathlib, re, sys
+import argparse, datetime, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -23,10 +24,10 @@ def write(path, text):
 
 
 def replace(path, pattern, value, count=1):
-    """Replaces group 1 of every match of pattern (exactly count matches) by value."""
+    """Replaces group 1 of every match of pattern (exactly count matches, or at least one if count is None) by value."""
     text = read(path)
     matches = list(re.finditer(pattern, text, flags=re.MULTILINE))
-    if len(matches) != count:
+    if (len(matches) != count) if count is not None else not matches:
         sys.exit(f'{path}: expected {count} match(es) of {pattern!r}, found {len(matches)}')
     for match in reversed(matches):
         text = text[:match.start(1)] + value + text[match.end(1):]
@@ -34,21 +35,27 @@ def replace(path, pattern, value, count=1):
 
 
 def main():
-    match = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)', sys.argv[1] if len(sys.argv) == 2 else '')
+    parser = argparse.ArgumentParser(description='Sets the mstd version in every place that holds it.')
+    parser.add_argument('version', help='vX.Y.Z or X.Y.Z')
+    parser.add_argument('--keep-date', action='store_true', help='do not change the date of the last update')
+    args = parser.parse_args()
+    match = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)', args.version)
     if not match:
-        sys.exit('usage: python3 tools/update_version.py vX.Y.Z')
+        sys.exit('usage: python3 tools/update_version.py vX.Y.Z [--keep-date]')
     major, minor, patch = (int(part) for part in match.groups())
     version = f'{major}.{minor}.{patch}'
 
     replace('CMakeLists.txt', r'^\s*VERSION (\d+\.\d+\.\d+)\s*$', version)
     for name, value in (('MAJOR', major), ('MINOR', minor), ('PATCH', patch)):
         replace('src/include/main/mstd/config.hpp', rf'#define MSTD_VERSION_{name} (\d+)', str(value))
+    if not args.keep_date:
+        today = datetime.date.today()
+        for name, value in (('DAY', today.day), ('MONTH', today.month), ('YEAR', today.year)):
+            replace('src/include/main/mstd/config.hpp', rf'#define MSTD_LAST_UPDATE_{name}\s+(\d+)', str(value))
     replace('Doxyfile', r'^PROJECT_NUMBER\s*= (\S+)', version)
     replace('README.md', r'mstd@(\d+\.\d+\.\d+)', version)
     replace('README.md', r'GIT_TAG v(\d+\.\d+\.\d+)', version)
-    replace('tests/management/assert_tests.cpp', r'MSTD_VERSION_STRING, "(\d+\.\d+\.\d+)"', version)
-    replace('tests/management/assert_tests.cpp', r"MSTD_VERSION_INT == ([\d']+)",
-            f'{major * 10000 + minor * 100 + patch:_}'.replace('_', "'"))
+    replace('README.md', r'find_package\(mstd (\d+)', str(major), count=None)
 
     text = read('CHANGELOG.md')
     if re.search(rf'^## {re.escape(version)}\r?$', text, flags=re.MULTILINE):

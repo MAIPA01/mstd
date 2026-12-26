@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates C++20 module interface units from the public names of mstd headers.
 
-Every directory of src/include becomes module mstd.<directory> (src/modules/<directory>.mpp)
-and src/modules/mstd.mpp re-exports all of them. Headers are included by the include paths of the mstd target
+Every directory of src/include becomes module mstd.<directory> (src/module/<directory>.mpp)
+and src/module/mstd.mpp re-exports all of them. Headers are included by the include paths of the mstd target
 (<mstd/...>), so the modules also work after installation.
 Names are taken from clang AST (only declarations placed directly in namespace mstd, utils are internal).
 Usage: python3 tools/modules/generate_modules.py [clang++] (run from repository root after cmake configure,
@@ -12,7 +12,7 @@ import collections, glob, json, os, pathlib, shutil, subprocess, sys, tempfile, 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 INCLUDE = ROOT / 'src' / 'include'
-MODULES = ROOT / 'src' / 'modules'
+MODULES = ROOT / 'src' / 'module'
 HEADER = textwrap.dedent('''\
     /*
      * mstd - Maipa's Standard Library

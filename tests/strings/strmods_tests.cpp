@@ -3,19 +3,19 @@
 #include <pch.hpp>
 
 namespace mstd::test {
-	TEST(StringModifyTest, TrimBasic) {
+	TEST(string_modify, trim_basic) {
 		EXPECT_EQ(trim("  hello  "), "hello");
 		EXPECT_EQ(trim("\t\n world \r"), "world");
 	}
 
-	TEST(StringModifyTest, TrimNoSpaces) { EXPECT_EQ(trim("no_spaces"), "no_spaces"); }
+	TEST(string_modify, trim_no_spaces) { EXPECT_EQ(trim("no_spaces"), "no_spaces"); }
 
-	TEST(StringModifyTest, TrimEmptyOrOnlySpaces) {
+	TEST(string_modify, trim_empty_or_only_spaces) {
 		EXPECT_EQ(trim("   "), "");
 		EXPECT_EQ(trim(""), "");
 	}
 
-	TEST(StringModifyTest, TrimOnlyStartOrEnd) {
+	TEST(string_modify, trim_only_start_or_end) {
 		EXPECT_EQ(trim("left"), "left");
 		EXPECT_EQ(trim("  left"), "left");
 		EXPECT_EQ(trim("right  "), "right");

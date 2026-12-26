@@ -1,5 +1,166 @@
 # Changelog
 
+## 3.0.0
+
+### Breaking changes
+
+- `flags::operator bool` is `explicit`: `if (value)` and `!value` work as before, `bool b = value;` and `return value;`
+  from a function returning `bool` need `static_cast<bool>(value)`. An implicit conversion made `int raw = value;` equal
+  1 and `value == 1` true for every non-empty set.
+- Module interface units are in `src/module` and are installed to `include/mstd/module` as sources:
+  `find_package(mstd COMPONENTS modules)` builds `mstd::modules` in the project that uses it (CMake 3.28+), also when
+  mstd was installed without `MSTD_BUILD_MODULES`.
+- ENUM macros: only `ENUM`, `ENUM_CLASS`, `ENUM_FLAGS` and `ENUM_CLASS_FLAGS` are left, the variants `_BASE`, `_VALUE`,
+  `_STRING` and their combinations are arguments: `ENUM_CLASS_BASE_VALUE_STRING(code, int, (Ok, 200, "OK"))` is
+  `ENUM_CLASS((code, int), (Ok, 200, "OK"))`, `ENUM_CLASS_STRING(side, (Left, "left"))` is
+  `ENUM_CLASS(side, (Left, , "left"))`.
+- `ENUM` has a prefix of the enumerators as the second argument, it can be empty: `ENUM(color, (Red), (Green))` is
+  `ENUM(color, , Red, Green)`.
+- ENUM macros: `to_string()` is `constexpr` and returns `std::string_view` (`std::string s = to_string(e);` needs
+  `std::string(to_string(e))`), the enums have `MinNum` and `MaxNum` (unscoped `ENUM` enums in one scope need different
+  prefixes: `ENUM(name, prefix, A, ...)`), `size<E>()` is removed: use `mstd::enum_size<E>()`.
+- ENUM macros: `from_string<E>()` returns `std::optional<E>`, `std::nullopt` for an unknown text (it threw
+  `std::invalid_argument`), and is `constexpr`: `E e = from_string<E>(text);` needs `.value()`, which throws, or
+  `.value_or(E::A)`.
+- CLONE macros (`DECLARE_CLONE_FUNC_WITH_DEFINITION`, `CLONE_FUNC_DEFINITION`, ...), the option
+  `MSTD_ENABLE_CLONE_FUNC_MACROS` and the component `clone_func_macros` are removed: write `Clone()` with the copy
+  constructor (`return new type(*this);`).
+- `to_string(flags)` of the set of every bit of `All` is `"All"`.
+- `bimap::operator[]` works like `at()`: a missing key is a failed assert (and `std::out_of_range`). It inserted a
+  default value, which could replace the pair of another key.
+- Values of `ordered_set` are read-only (iterators, `front()`, `at()`, `operator[]`, results of `insert`), like in
+  `std::set`: a changed value was not found any more.
+- `ordered_set` and `ordered_map`: `insert` and `emplace` move an existing element right before `where` (it was one
+  position further when it came from the left), constructors of `ordered_set` skip repeated values
+  (`ordered_set { 1, 2, 1 }` is `1, 2`, it was `2, 1`).
+- `vec` and `mat` convert to `const T*` only explicitly, use `data()`: `v < w`, `if (v)` and `v + 1` used addresses.
+- `operator|` of every enum in the namespace `mstd` is removed, use `MSTD_FLAGS_OPERATORS(E)` or `flags<E>(a) | b`. With
+  `using namespace mstd;` it was also chosen for the enums of other libraries (e.g. fmt).
+- `stable_vector::erase` returns an iterator to the value moved into the gap (it was always `end()`), so
+  `it = values.erase(it);` works in a loop.
+- `function_view` is trivially copyable, a moved-from view is not empty.
+- `deg_to_rad` and `rad_to_deg` of integers return `double`.
+- `refract` returns the zero vector for total internal reflection, like in GLSL.
+- `mstd_assert` writes the message to `stderr`. Debug builds of GCC and Clang (without `NDEBUG`) stop at a failed
+  assert, like the ones of MSVC, it did nothing there before.
+- `event_handler::add_callback` returns `mstd::event_id` (the place of the callback and its version) instead of
+  `size_t`: an id of a removed callback does not remove another one which was added in its place. `if (id)` is false for
+  the id of no callback.
+- `event_handler::add_callback(nullptr)` does not add the callback and returns an empty `event_id` (`invoke()` threw
+  `std::bad_function_call` and skipped the next callbacks). `event_handler::events_type` is private.
+- `vec` from one scalar is `explicit` and fills every component, like in GLSL: `vec3(2.f)` is `(2, 2, 2)`, it was
+  `(2, 0, 0)`. `vec3 v = 2.f;` does not compile.
+- `mat` from one scalar is `explicit` and fills the diagonal, like in GLSL: `mat4(1.f)` is identity, it had only the first
+  value. `mat4 m = 1.f;` does not compile.
+- Conversions which change the size of `vec` and `mat` (also a `vec` to a `mat` with one column) are `explicit`:
+  `mat4 * vec3` used `w = 0` and skipped the translation, use `mat4 * vec4(v, 1.f)`. Values missing in a smaller matrix
+  are the ones of the identity matrix, like in GLSL: `mat4(mat3)` has 1 in the last place, it was 0.
+- `mat::orthographic` takes `near` and `far` with their signs (negative: behind the camera), it used absolute values:
+  `near = -1`, `far = 1` gave the depth 0.
+- `div_overflow` returns `true` for the division by zero, the result is still the highest or the lowest value.
+- `mat::scale(factor)` is the same as `scale(vec(factor))`: it leaves the last value of the diagonal equal to 1 (`w` was
+  also scaled, so the division by `w` cancelled the scale). `fill_identity(factor)` gives the old matrix.
+- `operator<<` of `vec` and `quat` writes numbers in the format of the stream (`[1, 2.5]`, `std::setprecision`) instead of
+  always 6 digits after the point (`1e-7` was `0.000000`).
+- Names of the tests are `snake_case` (`TEST(vec, size_names)`), filters of test names have to be changed.
+
+### Added
+
+- `to_string(flags<E>)`: names of the set bits joined with `" | "` from `to_string` of the enum, bits without a name in
+  hexadecimal (`"Read | 0x40"`), `"None"` or `"0x0"` for an empty set, `"All"` for every bit of `All`; `operator<<` and `fmt::formatter` of `flags`.
+- `ENUM_FLAGS` and `ENUM_CLASS_FLAGS`: enums of bits with `None`, the bits `1, 2, 4, ...` or given values (also of many
+  bits), `All` and the operators of `MSTD_FLAGS_OPERATORS`.
+- Prefix of `ENUM` and `ENUM_FLAGS`, added to every enumerator: `ENUM_FLAGS(access, TPBRT, Read, Write)` has `TPBRTRead`,
+  `TPBRTWrite`, `TPBRTNone` and `TPBRTAll` (the texts are without the prefix).
+- Enumerators of the `ENUM*` macros do not need parentheses: `ENUM_CLASS(color, Red, (Green, 5))`.
+- `mstd::enum_items<E>`: values and texts of the enumerators of an enum of the macros.
+- `to_string(flags)` prefers a name of many bits: `(Edit, Read | Write)` of an enum of the macros gives `"Edit | Run"`.
+- `mstd::enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and `enum_values<E>`: properties of an enum
+  used by `enum_range`, `enum_size` and `to_string(flags)`, specialize them for hand-written enums with other names. An
+  enum without them, but with `to_string` and a fixed underlying type, has its named values from -128 to 255.
+- Rotations of `mat` and `quat` are `constexpr` with GCC since C++20 (like `length()`), other compilers when they have
+  `constexpr` `<cmath>`.
+- `mstd::enum_size<E>()`: number of the named values of an enum (the values of `enum_range`).
+- `MSTD_FLAGS_OPERATORS(E)`: operators `|`, `&`, `^` and `~` of the bits of an enum which give `flags<E>`.
+- Binary operators of `flags` accept a bit on either side (`E::A | flags`).
+- `<mstd/enums.hpp>`: `enum_range<E>` (`for (const auto value : mstd::enum_range<E>)`) over the bits of `All` or the
+  values from `MinNum` to `MaxNum` without the ones for which `to_string` returns `"UNKNOWN"`, `is_bits_enum_v` and
+  `is_enumeration_v`.
+- C++26: reasons of deleted functions (`function_view` of temporaries), messages of `static_assert` with the wrong value
+  (swizzle components, `get<I>()`, `std::tuple_element`), `constexpr` `function_view` of functors and member functions,
+  pack indexing in `function_traits`. With the reflection of GCC 16 (`-freflection`) `<mstd/enum_reflection.hpp>`:
+  `mstd::to_string(value)` and `mstd::enum_values<E>` of any enum, `enum_range` of enums without `All`, `MinNum` and
+  `MaxNum`.
+- `MSTD_ENABLE_THREAD_SANITIZER` (tests with ThreadSanitizer), its preset and CI job, preset `linux-clang-sanitizers`.
+- A test of the library without exceptions (`-fno-exceptions`), also with the ENUM macros.
+- `flags`, `enum_range` and `enum_size` of enums with `bool` as the underlying type.
+- Examples (`examples/`, run as tests), presets and CI jobs of C++26 (GCC 16, Clang 23, MSVC `/std:c++latest`), target
+  `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
+  `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the
+  last update), IntelliSense modes of Visual Studio in the presets.
+
+### Changed
+
+- Code style of the standard of MAIPA01 libraries: `snake_case` variables, parameters and members, clang-format
+  without indentation of preprocessor directives, clang-tidy with `clang-analyzer` checks.
+- `make_function_view<&function>()` stores the function as a template argument (like `member<&function>`), so it is
+  called directly.
+- `operator==` of `bimap`, `ordered_map` and `stable_vector` and the order of `stable_vector` compare only the values and
+  their order (or ids), not the internal maps, which always agree with them.
+- `event_handler::invoke()` does not copy the callbacks and does not allocate. A callback with a state (`mutable` lambda)
+  keeps it between invocations (a copy was called before). `event_handler` is not marked `constexpr` (`std::function` is
+  not).
+- The coverage report has every test program and example, the test of the version compares `config.hpp` with the
+  version of the CMake project.
+
+### Fixed
+
+- `event_handler` is movable: a move copied the callbacks and left them in the source.
+- Copies of `id_manager` are not `noexcept`: they allocate, so `std::bad_alloc` terminated the program.
+- `~flags` of an enum with a signed underlying type keeps the highest bit.
+- `stable_vector`: `push_back` is amortized O(1) (it was O(n), 100 thousand values took seconds), vectors of floating
+  points can be compared in C++20, `insert_at(id, v[0], count)` and `resize(count, v[0])` do not read a freed value,
+  `erase(first, last)` erases exactly the values of the range, `try_at` and `try_get` do not assert.
+- `v /= v[0]`, `m *= m[0][0]`, `v.set_swizzle<'y', 'x'>(v)` and other operations with a component of the changed `vec`,
+  `mat` or `quat` use its value from before the operation.
+- `quat::to_radians()` and `to_euler_angles()` for a pitch of 90 degrees (it was NaN or a wrong rotation).
+- `remap` of integers does not divide first (`remap(5, 0, 10, 0, 5)` was 0) and does not overflow.
+- `strtofp` is correctly rounded (the last bits were wrong for half of the numbers), a number too big for the type gives
+  `false` instead of an infinity.
+- Hashes of `vec`, `mat`, `quat` and `hash_append`: close values had equal hashes (65 thousand different ones for a
+  million points of a grid).
+- `function_view` with a `noexcept` signature compiles with Clang before 18.
+- `ordered_map[key]` and `emplace` with values which can only be moved (`std::unique_ptr`).
+- Values moved from the same container: `map.insert(where, std::move(*map.find(key)))` and
+  `stable_vector::insert_at(id, std::move(v[id]))` cleared the value. `stable_vector::insert_at(end(), value)` uses the
+  first free id, it read an id outside of the table.
+- `function_view<void(Args...)>` of a function which returns a value compiles (the result is dropped, like in
+  `std::function`). A view created from another view with the same arguments (e.g. `function_view<int(int)>` from
+  `function_view<int(int) noexcept>`) refers to its function and not to the view. `std::function` and functors with a
+  static `operator()` (C++23) can be called by a view with a `const` signature.
+- `function_view` of functors with a template or overloaded `operator()`: `auto` lambdas, `std::less<>`, results of
+  `std::bind`.
+- `stable_vector<bool>` and `ordered_set<bool>` work like with other types: `values[id]` is `bool&`, `data()` is `bool*`.
+  `operator[]` did not compile or returned a reference to a temporary, because `std::vector<bool>` packs bits.
+- `angle_between` is exact for small angles (an angle of 0.0001 was 0 for `float`).
+- `is_equal` of equal infinities is `true` and of `-1` and the highest unsigned integer `false`.
+- `add_overflow` and the others with NaN or a too big floating point: the conversion to the integer was undefined, now
+  the function returns `true` and the result is clamped (0 for NaN).
+- `concat` and `concat_to`: `nullptr` is an empty string (it crashed), appending in a loop is amortized O(1), they accept
+  `const unsigned char*` and `const signed char*`.
+- `stable_vector::insert(first, last)` with iterators which can be read only once (`std::istream_iterator`): only one value
+  was inserted.
+- `quat::normalize()` of the zero quaternion in device code leaves it unchanged (it was NaN), like on the host.
+- Division of integers by zero does not stop the program: `ivec / ivec` and `mod` leave the component unchanged, `remap`
+  of an empty range gives `expected_start`.
+- `ordered_map`, `ordered_set` and `bimap` stay consistent if an insertion throws (e.g. `std::bad_alloc`): inserting one
+  element changes nothing then.
+- `operator<<` of `mat` writes 8-bit integers as numbers and uses the precision of the stream.
+- `mat::rot` of a zero axis is identity, like for `quat::rotation` (the matrix was scaled by the cosine of the angle).
+- Inverse and determinant of 4x4 matrices are about 25 times faster. `ordered_map` and `ordered_set` recalculate the
+  indexes once for an inserted range (it was after every element). Erasing from the beginning of a big `bimap` is about 15
+  times faster.
+
 ## 2.1.2
 
 ### Added

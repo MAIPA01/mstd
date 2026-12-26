@@ -11,31 +11,43 @@ else()
 	target_compile_options(mstd_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-if(MSTD_ENABLE_SANITIZERS)
+if(MSTD_ENABLE_SANITIZERS OR MSTD_ENABLE_THREAD_SANITIZER)
 	if(MSVC)
-		message(FATAL_ERROR "MSTD_ENABLE_SANITIZERS requires GCC or Clang")
+		message(FATAL_ERROR "MSTD_ENABLE_SANITIZERS and MSTD_ENABLE_THREAD_SANITIZER require GCC or Clang")
 	endif()
-	set(MSTD_SANITIZER_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+	if(MSTD_ENABLE_SANITIZERS AND MSTD_ENABLE_THREAD_SANITIZER)
+		message(FATAL_ERROR "ThreadSanitizer cannot be combined with AddressSanitizer")
+	endif()
+	if(MSTD_ENABLE_THREAD_SANITIZER)
+		set(MSTD_SANITIZER_FLAGS -fsanitize=thread -fno-omit-frame-pointer)
+	else()
+		set(MSTD_SANITIZER_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+	endif()
 	target_compile_options(mstd_warnings INTERFACE ${MSTD_SANITIZER_FLAGS})
 	target_link_options(mstd_warnings INTERFACE ${MSTD_SANITIZER_FLAGS})
 endif()
 
 # tests check every optional feature of mstd
 target_compile_definitions(mstd_warnings INTERFACE MSTD_ENABLE_FOR_EACH_MACROS MSTD_ENABLE_ENUMS_MACROS
-	MSTD_ENABLE_CLONE_FUNC_MACROS MSTD_ENABLE_EXTRA_MACROS
+	MSTD_ENABLE_EXTRA_MACROS
+	# the version macros of config.hpp are compared with the version of the project
+	MSTD_TEST_VERSION_STRING="${PROJECT_VERSION}" MSTD_TEST_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+	MSTD_TEST_VERSION_MINOR=${PROJECT_VERSION_MINOR} MSTD_TEST_VERSION_PATCH=${PROJECT_VERSION_PATCH}
 )
 # endregion
 
 # region MSTD_TARGET
 if(MSTD_INSTALL_TEST)
-	find_package(mstd 2 REQUIRED COMPONENTS no_assert_on_release for_each_macros enums_macros clone_func_macros extra_macros)
+	find_package(mstd ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS no_assert_on_release for_each_macros enums_macros extra_macros)
 	add_library(mstd_tested INTERFACE)
-	target_link_libraries(mstd_tested INTERFACE mstd::mstd mstd::for_each_macros mstd::enums_macros mstd::clone_func_macros
-		mstd::extra_macros
+	target_link_libraries(mstd_tested INTERFACE mstd::mstd mstd::for_each_macros mstd::enums_macros mstd::extra_macros
 	)
 	if(MSTD_ENABLE_ALIGNED_TYPES)
-		find_package(mstd 2 REQUIRED COMPONENTS aligned_types)
+		find_package(mstd ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS aligned_types)
 		target_link_libraries(mstd_tested INTERFACE mstd::aligned_types)
+	endif()
+	if(MSTD_BUILD_MODULES)
+		find_package(mstd ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS modules)
 	endif()
 else()
 	add_library(mstd_tested ALIAS mstd)
@@ -45,22 +57,35 @@ endif()
 # region TESTS
 file(GLOB_RECURSE MSTD_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp)
 list(FILTER MSTD_TEST_SOURCES EXCLUDE REGEX "/modules/")
+list(APPEND MSTD_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test_environment.cpp)
 
 add_executable(mstd-tests ${MSTD_TEST_SOURCES})
 target_link_libraries(mstd-tests PRIVATE mstd_tested mstd_warnings GTest::gtest_main)
 target_include_directories(mstd-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-set_target_properties(mstd-tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
-if(NOT MSTD_ENABLE_CLANG_TIDY)
+# clang-tidy does not read a PCH of another version of Clang, Clang has no coverage mapping of code from a PCH
+if(NOT MSTD_ENABLE_CLANG_TIDY AND NOT MSTD_BUILD_COVERAGE)
 	target_precompile_headers(mstd-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/pch.hpp)
 endif()
 gtest_discover_tests(mstd-tests DISCOVERY_MODE PRE_TEST)
 # endregion
 
+# region NO_EXCEPTIONS_TEST
+# mstd compiles and works without exceptions
+if(NOT MSVC)
+	add_executable(mstd-no-exceptions-test ${CMAKE_CURRENT_SOURCE_DIR}/no_exceptions/no_exceptions.cpp)
+	target_link_libraries(mstd-no-exceptions-test PRIVATE mstd_tested mstd_warnings)
+	target_compile_options(mstd-no-exceptions-test PRIVATE -fno-exceptions)
+	add_test(NAME mstd-no-exceptions-test COMMAND mstd-no-exceptions-test)
+endif()
+# endregion
+
 # region MODULE_TESTS
-if(MSTD_BUILD_MODULES OR (MSTD_INSTALL_TEST AND TARGET mstd::modules))
+if(MSTD_BUILD_MODULES)
 	file(GLOB MSTD_MODULE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/modules/*.cpp)
-	add_executable(mstd-module-tests ${MSTD_MODULE_TEST_SOURCES})
+	add_executable(mstd-module-tests ${MSTD_MODULE_TEST_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/test_environment.cpp)
+	target_include_directories(mstd-module-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 	target_link_libraries(mstd-module-tests PRIVATE mstd::modules mstd_warnings GTest::gtest_main)
+	set_target_properties(mstd-module-tests PROPERTIES CXX_SCAN_FOR_MODULES ON)
 	gtest_discover_tests(mstd-module-tests DISCOVERY_MODE PRE_TEST)
 endif()
 # endregion
@@ -108,10 +133,13 @@ endif()
 if(MSTD_ENABLE_CLANG_TIDY)
 	include(${PROJECT_SOURCE_DIR}/cmake/clang_tidy.cmake)
 	mstd_enable_clang_tidy(mstd-tests)
+	if(TARGET mstd_header_check)
+		mstd_enable_clang_tidy(mstd_header_check CONFIG ${PROJECT_SOURCE_DIR}/.clang-tidy)
+	endif()
 endif()
 
-if(MSTD_BUILD_COVERAGE)
-	include(${PROJECT_SOURCE_DIR}/cmake/coverage_report.cmake)
-	mstd_setup_coverage_report(TEST_TARGET mstd-tests FORMAT html)
+# every test program goes to one coverage report (CMakeLists.txt adds the examples)
+if(TARGET mstd-module-tests)
+	set_property(GLOBAL APPEND PROPERTY MSTD_COVERAGE_EXE_TARGETS mstd-module-tests)
 endif()
 # endregion

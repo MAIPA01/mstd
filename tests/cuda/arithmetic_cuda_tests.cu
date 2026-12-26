@@ -1,18 +1,18 @@
 #include <gtest/gtest.h>
 
 #ifdef __HIPCC__
-	#include <hip/hip_runtime.h>
-	// the same tests run on AMD GPUs (MSTD_BUILD_HIP_TESTS)
-	#define cudaDeviceSynchronize  hipDeviceSynchronize
-	#define cudaFree			   hipFree
-	#define cudaGetDeviceCount	   hipGetDeviceCount
-	#define cudaMalloc			   hipMalloc
-	#define cudaMemcpy			   hipMemcpy
-	#define cudaMemcpyDeviceToHost hipMemcpyDeviceToHost
-	#define cudaMemcpyHostToDevice hipMemcpyHostToDevice
-	#define cudaSuccess			   hipSuccess
+#include <hip/hip_runtime.h>
+// the same tests run on AMD GPUs (MSTD_BUILD_HIP_TESTS)
+#define cudaDeviceSynchronize  hipDeviceSynchronize
+#define cudaFree			   hipFree
+#define cudaGetDeviceCount	   hipGetDeviceCount
+#define cudaMalloc			   hipMalloc
+#define cudaMemcpy			   hipMemcpy
+#define cudaMemcpyDeviceToHost hipMemcpyDeviceToHost
+#define cudaMemcpyHostToDevice hipMemcpyHostToDevice
+#define cudaSuccess			   hipSuccess
 #else
-	#include <cuda_runtime.h>
+#include <cuda_runtime.h>
 #endif
 #include <type_traits>
 #include <vector>
@@ -47,7 +47,7 @@ namespace mstd::test {
 		return cudaGetDeviceCount(&count) == cudaSuccess && count > 0;
 	}
 
-	TEST(CUDA_TESTS, VEC_MAT_QUAT_IN_KERNEL) {
+	TEST(cuda, vec_mat_quat_in_kernel) {
 			if (!has_cuda_device()) { GTEST_SKIP() << "No CUDA device available"; }
 
 		const mat4 matrix	 = mat4::perspective(1.f, 1.5f, 0.1f, 100.f) * mat4::translation(vec3(1.f, 2.f, 3.f));
@@ -77,7 +77,7 @@ namespace mstd::test {
 			}
 	}
 
-	TEST(CUDA_TESTS, MAT_OPERATIONS_IN_KERNEL) {
+	TEST(cuda, mat_operations_in_kernel) {
 			if (!has_cuda_device()) { GTEST_SKIP() << "No CUDA device available"; }
 
 		const mat4 matrix = mat4::rot(vec3(1.f, 1.f, 0.f), 0.5f) * mat4::scale(vec3(2.f, 3.f, 4.f));
@@ -90,14 +90,14 @@ namespace mstd::test {
 		ASSERT_EQ(cudaDeviceSynchronize(), cudaSuccess);
 
 		mat4 result;
-		float resultDet = 0.f;
+		float result_det = 0.f;
 		ASSERT_EQ(cudaMemcpy(&result, out, sizeof(mat4), cudaMemcpyDeviceToHost), cudaSuccess);
-		ASSERT_EQ(cudaMemcpy(&resultDet, det, sizeof(float), cudaMemcpyDeviceToHost), cudaSuccess);
+		ASSERT_EQ(cudaMemcpy(&result_det, det, sizeof(float), cudaMemcpyDeviceToHost), cudaSuccess);
 		EXPECT_EQ(cudaFree(out), cudaSuccess);
 		EXPECT_EQ(cudaFree(det), cudaSuccess);
 
 		const mat4 expected = matrix.inverted() * mat4::look_at(vec3(1.f, 2.f, 3.f), vec3(), vec3(0.f, 1.f, 0.f));
-		EXPECT_NEAR(resultDet, matrix.determinant(), 1e-3f);
+		EXPECT_NEAR(result_det, matrix.determinant(), 1e-3f);
 			for (size_t x = 0; x != 4; ++x) {
 					for (size_t y = 0; y != 4; ++y) { EXPECT_NEAR(result[x][y], expected[x][y], 1e-4f); }
 			}
@@ -122,7 +122,7 @@ namespace mstd::test {
 		  mat4::rot_z(1.f) * mat4::scale(fquat::rotation(vec3(0.f, 0.f, 2.f), 1.f).v.normalized().swizzle<'z', 'x', 'y'>());
 	}
 
-	TEST(CUDA_TESTS, DEVICE_MATH_AND_LDG) {
+	TEST(cuda, device_math_and_ldg) {
 			if (!has_cuda_device()) { GTEST_SKIP() << "No CUDA device available"; }
 
 		const device_input input { mat4::translation(vec3(1.f, 2.f, 3.f)), fquat::rotation(vec3(0.f, 1.f, 0.f), 0.75f), true,

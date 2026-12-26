@@ -9,10 +9,10 @@
 
 #pragma once
 #ifndef _MSTD_TERMINAL_UTILS_HPP_
-	#define _MSTD_TERMINAL_UTILS_HPP_
+#define _MSTD_TERMINAL_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/terminal_libs.hpp>
+#include <mstd/terminal_libs.hpp>
 
 #endif

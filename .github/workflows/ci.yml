@@ -13,6 +13,13 @@ concurrency:
 env:
   CLANG_FORMAT_VERSION: "23.1.5"
   CLANG_TIDY_VERSION: "23.1.6"
+  # CMake knows no option of MSVC for C++26 (cmake/msvc_cxx26.cmake). The quotes are for PowerShell: it splits an option
+  # with a dot into two arguments (...msvc_cxx26 and .cmake)
+  MSVC_CXX26: "-DCMAKE_CXX_STANDARD=23 '-DCMAKE_PROJECT_mstd_INCLUDE=cmake/msvc_cxx26.cmake'"
+  # minimal coverage of the library code (lines, functions, branches in %), the coverage job fails below them
+  COVERAGE_MIN_LINES: "95"
+  COVERAGE_MIN_FUNCTIONS: "95"
+  COVERAGE_MIN_BRANCHES: "90"
 
 jobs:
   format:
@@ -23,13 +30,24 @@ jobs:
       - run: pip install clang-format==${{ env.CLANG_FORMAT_VERSION }}
       - run: clang-format --dry-run --Werror $(git ls-files '*.hpp' '*.cpp' '*.mpp' '*.cu')
 
+  version:
+    name: version is the same everywhere
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # tools/update_version.py with the version of CMakeLists.txt must not change anything (config.hpp, Doxyfile,
+      # README.md, CHANGELOG.md section)
+      - run: python3 tools/update_version.py "$(sed -nE 's/^\s*VERSION ([0-9]+\.[0-9]+\.[0-9]+)\s*$/\1/p' CMakeLists.txt | head -1)" --keep-date
+      - name: Check
+        run: git diff --exit-code || (echo "::error::run tools/update_version.py vX.Y.Z and commit the changes" && exit 1)
+
   build:
     name: ${{ matrix.name }} c++${{ matrix.std }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        std: [17, 20, 23]
+        std: [17, 20, 23, 26]
         name: [gcc, clang, apple-clang, msvc, clang-cl]
         include:
           - { name: gcc,         os: ubuntu-24.04,  cc: gcc-14,   cxx: g++-14 }
@@ -50,15 +68,56 @@ jobs:
       - name: Install Ninja
         if: runner.os != 'Windows'
         run: ${{ runner.os == 'macOS' && 'brew install ninja' || 'sudo apt-get update && sudo apt-get install -y ninja-build g++-14' }}
+      - uses: actions/cache@v4
+        with:
+          path: third_party
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/third_party.cmake', 'cmake/get_cpm.cmake') }}
       - name: Configure
         run: >
           cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=${{ matrix.cc }}
-          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
           -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
-      - run: cmake --build build --config Debug
+      # -k 0: the log has the errors of every file, not only of the first one
+      - run: cmake --build build --config Debug -- -k 0
       - run: ctest --test-dir build -C Debug --output-on-failure
-      - run: cmake --build build --config Release
+      - run: cmake --build build --config Release -- -k 0
       - run: ctest --test-dir build -C Release --output-on-failure
+
+  # the compilers of the build job accept -std=c++26, but they have only a part of its features
+  cxx26:
+    name: c++26 ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc-16,            container: "gcc:16", cc: gcc,      cxx: g++,        flags: "" }
+          - { name: gcc-16 reflection, container: "gcc:16", cc: gcc,      cxx: g++,        flags: "-freflection" }
+          - { name: clang-23,          container: "",       cc: clang-23, cxx: clang++-23, flags: "" }
+    env:
+      CMAKE_VERSION: "3.31.6"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and Ninja
+        if: matrix.container != ''
+        run: |
+          apt-get update && apt-get install -y ninja-build
+          curl -sSL https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz | tar -xz -C /opt
+          echo "/opt/cmake-${CMAKE_VERSION}-linux-x86_64/bin" >> $GITHUB_PATH
+      - name: Install Clang and Ninja
+        if: matrix.container == ''
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          curl -sSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" 23
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS=${{ matrix.flags }} -DCMAKE_CXX_STANDARD=26
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
+      - run: cmake --build build -- -k 0
+      - run: ctest --test-dir build --output-on-failure
 
   modules:
     name: modules ${{ matrix.name }} c++${{ matrix.std }}
@@ -72,6 +131,8 @@ jobs:
           - { name: clang, os: ubuntu-24.04,  cxx: clang++-18, std: 23 }
           - { name: msvc,  os: windows-latest, cxx: cl,        std: 20 }
           - { name: msvc,  os: windows-latest, cxx: cl,        std: 23 }
+          - { name: clang, os: ubuntu-24.04,  cxx: clang++-18, std: 26 }
+          - { name: msvc,  os: windows-latest, cxx: cl,        std: 26 }
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -81,9 +142,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build clang-tools-18
       - name: Configure
         run: >
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMSTD_BUILD_MODULES=ON
-          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
-      - run: cmake --build build
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMSTD_BUILD_MODULES=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   modules-gcc:
@@ -107,6 +168,18 @@ jobs:
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
 
+  module-interface:
+    name: module interface is up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-format==${{ env.CLANG_FORMAT_VERSION }}
+      # the configuration downloads fmt, the generator reads its headers
+      - run: cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-18
+      - run: python3 tools/modules/generate_modules.py clang++-18
+      - name: Check
+        run: git diff --exit-code src/module || (echo "::error::run tools/modules/generate_modules.py and commit src/module" && exit 1)
+
   install:
     name: install test (${{ matrix.modules == 'ON' && 'with modules' || 'header only' }})
     runs-on: ubuntu-24.04
@@ -127,8 +200,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-tidy==${{ env.CLANG_TIDY_VERSION }}
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
-          -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_CLANG_TIDY=ON
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_CLANG_TIDY=ON -DMSTD_BUILD_BENCHMARKS=ON
       - run: cmake --build build
+      # every public header on its own, also checked by clang-tidy
+      - run: cmake --build build --target mstd_header_check
 
   sanitizers:
     name: sanitizers (${{ matrix.cxx }})
@@ -145,6 +220,21 @@ jobs:
           -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_SANITIZERS=ON
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libclang-rt-18-dev
+      # ThreadSanitizer of clang 18 does not support the 32 random bits of mmap of the runner kernel
+      - run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_ENABLE_THREAD_SANITIZER=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+        env:
+          TSAN_OPTIONS: halt_on_error=1
 
   fuzz:
     runs-on: ubuntu-24.04
@@ -204,12 +294,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build llvm-18 libclang-rt-18-dev
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build llvm-18 libclang-rt-18-dev clang-tools-18
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
-          -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_COVERAGE=ON
+          -DCMAKE_CXX_STANDARD=20 -DMSTD_BUILD_COVERAGE=ON -DMSTD_BUILD_MODULES=ON
       - run: cmake --build build --target coverage_report_mstd-tests
+      - name: Check coverage
+        run: LLVM_COV=llvm-cov-18 python3 tools/coverage/check_coverage.py build ${{ env.COVERAGE_MIN_LINES }} ${{ env.COVERAGE_MIN_FUNCTIONS }} ${{ env.COVERAGE_MIN_BRANCHES }} >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: coverage-report
           path: build/coverage_report
@@ -241,3 +334,15 @@ jobs:
           -DCMAKE_HIP_ARCHITECTURES="gfx90a;gfx1100"
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+
+  docs:
+    name: documentation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ssciwr/doxygen-install@v1
+        with:
+          version: "1.16.1"
+      - run: sudo apt-get update && sudo apt-get install -y graphviz
+      # doxygen creates only the last folder of OUTPUT_DIRECTORY; every warning is an error
+      - run: mkdir -p build/docs && (cat Doxyfile; echo "WARN_AS_ERROR = FAIL_ON_WARNINGS") | doxygen -

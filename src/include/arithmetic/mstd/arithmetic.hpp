@@ -9,9 +9,9 @@
 
 #pragma once
 #ifndef _MSTD_ARITHMETIC_HPP_
-	#define _MSTD_ARITHMETIC_HPP_
+#define _MSTD_ARITHMETIC_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd_arithmetic arithmetic
@@ -19,11 +19,11 @@
  * @brief Vectors, matrices, quaternions, math functions and overflow-safe arithmetic, usable in CUDA/HIP code (module mstd.arithmetic).
  */
 
-	#include <mstd/bit_operations.hpp>
-	#include <mstd/mat.hpp>
-	#include <mstd/math_functions.hpp>
-	#include <mstd/overflow_operations.hpp>
-	#include <mstd/quat.hpp>
-	#include <mstd/vec.hpp>
+#include <mstd/bit_operations.hpp>
+#include <mstd/mat.hpp>
+#include <mstd/math_functions.hpp>
+#include <mstd/overflow_operations.hpp>
+#include <mstd/quat.hpp>
+#include <mstd/vec.hpp>
 
 #endif

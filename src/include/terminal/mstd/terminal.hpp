@@ -9,9 +9,9 @@
 
 #pragma once
 #ifndef _MSTD_TERMINAL_HPP_
-	#define _MSTD_TERMINAL_HPP_
+#define _MSTD_TERMINAL_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd_terminal terminal
@@ -19,7 +19,7 @@
  * @brief Terminal size and clearing (module mstd.terminal).
  */
 
-	#include <mstd/terminal_management.hpp>
-	#include <mstd/terminal_types.hpp>
+#include <mstd/terminal_management.hpp>
+#include <mstd/terminal_types.hpp>
 
 #endif

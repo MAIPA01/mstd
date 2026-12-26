@@ -9,16 +9,16 @@
 
 #pragma once
 #ifndef _MSTD_FUNCTIONS_LIBS_HPP_
-	#define _MSTD_FUNCTIONS_LIBS_HPP_
+#define _MSTD_FUNCTIONS_LIBS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <cassert>
-	#include <cstddef>
-	#include <cstring>
-	#include <functional>
-	#include <memory>
-	#include <tuple>
-	#include <type_traits>
-	#include <utility>
+#include <cassert>
+#include <cstddef>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 #endif
