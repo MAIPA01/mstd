@@ -6,9 +6,14 @@ add_library(mstd_warnings INTERFACE)
 if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR MSVC)
 	target_compile_options(mstd_warnings INTERFACE /W4 /WX /permissive- /utf-8 /bigobj /Zc:__cplusplus
 		$<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>
+		# Visual Studio 2022 also reports constants in the conditions of asserts
+		$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,19.50>>:/wd4127>
 	)
 else()
-	target_compile_options(mstd_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
+	target_compile_options(mstd_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror
+		# #pragma region is known since GCC 13
+		$<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,13>>:-Wno-unknown-pragmas>
+	)
 endif()
 
 if(MSTD_ENABLE_SANITIZERS OR MSTD_ENABLE_THREAD_SANITIZER)

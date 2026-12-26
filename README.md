@@ -30,6 +30,19 @@ features while maintaining compatibility with modern C++. [Documentation](https:
   `constexpr` `function_view` of functors and member functions, pack indexing and, with the reflection of GCC 16
   (`-freflection`), `<mstd/enum_reflection.hpp>`. The interface is the same in every standard.
 - **Supported Platforms**: **Windows, macOS and Linux** - tested with GCC, Clang, Apple Clang, MSVC and clang-cl.
+- **Compilers**: the oldest versions tested in CI, older ones may work, but they are not supported:
+
+  | Compiler                                             | C++17 | C++20 | C++23 | C++26 |
+  |:-----------------------------------------------------|:-----:|:-----:|:-----:|:-----:|
+  | GCC                                                  |   11  |   11  |   11  |   14  |
+  | Clang                                                |   14  |   15  |   16  |   17  |
+  | Apple Clang (Xcode)                                  |   16  |   16  |   16  |   16  |
+  | MSVC 19.44, toolset 14.44 (Visual Studio 2022 17.14) |   ✓   |   ✓   |   ✓   |   ✓   |
+
+  clang-cl: the version required by the standard library of the installed Visual Studio. Clang 15-17 cannot compile
+  C++20 of libstdc++ 14, use an older one. Floating point arguments of `is_eq_arithmetic_v` need Clang 18 or Apple
+  Clang 17. GCC 11 and 12 with `-Wall` warn about `#pragma region` in the headers of a subproject, add it as `SYSTEM`
+  (CMake 3.25+) to hide the warnings.
 - **Dependencies**: [fmt](https://github.com/fmtlib/fmt) (downloaded automatically with CPM, see `MSTD_FMT_EXTERNAL`).
 - **CMake**: 3.23+ (3.28+ for C++ modules).
 

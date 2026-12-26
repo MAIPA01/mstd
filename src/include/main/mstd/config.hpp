@@ -136,6 +136,14 @@
 		#define _MSTD_HAS_FLOAT_FROM_CHARS 0
 	#endif
 
+	// floating point template arguments (C++20, Clang 18 and Apple Clang 17), __cpp_nontype_template_args does not tell it
+	#if _MSTD_HAS_CXX20 && \
+	  (!defined(__clang__) || __clang_major__ >= 18 || (defined(__apple_build_version__) && __clang_major__ >= 17))
+		#define _MSTD_HAS_FLOAT_TEMPLATE_ARGS 1
+	#else
+		#define _MSTD_HAS_FLOAT_TEMPLATE_ARGS 0
+	#endif
+
 	#if defined(__cpp_multidimensional_subscript) && __cpp_multidimensional_subscript >= 202110L
 		#define _MSTD_HAS_MULTIDIMENSIONAL_SUBSCRIPT 1
 	#else

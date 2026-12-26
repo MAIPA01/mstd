@@ -55,6 +55,24 @@ jobs:
           - { name: apple-clang, os: macos-latest,  cc: clang,    cxx: clang++ }
           - { name: msvc,        os: windows-latest, cc: cl,      cxx: cl }
           - { name: clang-cl,    os: windows-latest, cc: clang-cl, cxx: clang-cl }
+          # the minimal versions from README.md, Clang before 18 cannot compile C++20 of the newest libstdc++
+          - { name: gcc-11,   std: 17, os: ubuntu-24.04, cc: gcc-11,   cxx: g++-11,     package: g++-11 }
+          - { name: gcc-11,   std: 20, os: ubuntu-24.04, cc: gcc-11,   cxx: g++-11,     package: g++-11 }
+          - { name: gcc-11,   std: 23, os: ubuntu-24.04, cc: gcc-11,   cxx: g++-11,     package: g++-11 }
+          - { name: clang-14, std: 17, os: ubuntu-24.04, cc: clang-14, cxx: clang++-14, package: clang-14 }
+          - { name: clang-15, std: 20, os: ubuntu-24.04, cc: clang-15, cxx: clang++-15, package: clang-15, libstdcxx: 13 }
+          - { name: clang-16, std: 23, os: ubuntu-24.04, cc: clang-16, cxx: clang++-16, package: clang-16, libstdcxx: 13 }
+          - { name: clang-17, std: 26, os: ubuntu-24.04, cc: clang-17, cxx: clang++-17, package: clang-17, libstdcxx: 13 }
+          - { name: apple-clang-16, std: 17, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0" }
+          - { name: apple-clang-16, std: 20, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0" }
+          - { name: apple-clang-16, std: 23, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0" }
+          - { name: apple-clang-16, std: 26, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0" }
+          - { name: msvc-2022, std: 17, os: windows-2022, cc: cl, cxx: cl }
+          - { name: msvc-2022, std: 20, os: windows-2022, cc: cl, cxx: cl }
+          - { name: msvc-2022, std: 23, os: windows-2022, cc: cl, cxx: cl }
+          - { name: msvc-2022, std: 26, os: windows-2022, cc: cl, cxx: cl }
+    env:
+      CXXFLAGS: ${{ matrix.libstdcxx && format('-nostdinc++ -isystem/usr/include/c++/{0} -isystem/usr/include/x86_64-linux-gnu/c++/{0}', matrix.libstdcxx) || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -67,7 +85,10 @@ jobs:
           clang-cl --version
       - name: Install Ninja
         if: runner.os != 'Windows'
-        run: ${{ runner.os == 'macOS' && 'brew install ninja' || 'sudo apt-get update && sudo apt-get install -y ninja-build g++-14' }}
+        run: ${{ runner.os == 'macOS' && 'brew install ninja' || format('sudo apt-get update && sudo apt-get install -y ninja-build g++-14 {0}', matrix.package) }}
+      - name: Select Xcode
+        if: matrix.xcode
+        run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       - uses: actions/cache@v4
         with:
           path: third_party

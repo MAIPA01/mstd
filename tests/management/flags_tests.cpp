@@ -90,7 +90,7 @@ TEST_F(flags_test, bitwise_xor) {
 	const auto result = mask ^ f1; // Bit2
 	EXPECT_EQ(result.value(), 2);
 
-	mask ^= mask;
+	mask ^= Flags(mask);
 	EXPECT_EQ(mask.value(), 0);
 }
 

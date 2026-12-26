@@ -98,6 +98,7 @@
   `mstd_header_check`, `tools/verify/verify.py` (checks of CI locally), `tools/patch/make_patch.py`,
   `tools/coverage/check_coverage.py` (minimal coverage in CI), `tools/update_version.py --keep-date` (and the date of the
   last update), IntelliSense modes of Visual Studio in the presets.
+- Minimal versions of the compilers in `README.md`, tested in CI.
 
 ### Changed
 
@@ -148,6 +149,7 @@
   the function returns `true` and the result is clamped (0 for NaN).
 - `concat` and `concat_to`: `nullptr` is an empty string (it crashed), appending in a loop is amortized O(1), they accept
   `const unsigned char*` and `const signed char*`.
+- `is_eq_arithmetic_v` and `is_neq_arithmetic_v` of integers in C++20 with Clang before 18.
 - `stable_vector::insert(first, last)` with iterators which can be read only once (`std::istream_iterator`): only one value
   was inserted.
 - `quat::normalize()` of the zero quaternion in device code leaves it unchanged (it was NaN), like on the host.

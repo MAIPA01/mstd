@@ -159,8 +159,8 @@ namespace mstd {
 	template<auto A>
 	inline constexpr auto abs_v = utils::abs_impl<A>::value;
 
-/// @brief True if A == B, floating points are compared with Eps (C++20, default 1e-4).
-#if _MSTD_HAS_CXX20
+/// @brief True if A == B, floating points are compared with Eps (C++20, Clang 18, Apple Clang 17, default 1e-4).
+#if _MSTD_HAS_FLOAT_TEMPLATE_ARGS
 	template<auto A, auto B, auto Eps = 1e-4f, arithmetic AT = decltype(A), arithmetic BT = decltype(B),
 	  floating_point EpsT = decltype(Eps)>
 	inline constexpr bool is_eq_arithmetic_v =
@@ -172,7 +172,7 @@ namespace mstd {
 #endif
 
 /// @brief Negation of is_eq_arithmetic_v.
-#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_FLOAT_TEMPLATE_ARGS
 	template<auto A, auto B, auto Eps = 1e-4f, arithmetic AT = decltype(A), arithmetic BT = decltype(B),
 	  floating_point EpsT = decltype(Eps)>
 	inline constexpr bool is_neq_arithmetic_v = !is_eq_arithmetic_v<A, B, Eps>;

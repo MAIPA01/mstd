@@ -4,7 +4,7 @@
 
 namespace mstd::test {
 	TEST(traits, arithmetic_equality_corrected) {
-#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_FLOAT_TEMPLATE_ARGS
 		constexpr bool should_be_false = is_eq_arithmetic_v<10.5, 10.0, 0.1>;
 		EXPECT_FALSE(should_be_false);
 
@@ -63,7 +63,7 @@ namespace mstd::test {
 
 	TEST(if_v, different_auto_types) {
 		static_assert(mstd::if_v<true, 'a', 'b'> == 'a');
-#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_FLOAT_TEMPLATE_ARGS
 		static_assert(mstd::if_v<false, 3.14, 2.71> == 2.71);
 #else
 		static_assert(mstd::if_v<false, 3, 2> == 2);
