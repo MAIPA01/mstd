@@ -9,9 +9,9 @@
 
 #pragma once
 #ifndef _MSTD_STRING_HPP_
-	#define _MSTD_STRING_HPP_
+#define _MSTD_STRING_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd_string string
@@ -19,10 +19,10 @@
  * @brief String concatenation, trimming and number parsing (module mstd.string).
  */
 
-	#include <mstd/isstrnum.hpp>
-	#include <mstd/strconcat.hpp>
-	#include <mstd/string_types.hpp>
-	#include <mstd/strmods.hpp>
-	#include <mstd/strtonum.hpp>
+#include <mstd/isstrnum.hpp>
+#include <mstd/strconcat.hpp>
+#include <mstd/string_types.hpp>
+#include <mstd/strmods.hpp>
+#include <mstd/strtonum.hpp>
 
 #endif

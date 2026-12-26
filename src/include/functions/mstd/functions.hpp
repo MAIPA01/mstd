@@ -9,9 +9,9 @@
 
 #pragma once
 #ifndef _MSTD_FUNCTIONS_HPP_
-	#define _MSTD_FUNCTIONS_HPP_
+#define _MSTD_FUNCTIONS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd_functions functions
@@ -19,9 +19,9 @@
  * @brief Function traits, function categories and function_view (module mstd.functions).
  */
 
-	#include <mstd/function_traits.hpp>
-	#include <mstd/function_view.hpp>
-	#include <mstd/functions_types.hpp>
-	#include <mstd/is_same_function.hpp>
+#include <mstd/function_traits.hpp>
+#include <mstd/function_view.hpp>
+#include <mstd/functions_types.hpp>
+#include <mstd/is_same_function.hpp>
 
 #endif

@@ -9,11 +9,13 @@
 
 #pragma once
 #ifndef _MSTD_EVENTS_LIBS_HPP_
-	#define _MSTD_EVENTS_LIBS_HPP_
+#define _MSTD_EVENTS_LIBS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <cstddef>
-	#include <utility>
-	#include <vector>
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
 #endif

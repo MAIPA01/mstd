@@ -9,12 +9,12 @@
 
 #pragma once
 #ifndef _MSTD_ORDERED_MAP_HPP_
-	#define _MSTD_ORDERED_MAP_HPP_
+#define _MSTD_ORDERED_MAP_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/assert.hpp>
-	#include <mstd/containers_types.hpp>
+#include <mstd/assert.hpp>
+#include <mstd/containers_types.hpp>
 
 /**
  * @defgroup mstd_containers_ordered_map ordered_map
@@ -64,7 +64,8 @@ namespace mstd {
 		using pointer				 = typename std::allocator_traits<allocator_type>::pointer;
 		using const_pointer			 = typename std::allocator_traits<allocator_type>::const_pointer;
 		/// @}
-		/// @brief Iterators over pairs in insertion order.
+		/// @brief Iterators over pairs in insertion order. Change only the value (it->second): the map does not find a pair
+		/// with a key changed by an iterator.
 		/// @{
 		using iterator				 = typename _data_type::iterator;
 		using const_iterator		 = typename _data_type::const_iterator;
@@ -78,9 +79,9 @@ namespace mstd {
 		  typename std::allocator_traits<allocator_type>::template rebind_alloc<std::pair<const key_type, size_type>>>;
 
 		/// @brief Pairs in insertion order.
-		_data_type _orderedElements;
+		_data_type _ordered_elements;
 		/// @brief Index of every key.
-		_map_type _elementsMap;
+		_map_type _elements_map;
 
 		/// @brief True if K can be used in lookup functions: key_type, a type convertible to it or, with transparent Hash and KeyEqual (see string_hash), any comparable type.
 		template<class K>
@@ -91,22 +92,16 @@ namespace mstd {
 		template<class K>
 		[[nodiscard]] _MSTD_CONSTEXPR20 size_type _index_of(const K& key) const {
 				if constexpr (has_transparent_lookup_v<_map_type> || std::is_same_v<K, key_type>) {
-					const auto it = _elementsMap.find(key);
-					return it != _elementsMap.end() ? it->second : _orderedElements.size();
+					const auto it = _elements_map.find(key);
+					return it != _elements_map.end() ? it->second : _ordered_elements.size();
 				}
 				else { return _index_of(key_type(key)); }
-		}
-
-		/// @brief Recalculates indexes of keys from the given position.
-		_MSTD_CONSTEXPR20 void _update_indexes(const size_type from) {
-			static_assert(std::is_copy_constructible_v<key_type>, "Key is not copy constructible!");
-				for (size_type i = from; i != _orderedElements.size(); ++i) { _elementsMap[_orderedElements[i].first] = i; }
 		}
 
 		/// @brief Inserts the pair before where.
 		template<class UK, class U>
 		_MSTD_CONSTEXPR20 mapped_type& _emplace(const_iterator where, UK&& key, U&& value) {
-			return _insert(where, std::make_pair(std::forward<UK>(key), std::forward<U>(value)));
+			return _ordered_elements[_insert(where, value_type(std::forward<UK>(key), std::forward<U>(value)))].second;
 		}
 
 		/// @brief Inserts the pair at the end (see _insert()).
@@ -115,36 +110,20 @@ namespace mstd {
 			return _emplace(cend(), std::forward<UK>(key), std::forward<U>(value));
 		}
 
-		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced.
+		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced. Returns its index.
 		template<class U>
-		_MSTD_CONSTEXPR20 mapped_type& _insert(const_iterator where, U&& value) {
-			const auto whereOffset = static_cast<size_type>(std::distance(_orderedElements.cbegin(), where));
-			const auto it		   = _elementsMap.find(value.first);
-				if (it == _elementsMap.end()) {
-					_orderedElements.insert(where, std::forward<U>(value));
-					_update_indexes(whereOffset);
-					return _orderedElements[whereOffset].second;
-				}
-
-			// existing pair gets the new value and is moved to where (no reallocation, value can be a reference to it)
-			const size_type from = it->second, to = std::min(whereOffset, _orderedElements.size() - 1);
-			_orderedElements[from] = std::forward<U>(value);
-			utils::move_element(_orderedElements.begin(), from, to);
-			_update_indexes(std::min(from, to));
-			return _orderedElements[to].second;
-		}
-
-		/// @brief Inserts the pair at the end, an existing key is moved there and gets the new value.
-		template<class U>
-		_MSTD_CONSTEXPR20 mapped_type& _insert_back(U&& value) {
-			return _insert(cend(), std::forward<U>(value));
+		_MSTD_CONSTEXPR20 size_type _insert(const_iterator where, U&& value) {
+			static_assert(std::is_copy_constructible_v<key_type>, "Key is not copy constructible!");
+			return utils::insert_ordered<true>(_ordered_elements, _elements_map,
+			  static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where)), std::forward<U>(value),
+			  utils::first_of_pair());
 		}
 
 		/// @brief Value of the key, inserts a default value if the key is missing.
 		template<class UK>
 		[[nodiscard]] _MSTD_CONSTEXPR20 mapped_type& _at_with_construct(UK&& key) {
 			auto it = find(key);
-				if (it == end()) { return emplace_back(std::forward<UK>(key), mapped_type()); }
+				if (it == end()) { return _emplace_back(std::forward<UK>(key), mapped_type()); }
 			return it->second;
 		}
 
@@ -160,32 +139,32 @@ namespace mstd {
 
 		/// @brief Empty map using the allocator.
 		_MSTD_CONSTEXPR20 explicit ordered_map(const allocator_type& alloc)
-			: _orderedElements(alloc), _elementsMap(typename _map_type::allocator_type(alloc)) {}
+			: _ordered_elements(alloc), _elements_map(typename _map_type::allocator_type(alloc)) {}
 
 		/// @brief Copy and move constructors using the allocator.
 		/// @{
 		_MSTD_CONSTEXPR20 ordered_map(const ordered_map& other, const allocator_type& alloc)
-			: _orderedElements(other._orderedElements, alloc),
-			  _elementsMap(other._elementsMap, typename _map_type::allocator_type(alloc)) {}
+			: _ordered_elements(other._ordered_elements, alloc),
+			  _elements_map(other._elements_map, typename _map_type::allocator_type(alloc)) {}
 
 		_MSTD_CONSTEXPR20 ordered_map(ordered_map&& other, const allocator_type& alloc)
-			: _orderedElements(std::move(other._orderedElements), alloc),
-			  _elementsMap(std::move(other._elementsMap), typename _map_type::allocator_type(alloc)) {}
+			: _ordered_elements(std::move(other._ordered_elements), alloc),
+			  _elements_map(std::move(other._elements_map), typename _map_type::allocator_type(alloc)) {}
 
 		/// @}
 
-		/// @brief Map of the pairs in the given order.
+		/// @brief Map of the pairs in the given order (a repeated key is moved to the end and gets the new value).
 		_MSTD_CONSTEXPR20 ordered_map(std::initializer_list<value_type> init, const allocator_type& alloc = allocator_type())
 			: ordered_map(alloc) {
 			insert_back(init.begin(), init.end());
 		}
 
 		/// @brief Map of the pairs from the range.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
-	#else
+#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 ordered_map(Iter begin, Iter end, const allocator_type& alloc = allocator_type()) : ordered_map(alloc) {
 			insert_back(begin, end);
 		}
@@ -205,6 +184,10 @@ namespace mstd {
 			return _emplace(where, key, value);
 		}
 
+		_MSTD_CONSTEXPR20 mapped_type& emplace(const_iterator where, const key_type& key, mapped_type&& value) {
+			return _emplace(where, key, std::move(value));
+		}
+
 		_MSTD_CONSTEXPR20 mapped_type& emplace(const_iterator where, key_type&& key, mapped_type&& value) {
 			return _emplace(where, std::move(key), std::move(value));
 		}
@@ -217,6 +200,10 @@ namespace mstd {
 			return _emplace_back(key, value);
 		}
 
+		_MSTD_CONSTEXPR20 mapped_type& emplace_back(const key_type& key, mapped_type&& value) {
+			return _emplace_back(key, std::move(value));
+		}
+
 		_MSTD_CONSTEXPR20 mapped_type& emplace_back(key_type&& key, mapped_type&& value) {
 			return _emplace_back(std::move(key), std::move(value));
 		}
@@ -225,25 +212,25 @@ namespace mstd {
 
 		/// @brief Inserts the pair before where, an existing key is moved there and its value replaced.
 		/// @{
-		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, const value_type& value) { return _insert(where, value); }
-
-		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, value_type&& value) {
-			/// @}
-			return _insert(where, std::move(value));
+		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, const value_type& value) {
+			return _ordered_elements[_insert(where, value)].second;
 		}
 
+		_MSTD_CONSTEXPR20 mapped_type& insert(const_iterator where, value_type&& value) {
+			return _ordered_elements[_insert(where, std::move(value))].second;
+		}
+
+		/// @}
+
 		/// @brief Inserts the pairs from the range before where.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
-	#else
+#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 void insert(const_iterator where, Iter begin, Iter end) {
-			size_type currWhereOffset = std::distance(_orderedElements.cbegin(), where);
-				for (Iter iter = begin; iter != end; ++iter, ++currWhereOffset) {
-					currWhereOffset = std::clamp<size_type>(currWhereOffset, 0, _orderedElements.size());
-					insert(std::next(_orderedElements.begin(), currWhereOffset), *iter);
-				}
+			utils::insert_ordered_range<true>(_ordered_elements, _elements_map,
+			  static_cast<size_type>(std::distance(_ordered_elements.cbegin(), where)), begin, end, utils::first_of_pair());
 		}
 
 		/// @brief Inserts the pairs before where.
@@ -253,18 +240,18 @@ namespace mstd {
 
 		/// @brief Inserts the pair at the end, an existing key is moved there and gets the new value.
 		/// @{
-		_MSTD_CONSTEXPR20 mapped_type& insert_back(const value_type& value) { return _insert_back(value); }
+		_MSTD_CONSTEXPR20 mapped_type& insert_back(const value_type& value) { return insert(cend(), value); }
 
-		_MSTD_CONSTEXPR20 mapped_type& insert_back(value_type&& value) { return _insert_back(std::move(value)); }
+		_MSTD_CONSTEXPR20 mapped_type& insert_back(value_type&& value) { return insert(cend(), std::move(value)); }
 
 		/// @}
 
 		/// @brief Inserts the pairs from the range at the end.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
-	#else
+#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 void insert_back(Iter begin, Iter end) {
 			insert(cend(), begin, end);
 		}
@@ -276,12 +263,11 @@ namespace mstd {
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
 		_MSTD_CONSTEXPR20 void erase(const K& key) {
-			const size_type elementOffset = _index_of(key);
-				if (elementOffset == size()) { return; }
+			const size_type element_offset = _index_of(key);
+				if (element_offset == size()) { return; }
 			// before the vector, key can be a reference to its element
-			_elementsMap.erase(_orderedElements[elementOffset].first);
-			_orderedElements.erase(std::next(_orderedElements.begin(), static_cast<difference_type>(elementOffset)));
-			_update_indexes(elementOffset);
+			_elements_map.erase(_ordered_elements[element_offset].first);
+			utils::erase_ordered(_ordered_elements, _elements_map, element_offset, utils::first_of_pair());
 		}
 
 		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing (K: see erase()).
@@ -292,7 +278,7 @@ namespace mstd {
 			const size_type idx = _index_of(key);
 				if constexpr (fmt::is_formattable<K>::value) { mstd_assert(idx != size(), "Key '{}' not found", key); }
 				else { mstd_assert(idx != size(), "Key not found"); }
-			return _orderedElements.at(idx).second;
+			return _ordered_elements.at(idx).second;
 		}
 
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
@@ -304,19 +290,21 @@ namespace mstd {
 		/// @}
 
 		/// @brief Allocator of pairs.
-		[[nodiscard]] _MSTD_CONSTEXPR20 allocator_type get_allocator() const noexcept { return _orderedElements.get_allocator(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 allocator_type get_allocator() const noexcept {
+			return _ordered_elements.get_allocator();
+		}
 
 		/// @brief Hash of keys.
-		[[nodiscard]] _MSTD_CONSTEXPR20 hasher hash_function() const { return _elementsMap.hash_function(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 hasher hash_function() const { return _elements_map.hash_function(); }
 
 		/// @brief Equality of keys.
-		[[nodiscard]] _MSTD_CONSTEXPR20 key_equal key_eq() const { return _elementsMap.key_eq(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 key_equal key_eq() const { return _elements_map.key_eq(); }
 
 		/// @brief Number of pairs.
-		[[nodiscard]] _MSTD_CONSTEXPR20 size_type size() const { return _elementsMap.size(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 size_type size() const { return _elements_map.size(); }
 
 		/// @brief Checks if the map is empty.
-		[[nodiscard]] _MSTD_CONSTEXPR20 bool empty() const { return _elementsMap.empty(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 bool empty() const { return _elements_map.empty(); }
 
 		/// @brief Checks if the key is in the map (K: see erase()).
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
@@ -328,48 +316,48 @@ namespace mstd {
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 iterator find(const K& key) {
-			return std::next(_orderedElements.begin(), static_cast<difference_type>(_index_of(key)));
+			return std::next(_ordered_elements.begin(), static_cast<difference_type>(_index_of(key)));
 		}
 
 		_MSTD_ENABLE_IF_TEMPLATE(K = key_type, _is_key_v<K>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find(const K& key) const {
-			return std::next(_orderedElements.cbegin(), static_cast<difference_type>(_index_of(key)));
+			return std::next(_ordered_elements.cbegin(), static_cast<difference_type>(_index_of(key)));
 		}
 
 		/// @}
 
 		/// @brief Removes all pairs.
 		_MSTD_CONSTEXPR20 void clear() {
-			_elementsMap.clear();
-			_orderedElements.clear();
+			_elements_map.clear();
+			_ordered_elements.clear();
 		}
 
 		/// @brief Iterators over pairs in insertion order.
 		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator begin() { return _orderedElements.begin(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 iterator begin() { return _ordered_elements.begin(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 iterator end() { return _orderedElements.end(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 iterator end() { return _ordered_elements.end(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator begin() const { return _orderedElements.cbegin(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator begin() const { return _ordered_elements.cbegin(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator end() const { return _orderedElements.cend(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator end() const { return _ordered_elements.cend(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator cbegin() const { return _orderedElements.cbegin(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator cbegin() const { return _ordered_elements.cbegin(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator cend() const { return _orderedElements.cend(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator cend() const { return _ordered_elements.cend(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 reverse_iterator rbegin() { return _orderedElements.rbegin(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 reverse_iterator rbegin() { return _ordered_elements.rbegin(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 reverse_iterator rend() { return _orderedElements.rend(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 reverse_iterator rend() { return _ordered_elements.rend(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator rbegin() const { return _orderedElements.crbegin(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator rbegin() const { return _ordered_elements.crbegin(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator rend() const { return _orderedElements.crend(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator rend() const { return _ordered_elements.crend(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator crbegin() const { return _orderedElements.crbegin(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator crbegin() const { return _ordered_elements.crbegin(); }
 
-		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator crend() const { return _orderedElements.crend(); }
+		[[nodiscard]] _MSTD_CONSTEXPR20 const_reverse_iterator crend() const { return _ordered_elements.crend(); }
 
 		/// @}
 
@@ -392,21 +380,21 @@ namespace mstd {
 
 		/// @brief Checks if both maps have the same pairs in the same order.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator==(const ordered_map& other) const {
-			return _orderedElements == other._orderedElements && _elementsMap == other._elementsMap;
+			return _ordered_elements == other._ordered_elements; // the map holds only the positions of the pairs
 		}
 
 		/// @brief Negation of operator==.
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool operator!=(const ordered_map& other) const { return !(*this == other); }
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		/// @brief Lexicographical comparison of pairs in insertion order.
 		[[nodiscard]] constexpr auto operator<=>(const ordered_map& other) const {
-			return _orderedElements <=> other._orderedElements;
+			return _ordered_elements <=> other._ordered_elements;
 		}
-	#else
+#else
 		/// @brief Lexicographical comparison of pairs in insertion order.
 		/// @{
-		[[nodiscard]] bool operator<(const ordered_map& other) const { return _orderedElements < other._orderedElements; }
+		[[nodiscard]] bool operator<(const ordered_map& other) const { return _ordered_elements < other._ordered_elements; }
 
 		[[nodiscard]] bool operator<=(const ordered_map& other) const { return !(other < *this); }
 
@@ -414,8 +402,8 @@ namespace mstd {
 
 		[[nodiscard]] bool operator>=(const ordered_map& other) const { return !(*this < other); }
 
-			/// @}
-	#endif
+		/// @}
+#endif
 	};
 } // namespace mstd
 

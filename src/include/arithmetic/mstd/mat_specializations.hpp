@@ -10,16 +10,16 @@
 // std::hash and fmt::formatter of mat are in a separate header, so modules can define them in their purview
 #pragma once
 #ifndef _MSTD_MAT_SPECIALIZATIONS_HPP_
-	#define _MSTD_MAT_SPECIALIZATIONS_HPP_
+#define _MSTD_MAT_SPECIALIZATIONS_HPP_
 
-	// in a module purview (see the .mpp files) the headers are already included in the global module fragment, an
-	// #include there would attach them to the module (MSVC C5244, Clang -Winclude-angled-in-module-purview)
-	#ifndef _MSTD_MODULE_PURVIEW
-		#include <mstd/config.hpp>
+// in a module purview (see the .mpp files) the headers are already included in the global module fragment, an
+// #include there would attach them to the module (MSVC C5244, Clang -Winclude-angled-in-module-purview)
+#ifndef _MSTD_MODULE_PURVIEW
+#include <mstd/config.hpp>
 
-		#include <mstd/mat.hpp>
-		#include <mstd/vec_specializations.hpp>
-	#endif
+#include <mstd/mat.hpp>
+#include <mstd/vec_specializations.hpp>
+#endif
 
 /// @addtogroup mstd_arithmetic_mat
 /// @{
@@ -31,7 +31,11 @@ struct std::tuple_size<mstd::mat<C, R, T>> : std::integral_constant<size_t, C> {
 /// @brief Type of column I of a matrix, for structured bindings.
 template<size_t I, size_t C, size_t R, class T>
 struct std::tuple_element<I, mstd::mat<C, R, T>> {
-	static_assert(I < C, "column index out of range");
+	static_assert(I < C, _MSTD_STATIC_ASSERT_MESSAGE("column index out of range", mstd::utils::static_message("column index ")
+																					.append(I)
+																					.append(" out of range of a matrix of ")
+																					.append(C)
+																					.append(" columns")));
 	/// @brief Type of the column.
 	using type = mstd::vec<R, T>;
 };

@@ -9,8 +9,8 @@
 
 #pragma once
 #ifndef _MSTD_PCH_HPP_
-	#define _MSTD_PCH_HPP_
+#define _MSTD_PCH_HPP_
 
-	#include <mstd/libs.hpp>
+#include <mstd/libs.hpp>
 
 #endif // MSTD_PCH_HPP

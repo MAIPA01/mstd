@@ -1,11 +1,24 @@
 #include <gtest/gtest.h>
+#include <cmath>
+#include <cstdint>
+#include <iomanip>
+#include <limits>
 #include <mstd/mat.hpp>
 #include <mstd/vec.hpp>
 #include <pch.hpp>
 #include <sstream>
+#include <type_traits>
+#include <utility>
 
 namespace mstd::test {
-	TEST(ARITHMETIC_TESTS_VEC, ALL) {
+	// zero not known to the optimizer: MSVC warns in Release (C4723) about a division by a constant equal to zero
+	template<class T>
+	T runtime_zero() {
+		const volatile T zero = T(0);
+		return zero;
+	}
+
+	TEST(vec, all) {
 		// default constructor
 		mstd::vec3 v3;
 		ASSERT_FLOAT_NEAR(v3.x(), 0.f);
@@ -113,12 +126,13 @@ namespace mstd::test {
 		ASSERT_FLOAT_NEAR(v3.z(), 0.57735026f);
 
 		// refracted
-		v3 = v3.refracted(mstd::vec3(0.f, 1.f, 0.f), 20.f);
-		ASSERT_FLOAT_NEAR(v3.x(), 11.547005f);
-		ASSERT_FLOAT_NEAR(v3.y(), -16.299284f);
-		ASSERT_FLOAT_NEAR(v3.z(), 11.547005f);
+		v3 = v3.refracted(mstd::vec3(0.f, 1.f, 0.f), 0.5f);
+		ASSERT_FLOAT_NEAR(v3.x(), 0.28867513f);
+		ASSERT_FLOAT_NEAR(v3.y(), -0.91287093f);
+		ASSERT_FLOAT_NEAR(v3.z(), 0.28867513f);
 
 		// saturated
+		v3 = mstd::vec3(11.5f, -16.f, 11.5f);
 		v3 = v3.saturated();
 		ASSERT_FLOAT_NEAR(v3.x(), 1.f);
 		ASSERT_FLOAT_NEAR(v3.y(), 0.f);
@@ -277,7 +291,7 @@ namespace mstd::test {
 		ASSERT_FLOAT_NEAR(v3[2u], -0.5f);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, MEMORY_LAYOUT) {
+	TEST(vec, memory_layout) {
 		static_assert(sizeof(mstd::vec2) == 2 * sizeof(float));
 		static_assert(sizeof(mstd::dvec3) == 3 * sizeof(double));
 		static_assert(sizeof(mstd::ucvec4) == 4);
@@ -301,7 +315,7 @@ namespace mstd::test {
 		EXPECT_FLOAT_NEAR(v.data()[2], 3.f);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, CONSTEXPR) {
+	TEST(vec, constexpr) {
 		constexpr mstd::ivec3 a(1, 2, 3);
 		constexpr mstd::ivec3 zero;
 		static_assert(a[2] == 3 && zero[0] == 0);
@@ -314,7 +328,7 @@ namespace mstd::test {
 		SUCCEED();
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, CONVERSIONS) {
+	TEST(vec, conversions) {
 		const mstd::vec4 big(1.5f, 2.5f, 3.5f, 4.5f);
 		const mstd::ivec2 small(big);
 		EXPECT_EQ(small, mstd::ivec2(1, 2));
@@ -330,12 +344,12 @@ namespace mstd::test {
 		EXPECT_TRUE(mstd::ivec2(1, 2) != mstd::ivec3(1, 2, 0));
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, INTEGER_OPERATIONS) {
+	TEST(vec, integer_operations) {
 		mstd::ivec3 v(7, -7, 9);
 		EXPECT_EQ(v.modded(4), mstd::ivec3(3, -3, 1));
 		EXPECT_EQ(v / 2, mstd::ivec3(3, -3, 4));
-		EXPECT_EQ(v / 0, v);			 // division by zero leaves vector unchanged
-		EXPECT_EQ(v / mstd::ivec3(), v); // division by zero vector too
+		EXPECT_EQ(v / 0, v);								// division by zero leaves vector unchanged
+		EXPECT_EQ(v / mstd::ivec3(runtime_zero<int>()), v); // division by zero vector too
 		EXPECT_EQ(v.clamped(0, 8), mstd::ivec3(7, 0, 8));
 		EXPECT_EQ(2 * v, mstd::ivec3(14, -14, 18));
 		EXPECT_EQ(v++, mstd::ivec3(7, -7, 9));
@@ -343,7 +357,7 @@ namespace mstd::test {
 		EXPECT_EQ(v, mstd::ivec3(7, -7, 9));
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, FREE_FUNCTIONS) {
+	TEST(vec, free_functions) {
 		const mstd::vec3 a(1.f, 0.f, 0.f);
 		const mstd::vec3 b(0.f, 2.f, 0.f);
 		EXPECT_FLOAT_NEAR(mstd::length(b), 2.f);
@@ -365,7 +379,7 @@ namespace mstd::test {
 		EXPECT_TRUE(mstd::vec3(0.f, 0.f, 1.f).is_normalized());
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, ROTATION_MATCHES_MATRIX) {
+	TEST(vec, rotation_matches_matrix) {
 		const mstd::vec3 axis(1.f, 2.f, 3.f);
 		const mstd::vec3 point(4.f, -5.f, 6.f);
 		const mstd::vec3 rotated  = point.rotated(axis, 0.7f);
@@ -374,13 +388,13 @@ namespace mstd::test {
 		EXPECT_NEAR(rotated.length(), point.length(), 1e-4f);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, STREAM) {
+	TEST(vec, stream) {
 		std::ostringstream oss;
 		oss << mstd::ivec3(1, 2, 3);
 		EXPECT_EQ(oss.str(), "[1, 2, 3]");
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, SIZE_NAMES) {
+	TEST(vec, size_names) {
 		ivec3 size(1, 2, 3);
 		EXPECT_EQ(size.width(), size.x());
 		EXPECT_EQ(size.height(), size.y());
@@ -391,12 +405,12 @@ namespace mstd::test {
 		size.depth()  = 6;
 		EXPECT_EQ(size, ivec3(4, 5, 6));
 
-		const ivec2 constSize(7, 8);
-		EXPECT_EQ(constSize.width(), 7);
-		EXPECT_EQ(constSize.height(), 8);
+		const ivec2 const_size(7, 8);
+		EXPECT_EQ(const_size.width(), 7);
+		EXPECT_EQ(const_size.height(), 8);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, TEXTURE_COORDINATE_NAMES) {
+	TEST(vec, texture_coordinate_names) {
 		ivec4 coords(1, 2, 3, 4);
 		EXPECT_EQ(coords.s(), 1);
 		EXPECT_EQ(coords.t(), 2);
@@ -415,7 +429,7 @@ namespace mstd::test {
 		EXPECT_EQ((uv.swizzle<'v', 'u'>()), ivec2(6, 3));
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, STRUCTURED_BINDINGS) {
+	TEST(vec, structured_bindings) {
 		static_assert(std::tuple_size_v<ivec3> == 3);
 		static_assert(std::is_same_v<std::tuple_element_t<1, vec2>, float>);
 
@@ -435,7 +449,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<decltype(std::move(v).get<0>()), int&&>);
 	}
 
-	TEST(ARITHMETIC_TESTS_VEC, SWIZZLE) {
+	TEST(vec, swizzle) {
 		constexpr ivec4 v(1, 2, 3, 4);
 		static_assert(v.swizzle<'w', 'x'>()[0] == 4 && v.swizzle<'w', 'x'>()[1] == 1); // constexpr
 		EXPECT_EQ((v.swizzle<'z', 'y', 'x'>()), ivec3(3, 2, 1));
@@ -450,5 +464,133 @@ namespace mstd::test {
 		EXPECT_EQ(w, ivec4(9, 2, 3, 8));
 		EXPECT_EQ(w.set_swizzle<2>(ivec1(7)), ivec4(9, 2, 7, 8));
 		EXPECT_EQ((w.set_swizzle<'b', 'r', 'g'>(ivec3(5, 6, 7))), ivec4(6, 7, 5, 8));
+	}
+
+	TEST(vec, zero_vectors) {
+		const vec3 zero;
+		const vec3 x(1.f, 0.f, 0.f);
+		EXPECT_FLOAT_NEAR(x.angle_between(zero), 0.f);
+		EXPECT_FLOAT_NEAR(zero.angle_between(x), 0.f);
+		EXPECT_FLOAT_NEAR(x.angle_between(vec3(0.f, 2.f, 0.f)), pi_v<float> / 2.f);
+
+		vec3 divided(2.f, 4.f, 6.f);
+		divided /= vec3(runtime_zero<float>()); // leaves the vector unchanged
+		EXPECT_EQ(divided, vec3(2.f, 4.f, 6.f));
+		divided /= vec3(2.f, 4.f, 6.f);
+		EXPECT_EQ(divided, vec3(1.f, 1.f, 1.f));
+	}
+
+	// scalars can be references to components of the changed vector
+	TEST(vec_regression, scalar_of_the_same_vector) {
+		vec3 v(2.f, 4.f, 8.f);
+		v /= v[0];
+		EXPECT_EQ(v, vec3(1.f, 2.f, 4.f));
+		v *= v.z();
+		EXPECT_EQ(v, vec3(4.f, 8.f, 16.f));
+		v -= v[0];
+		EXPECT_EQ(v, vec3(0.f, 4.f, 12.f));
+		v += v[1];
+		EXPECT_EQ(v, vec3(4.f, 8.f, 16.f));
+		v.clamp(v[1], v[1]);
+		EXPECT_EQ(v, vec3(8.f, 8.f, 8.f));
+
+		ivec3 i(3, 7, 8);
+		i.mod(i[0]);
+		EXPECT_EQ(i, ivec3(0, 1, 2));
+		vec2 p(2.f, 3.f);
+		p.pow(p[0]);
+		EXPECT_EQ(p, vec2(4.f, 9.f));
+		vec2 s(0.5f, 0.25f);
+		s.step(s[0]);
+		EXPECT_EQ(s, vec2(1.f, 0.f));
+	}
+
+	TEST(vec_regression, swizzle_of_the_same_vector) {
+		vec3 v(1.f, 2.f, 3.f);
+		v.set_swizzle<'z', 'x', 'y'>(v);
+		EXPECT_EQ(v, vec3(2.f, 3.f, 1.f));
+	}
+
+	template<class T, class = void>
+	struct is_less_comparable : std::false_type {};
+
+	template<class T>
+	struct is_less_comparable<T, std::void_t<decltype(std::declval<const T&>() < std::declval<const T&>())>> : std::true_type {};
+
+	// an implicit conversion to a pointer compared addresses
+	TEST(vec_regression, no_implicit_conversion_to_pointer) {
+		static_assert(!is_less_comparable<vec3>::value && !is_less_comparable<mat3>::value);
+		static_assert(!std::is_convertible_v<vec3, const float*> && !std::is_convertible_v<mat3, const float*>);
+		static_assert(!std::is_constructible_v<bool, vec3> && !std::is_constructible_v<bool, mat3>);
+		const vec3 v(1.f, 2.f, 3.f);
+		EXPECT_EQ(static_cast<const float*>(v), v.data());
+		const mat3 m = mat3::identity();
+		EXPECT_EQ(static_cast<const float*>(m), m.data());
+	}
+
+	TEST(vec_regression, total_internal_reflection) {
+		const vec2 normal(0.f, 1.f);
+		EXPECT_EQ(refract(vec2(0.8f, -0.6f), normal, 1.5f), vec2());
+		EXPECT_FALSE(refract(vec2(0.8f, -0.6f), normal, 1.2f).is_zero());
+		const vec2 straight = refract(vec2(0.f, -1.f), normal, 1.5f);
+		EXPECT_FLOAT_NEAR(straight[0], 0.f);
+		EXPECT_FLOAT_NEAR(straight[1], -1.f);
+	}
+
+	TEST(vec_regression, one_scalar_fills_the_vector) {
+		static_assert(!std::is_convertible_v<float, vec3> && !std::is_convertible_v<int, ivec2>);
+		static_assert(std::is_constructible_v<vec3, float> && std::is_constructible_v<vec3, int>);
+		constexpr vec3 filled(2.f);
+		EXPECT_EQ(filled, vec3(2.f, 2.f, 2.f));
+		EXPECT_EQ(vec3 { 3 }, vec3::fill(3.f));
+		EXPECT_EQ(ivec4(1.9), ivec4::one());
+		EXPECT_EQ(vec3(1.f, 2.f), vec3(1.f, 2.f, 0.f)); // two or more: the missing ones are zero
+	}
+
+	TEST(vec_regression, integer_division_by_zero) {
+		EXPECT_EQ(ivec3(7, 8, 9) / ivec3(2, runtime_zero<int>(), 3), ivec3(3, 8, 3));
+		EXPECT_EQ(ivec2(7, 8) / 0, ivec2(7, 8));
+		EXPECT_EQ(mod(ivec3(7, 8, 9), ivec3(4, 0, 5)), ivec3(3, 8, 4));
+		EXPECT_EQ(mod(ivec2(7, 8), 0), ivec2(7, 8));
+		const vec2 divided = vec2(1.f, 2.f) / vec2(runtime_zero<float>(), 2.f); // like in IEEE 754
+		EXPECT_EQ(divided, vec2(std::numeric_limits<float>::infinity(), 1.f));
+	}
+
+	TEST(vec_regression, stream_has_the_format_of_numbers) {
+		std::ostringstream stream;
+		stream << vec2(1e-7f, 2.5f) << vec<2, uint8_t>(uint8_t { 65 }, uint8_t { 1 });
+		EXPECT_EQ(stream.str(), "[1e-07, 2.5][65, 1]");
+		stream.str("");
+		stream << std::fixed << std::setprecision(2) << vec2(1.f, 2.345f) << fquat(1.f, 2.f, 3.f, 4.f);
+		EXPECT_EQ(stream.str(), "[1.00, 2.35](1.00, [2.00, 3.00, 4.00])");
+	}
+
+	template<class A, class B, class = void>
+	struct can_multiply : std::false_type {};
+
+	template<class A, class B>
+	struct can_multiply<A, B, std::void_t<decltype(std::declval<const A&>() * std::declval<const B&>())>> : std::true_type {};
+
+	TEST(vec_regression, size_changes_only_explicitly) {
+		static_assert(!std::is_convertible_v<vec3, vec4> && std::is_constructible_v<vec4, vec3>);
+		static_assert(!std::is_convertible_v<vec3, vec2> && std::is_constructible_v<vec2, vec3>);
+		static_assert(!std::is_convertible_v<mat3, mat4> && std::is_constructible_v<mat4, mat3>);
+		static_assert(!std::is_convertible_v<vec4, mat4> && std::is_constructible_v<mat4, vec4>);
+		static_assert(std::is_convertible_v<ivec3, vec3> && std::is_convertible_v<imat3, mat3>); // only the type changes
+		// w was 0, so a translation was skipped
+		static_assert(!can_multiply<mat4, vec3>::value && can_multiply<mat4, vec4>::value);
+		EXPECT_EQ(vec4(vec3(1.f, 2.f, 3.f)), vec4(1.f, 2.f, 3.f, 0.f));
+		EXPECT_EQ(vec2(vec3(1.f, 2.f, 3.f)), vec2(1.f, 2.f));
+	}
+
+	TEST(vec_regression, small_angles) {
+		const vec3 x(1.f, 0.f, 0.f);
+			for (const float angle : { 1e-6f, 1e-4f, 1e-3f, 0.5f, 1.5f, 3.f, 3.1415f }) {
+				EXPECT_NEAR(x.angle_between(vec3(std::cos(angle), std::sin(angle), 0.f)), angle, 1e-6f * (1.f + angle));
+			}
+		EXPECT_EQ(x.angle_between(x * 5.f), 0.f);
+		EXPECT_FLOAT_EQ(x.angle_between(-x), pi_v<float>);
+		EXPECT_EQ(ivec2(3, 0).angle_between(ivec2(-1, 0)), 3);
+		EXPECT_EQ(x.angle_between(vec3()), 0.f);
 	}
 } // namespace mstd::test

@@ -28,14 +28,14 @@ namespace mstd::test {
 		};
 	} // namespace
 
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, ReturnTypes) {
+	TEST(function_traits_revised, return_types) {
 		using M = decltype(&Member::get_val);
 
 		static_assert(std::is_same_v<function_return_t<M>, const int&>);
 		static_assert(std::is_same_v<function_decayed_return_t<M>, int>);
 	}
 
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, ArgumentTypes) {
+	TEST(function_traits_revised, argument_types) {
 		using F = decltype(&test_func);
 
 		static_assert(function_args_num_v<F> == 3);
@@ -46,7 +46,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<function_decayed_arg_t<F, 1>, int>);
 	}
 
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, TupleAliases) {
+	TEST(function_traits_revised, tuple_aliases) {
 		using F			   = decltype(&test_func);
 
 		using FullTuple	   = function_args_t<F>;
@@ -56,7 +56,7 @@ namespace mstd::test {
 		EXPECT_TRUE((std::is_same_v<DecayedTuple, std::tuple<std::string, int, double>>));
 	}
 
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, PropertyFlags) {
+	TEST(function_traits_revised, property_flags) {
 		using F_ptr		 = decltype(&test_func);
 		using F_noexcept = decltype(&test_noexcept);
 		using M_const	 = decltype(&Member::const_method);
@@ -76,7 +76,7 @@ namespace mstd::test {
 		EXPECT_TRUE((std::is_same_v<function_parent_t<M_const>, Member>));
 	}
 
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, FunctorsAndLambdas) {
+	TEST(function_traits_revised, functors_and_lambdas) {
 		auto lambda = [](int a, double b) { return a + static_cast<int>(b); };
 		using L		= decltype(lambda);
 
@@ -88,7 +88,7 @@ namespace mstd::test {
 		EXPECT_TRUE(is_const_function_v<L>);
 	}
 
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, StdFunctionSupport) {
+	TEST(function_traits_revised, std_function_support) {
 		using StdFunc = std::function<void(int, char)>;
 
 		EXPECT_TRUE(is_std_function_v<StdFunc>);
@@ -98,14 +98,14 @@ namespace mstd::test {
 	}
 
 #if _MSTD_HAS_CXX20
-	TEST(FUNCTIONS_FunctionTraitsRevisedTest, ConceptsTest) {
+	TEST(function_traits_revised, concepts_test) {
 		static_assert(member_function<decltype(&Member::method)>);
 		static_assert(free_function<void (*)()>);
 		static_assert(functor<decltype([] {})>);
 	}
 #endif
 
-	TEST(FunctionTraitsTest, FreeFunctions) {
+	TEST(function_traits, free_functions) {
 		using Sig = void(int) noexcept;
 
 		static_assert(std::is_same_v<function_type_t<Sig>, void(int) noexcept>);
@@ -113,14 +113,14 @@ namespace mstd::test {
 		static_assert(std::is_same_v<core_function_type_t<Sig>, void(int)>);
 	}
 
-	TEST(FunctionTraitsTest, MemberFunctionsQualifiers) {
+	TEST(function_traits, member_functions_qualifiers) {
 		using ConstMem = decltype(&Member::get_val);
 		static_assert(std::is_same_v<function_type_t<ConstMem>, const int&(float) const>);
 
 		static_assert(std::is_same_v<core_function_type_t<ConstMem>, const int&(float)>);
 	}
 
-	TEST(FunctionTraitsTest, VolatileAndRefQualifiers) {
+	TEST(function_traits, volatile_and_ref_qualifiers) {
 		using VolatileMem = decltype(&Member::volatile_method);
 		static_assert(std::is_same_v<function_type_t<VolatileMem>, void() volatile>);
 		static_assert(std::is_same_v<core_function_type_t<VolatileMem>, void()>);
@@ -134,14 +134,14 @@ namespace mstd::test {
 		static_assert(std::is_same_v<core_function_type_t<RvalueMem>, void()>);
 	}
 
-	TEST(FunctionTraitsTest, ComplexCombinedQualifiers) {
+	TEST(function_traits, complex_combined_qualifiers) {
 		using ComplexMem = void (Member::*)(int) const volatile noexcept;
 
 		static_assert(std::is_same_v<function_type_t<ComplexMem>, void(int) const volatile noexcept>);
 		static_assert(std::is_same_v<core_function_type_t<ComplexMem>, void(int)>);
 	}
 
-	TEST(FunctionTraitsTest, FunctorsAndLambdas) {
+	TEST(function_traits, functors_and_lambdas) {
 		auto lambda		 = [](int x) mutable noexcept -> double { return x * 2.0; };
 		using LambdaType = decltype(lambda);
 
@@ -176,7 +176,7 @@ namespace mstd::test {
 		void volatile_method() volatile {}
 	};
 
-	TEST(FUNCTIONS_AsFunctionTest, FunctionPointers) {
+	TEST(as_function, function_pointers) {
 		using T1 = as_std_function_t<decltype(&void_func_no_args)>;
 		static_assert(std::is_same_v<T1, std::function<void()>>);
 
@@ -187,7 +187,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<T3, std::function<void()>>);
 	}
 
-	TEST(FUNCTIONS_AsFunctionTest, Lambdas) {
+	TEST(as_function, lambdas) {
 		auto lambda = [](int a, double) { return a; };
 		using T1	= as_std_function_t<decltype(lambda)>;
 		static_assert(std::is_same_v<T1, std::function<int(int, double)>>);
@@ -202,7 +202,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<T3, std::function<int()>>);
 	}
 
-	TEST(FUNCTIONS_AsFunctionTest, MemberFunctionPointers) {
+	TEST(as_function, member_function_pointers) {
 		using T1 = as_std_function_t<decltype(&MemberTester::method)>;
 		static_assert(std::is_same_v<T1, std::function<void(int)>>);
 
@@ -216,7 +216,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<T4, std::function<void()>>);
 	}
 
-	TEST(FUNCTIONS_AsFunctionTest, Functors) {
+	TEST(as_function, functors) {
 		using T1 = as_std_function_t<Functor>;
 		static_assert(std::is_same_v<T1, std::function<void(int)>>);
 
@@ -224,7 +224,7 @@ namespace mstd::test {
 		static_assert(std::is_same_v<T2, std::function<void(int)>>);
 	}
 
-	TEST(FUNCTIONS_AsFunctionTest, StdFunctionIdentity) {
+	TEST(as_function, std_function_identity) {
 		using Orig = std::function<void(float)>;
 		using Res  = as_std_function_t<Orig>;
 		static_assert(std::is_same_v<Orig, Res>);
@@ -238,7 +238,7 @@ namespace mstd::test {
 		void operator()() const {}
 	};
 
-	TEST(FUNCTIONS_AsFunctionOverloadTest, ManualDisambiguation) {
+	TEST(as_function_overload, manual_disambiguation) {
 		using Sig1 = void (OverloadedFunctor::*)(int);
 		using Sig2 = int (OverloadedFunctor::*)(double, double);
 		using Sig3 = void (OverloadedFunctor::*)() const;
@@ -274,8 +274,8 @@ namespace mstd::test {
 #if _MSTD_HAS_CXX20
 	static_assert(is_callable_v<decltype([]() -> void {})>);
 #else
-	inline auto voidLambda = []() -> void {};
-	static_assert(is_callable_v<decltype(voidLambda)>);
+	inline auto void_lambda = []() -> void {};
+	static_assert(is_callable_v<decltype(void_lambda)>);
 #endif
 	static_assert(is_callable_v<decltype(&MemberClass::method)>);
 
@@ -283,7 +283,7 @@ namespace mstd::test {
 	static_assert(!is_callable_v<NonCallable>);
 	static_assert(!is_callable_v<std::string>);
 
-	TEST(IsCallableTest, BasicCallables) {
+	TEST(is_callable, basic_callables) {
 		EXPECT_TRUE(is_callable_v<decltype(&plain_function)>);
 		EXPECT_TRUE(is_callable_v<Functor>);
 
@@ -291,28 +291,28 @@ namespace mstd::test {
 		EXPECT_TRUE(is_callable_v<decltype(lambda)>);
 	}
 
-	TEST(IsCallableTest, NonCallables) {
+	TEST(is_callable, non_callables) {
 		EXPECT_FALSE(is_callable_v<int>);
 		EXPECT_FALSE(is_callable_v<MemberClass>);
 		EXPECT_FALSE(is_callable_v<void*>);
 	}
 
-	TEST(IsCallableTest, MemberFunctions) {
+	TEST(is_callable, member_functions) {
 		using MemPtr = decltype(&MemberClass::method);
 		EXPECT_TRUE(is_callable_v<MemPtr>);
 	}
 
-	TEST(IsCallableTest, StdFunctionVariants) {
+	TEST(is_callable, std_function_variants) {
 		EXPECT_TRUE(is_callable_v<std::function<int(double, char)>>);
 
 		using NoexceptFunc = void (*)() noexcept;
 		EXPECT_TRUE(is_callable_v<NoexceptFunc>);
 	}
 
-	TEST(IsCallableTest, OverloadedFunctor) { EXPECT_FALSE(is_callable_v<Overloaded>); }
+	TEST(is_callable, overloaded_functor) { EXPECT_FALSE(is_callable_v<Overloaded>); }
 
 	// every member function pointer qualifier combination maps to the traits of the member function type
-	TEST(FunctionTraitsTest, AllMemberPointerQualifiers) {
+	TEST(function_traits, all_member_pointer_qualifiers) {
 		struct S {};
 
 		using vol_rref_noexcept = void (S::*)() volatile&& noexcept;

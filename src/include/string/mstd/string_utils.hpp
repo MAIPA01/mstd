@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_STRING_UTILS_HPP_
-	#define _MSTD_STRING_UTILS_HPP_
+#define _MSTD_STRING_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/string_libs.hpp>
+#include <mstd/string_libs.hpp>
 
 /**
  * @defgroup mstd_string_utils string_utils

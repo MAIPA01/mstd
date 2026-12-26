@@ -10,15 +10,15 @@
 // std::hash and fmt::formatter of vec are in a separate header, so modules can define them in their purview
 #pragma once
 #ifndef _MSTD_VEC_SPECIALIZATIONS_HPP_
-	#define _MSTD_VEC_SPECIALIZATIONS_HPP_
+#define _MSTD_VEC_SPECIALIZATIONS_HPP_
 
-	// in a module purview (see the .mpp files) the headers are already included in the global module fragment, an
-	// #include there would attach them to the module (MSVC C5244, Clang -Winclude-angled-in-module-purview)
-	#ifndef _MSTD_MODULE_PURVIEW
-		#include <mstd/config.hpp>
+// in a module purview (see the .mpp files) the headers are already included in the global module fragment, an
+// #include there would attach them to the module (MSVC C5244, Clang -Winclude-angled-in-module-purview)
+#ifndef _MSTD_MODULE_PURVIEW
+#include <mstd/config.hpp>
 
-		#include <mstd/vec.hpp>
-	#endif
+#include <mstd/vec.hpp>
+#endif
 
 /// @addtogroup mstd_arithmetic_vec
 /// @{
@@ -30,7 +30,12 @@ struct std::tuple_size<mstd::vec<N, T>> : std::integral_constant<size_t, N> {};
 /// @brief Type of component I of a vector, for structured bindings.
 template<size_t I, size_t N, class T>
 struct std::tuple_element<I, mstd::vec<N, T>> {
-	static_assert(I < N, "component index out of range");
+	static_assert(I < N,
+	  _MSTD_STATIC_ASSERT_MESSAGE("component index out of range", mstd::utils::static_message("component index ")
+																	.append(I)
+																	.append(" out of range of a vector of ")
+																	.append(N)
+																	.append(" components")));
 	/// @brief Type of the component.
 	using type = T;
 };

@@ -7,18 +7,32 @@ if(NOT TARGET mstd::mstd)
 	include(${CMAKE_CURRENT_LIST_DIR}/mstdTargets.cmake)
 endif()
 
-# every component is an INTERFACE target which enables one option of mstd (mstd::<component>)
-set(_mstd_components no_assert_on_release for_each_macros enums_macros clone_func_macros extra_macros aligned_types)
+# every component is an INTERFACE target which enables one option of mstd (mstd::<component>), modules creates
+# mstd::modules from the installed module interfaces (compiled in the project that uses them: CMake 3.28+, Ninja or
+# Visual Studio, a compiler with C++20 modules)
+set(_mstd_components no_assert_on_release for_each_macros enums_macros extra_macros aligned_types)
 set(_mstd_no_assert_on_release_define MSTD_DISABLE_ASSERT_ON_RELEASE)
 
 foreach(_comp ${mstd_FIND_COMPONENTS})
 	if(_comp STREQUAL "modules")
 		if(NOT TARGET mstd::modules)
-			set(mstd_FOUND FALSE)
-			set(mstd_NOT_FOUND_MESSAGE "mstd was installed without modules (MSTD_BUILD_MODULES)")
-		else()
-			set(mstd_modules_FOUND TRUE)
+			if(CMAKE_VERSION VERSION_LESS 3.28)
+				set(mstd_FOUND FALSE)
+				set(mstd_NOT_FOUND_MESSAGE "the modules component of mstd requires CMake 3.28 or newer")
+				break()
+			endif()
+			file(GLOB _mstd_modules "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@/mstd/module/*.mpp")
+			set_source_files_properties(${_mstd_modules} PROPERTIES LANGUAGE CXX)
+			add_library(mstd_modules STATIC)
+			add_library(mstd::modules ALIAS mstd_modules)
+			target_sources(mstd_modules PUBLIC
+				FILE_SET CXX_MODULES BASE_DIRS "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@/mstd/module" FILES ${_mstd_modules}
+			)
+			target_compile_features(mstd_modules PUBLIC cxx_std_20)
+			target_link_libraries(mstd_modules PUBLIC mstd::mstd)
+			set_target_properties(mstd_modules PROPERTIES CXX_SCAN_FOR_MODULES ON)
 		endif()
+		set(mstd_modules_FOUND TRUE)
 		continue()
 	elseif(NOT _comp IN_LIST _mstd_components)
 		set(mstd_FOUND FALSE)
@@ -37,7 +51,7 @@ foreach(_comp ${mstd_FIND_COMPONENTS})
 		endif()
 
 		# FOR_EACH based macros need the conforming preprocessor in MSVC
-		if(_comp MATCHES "^(for_each|enums|clone_func)_macros$")
+		if(_comp MATCHES "^(for_each|enums)_macros$")
 			set_target_properties(mstd::${_comp} PROPERTIES
 				INTERFACE_COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>"
 			)

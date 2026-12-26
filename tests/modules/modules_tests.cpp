@@ -3,11 +3,20 @@
 #include <fmt/format.h>
 #include <functional>
 #include <string>
+#include <string_view>
 
 import mstd;
 
+namespace module_enum_types { enum code : int { CODE_FIRST = 1000, CODE_LAST = 1001 }; } // namespace module_enum_types
+
+// the variables of the module can be specialized
+template<>
+inline constexpr auto mstd::enum_min_num<module_enum_types::code> = module_enum_types::CODE_FIRST;
+template<>
+inline constexpr auto mstd::enum_max_num<module_enum_types::code> = module_enum_types::CODE_LAST;
+
 namespace mstd::test {
-	TEST(MODULES_TESTS, ARITHMETIC) {
+	TEST(modules, arithmetic) {
 		constexpr vec3 a(1.f, 0.f, 0.f);
 		const mat4 rot = mat4::rot_z(pi_v<float> / 2.f);
 		const vec4 res = rot * vec4(a, 1.f);
@@ -24,7 +33,7 @@ namespace mstd::test {
 		EXPECT_EQ(fmt::format("{}", ivec2(1, 2)), "[1, 2]");
 	}
 
-	TEST(MODULES_TESTS, CONTAINERS_AND_STRINGS) {
+	TEST(modules, containers_and_strings) {
 		ordered_map<std::string, int> map {
 			{ "b", 2 },
 			   { "a", 1 }
@@ -41,7 +50,7 @@ namespace mstd::test {
 		EXPECT_EQ(trim("  mstd  "), "mstd");
 	}
 
-	TEST(MODULES_TESTS, FUNCTIONS_AND_EVENTS) {
+	TEST(modules, functions_and_events) {
 		int sum = 0;
 		event_handler<int> handler;
 		handler += [&sum](int&& value) { sum += value; };
@@ -65,5 +74,32 @@ namespace mstd::test {
 #endif
 		EXPECT_EQ(view(2), 3);
 		EXPECT_EQ(make_function_view<&counter::add>(&c)(1), 2);
+	}
+
+	namespace module_enums {
+		enum class access : uint8_t { None = 0, Read = 1, Write = 2, All = 3 };
+
+		[[nodiscard]] constexpr std::string_view to_string(const access value) noexcept {
+				switch (value) {
+				case access::None:	return "None";
+				case access::Read:	return "Read";
+				case access::Write: return "Write";
+				case access::All:	break;
+				}
+			return "UNKNOWN";
+		}
+	} // namespace module_enums
+
+	TEST(modules, flags_and_enums) {
+		using module_enums::access;
+		const flags<access> value = flags<access>(access::Read) | access::Write;
+		EXPECT_EQ(to_string(flags<access>(access::Write)), "Write");
+		EXPECT_EQ(to_string(value), "All");
+		// fmt::formatter of flags is reachable through the module
+		EXPECT_EQ(fmt::format("{}", value), "All");
+		int count = 0;
+			for (const auto bit : enum_range<access>) { count += static_cast<int>(bit); }
+		EXPECT_EQ(count, 3);
+		EXPECT_EQ(enum_size<module_enum_types::code>(), 2);
 	}
 } // namespace mstd::test

@@ -9,13 +9,13 @@
 
 #pragma once
 #ifndef _MSTD_BIMAP_HPP_
-	#define _MSTD_BIMAP_HPP_
+#define _MSTD_BIMAP_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/assert.hpp>
-	#include <mstd/containers_types.hpp>
-	#include <mstd/ordered_map.hpp>
+#include <mstd/assert.hpp>
+#include <mstd/containers_types.hpp>
+#include <mstd/ordered_map.hpp>
 
 /**
  * @defgroup mstd_containers_bimap bimap
@@ -105,23 +105,22 @@ namespace mstd {
 		/// @brief Index of every key.
 		_map_type _map;
 		/// @brief Index of every value.
-		_inverted_map_type _invertedMap;
+		_inverted_map_type _inverted_map;
 
-		/// @brief Recalculates indexes of pairs from the given position.
-		_MSTD_CONSTEXPR20 void _update_indexes(const size_type from) {
-				for (size_type i = from; i != _data.size(); ++i) {
-					_map[_data[i].first]		  = i;
-					_invertedMap[_data[i].second] = i;
-				}
+		/// @brief Removes the pair at the index, its key and value are not in the maps any more.
+		_MSTD_CONSTEXPR20 void _erase_data(const size_type idx) {
+			const size_type old_size = _data.size();
+			_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
+			utils::shift_indexes(_data, _map, idx + 1, old_size, -1, utils::first_of_pair());
+			utils::shift_indexes(_data, _inverted_map, idx + 1, old_size, -1, utils::second_of_pair());
 		}
 
 		/// @brief Removes the pair at the index.
 		_MSTD_CONSTEXPR20 void _erase_at(const size_type idx) {
 			// maps first, the key or value passed to erase() can be a reference to the erased pair
 			_map.erase(_data[idx].first);
-			_invertedMap.erase(_data[idx].second);
-			_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
-			_update_indexes(idx);
+			_inverted_map.erase(_data[idx].second);
+			_erase_data(idx);
 		}
 
 		/// @brief Inserts the pair (see _insert()).
@@ -130,34 +129,35 @@ namespace mstd {
 			return _insert(std::make_pair(std::forward<UK>(key), std::forward<U>(value)));
 		}
 
-		/// @brief Inserts the pair, replacing pairs with the same key or the same value.
+		/// @brief Inserts the pair, replacing pairs with the same key or the same value. If an exception is thrown (memory, a
+		/// copy of the pair), nothing changes.
 		template<class U>
 		_MSTD_CONSTEXPR20 const mapped_type& _insert(U&& value) {
-			const size_type oldSize	 = _data.size();
-			const auto keyIt		 = _map.find(value.first);
-			const auto valueIt		 = _invertedMap.find(value.second);
-			const size_type keyIdx	 = keyIt != _map.end() ? keyIt->second : oldSize;
-			const size_type valueIdx = valueIt != _invertedMap.end() ? valueIt->second : oldSize;
-				if (keyIdx == valueIdx && keyIdx != oldSize) { return _data[keyIdx].second; }
-
-				// erase bigger index first, so the smaller one stays valid
-				for (const size_type idx : { std::max(keyIdx, valueIdx), std::min(keyIdx, valueIdx) }) {
-						if (idx == oldSize) { continue; }
-					_map.erase(_data[idx].first);
-					_invertedMap.erase(_data[idx].second);
-					_data.erase(std::next(_data.begin(), static_cast<difference_type>(idx)));
-				}
+			const size_type old_size  = _data.size();
+			const size_type key_idx	  = _index_of(_map, value.first);
+			const size_type value_idx = _index_of(_inverted_map, value.second);
+				if (key_idx == value_idx && key_idx != old_size) { return _data[key_idx].second; }
 
 			_data.push_back(std::forward<U>(value));
-			_update_indexes(std::min(std::min(keyIdx, valueIdx), _data.size() - 1));
-			return _data.back().second;
-		}
+			const value_type& pair = _data.back();
+			_MSTD_TRY {
+				_map[pair.first]		   = old_size;
+				_inverted_map[pair.second] = old_size;
+			}
+			_MSTD_CATCH_ALL {
+					if (key_idx == old_size) { _map.erase(pair.first); }
+					else { _map[pair.first] = key_idx; }
+				_data.pop_back();
+				_MSTD_RETHROW;
+			}
 
-		/// @brief Value of the key, inserts a default value if the key is missing.
-		template<class UK>
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& _at_with_construct(UK&& key) {
-				if (!contains(key)) { return _emplace(std::forward<UK>(key), mapped_type()); }
-			return at(key);
+				// pairs replaced by the new one, bigger index first, so the smaller one stays valid
+				if (key_idx != old_size) { _inverted_map.erase(_data[key_idx].second); }
+				if (value_idx != old_size) { _map.erase(_data[value_idx].first); }
+				for (const size_type idx : { std::max(key_idx, value_idx), std::min(key_idx, value_idx) }) {
+						if (idx != old_size) { _erase_data(idx); }
+				}
+			return _data.back().second;
 		}
 
 	public:
@@ -167,7 +167,7 @@ namespace mstd {
 		/// @brief Empty map using the allocator.
 		_MSTD_CONSTEXPR20 explicit base_bimap(const allocator_type& alloc)
 			: _data(alloc), _map(typename _map_type::allocator_type(alloc)),
-			  _invertedMap(typename _inverted_map_type::allocator_type(alloc)) {}
+			  _inverted_map(typename _inverted_map_type::allocator_type(alloc)) {}
 
 		/// @brief Copy and move constructors.
 		/// @{
@@ -180,11 +180,11 @@ namespace mstd {
 		/// @{
 		_MSTD_CONSTEXPR20 base_bimap(const base_bimap& other, const allocator_type& alloc)
 			: _data(other._data, alloc), _map(other._map, typename _map_type::allocator_type(alloc)),
-			  _invertedMap(other._invertedMap, typename _inverted_map_type::allocator_type(alloc)) {}
+			  _inverted_map(other._inverted_map, typename _inverted_map_type::allocator_type(alloc)) {}
 
 		_MSTD_CONSTEXPR20 base_bimap(base_bimap&& other, const allocator_type& alloc)
 			: _data(std::move(other._data), alloc), _map(std::move(other._map), typename _map_type::allocator_type(alloc)),
-			  _invertedMap(std::move(other._invertedMap), typename _inverted_map_type::allocator_type(alloc)) {}
+			  _inverted_map(std::move(other._inverted_map), typename _inverted_map_type::allocator_type(alloc)) {}
 
 		/// @}
 
@@ -195,11 +195,11 @@ namespace mstd {
 		}
 
 		/// @brief Map of the pairs from the range (later pairs replace conflicting ones).
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
-	#else
+#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 base_bimap(Iter begin, Iter end, const allocator_type& alloc = allocator_type()) : base_bimap(alloc) {
 			insert(begin, end);
 		}
@@ -234,11 +234,11 @@ namespace mstd {
 		/// @}
 
 		/// @brief Inserts the pairs from the range.
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		template<iterator_of<value_type> Iter>
-	#else
+#else
 		template<class Iter, std::enable_if_t<is_iterator_of_v<Iter, value_type>, bool> = true>
-	#endif
+#endif
 		_MSTD_CONSTEXPR20 void insert(Iter begin, Iter end) {
 				for (Iter iter = begin; iter != end; ++iter) { insert(*iter); }
 		}
@@ -256,7 +256,7 @@ namespace mstd {
 		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
 
 		_MSTD_CONSTEXPR20 void erase_value(const V& value) {
-			const size_type idx = _index_of(_invertedMap, value);
+			const size_type idx = _index_of(_inverted_map, value);
 				if (idx != size()) { _erase_at(idx); }
 		}
 
@@ -274,7 +274,7 @@ namespace mstd {
 		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const key_type& at_value(const V& value) const {
-			const size_type idx = _index_of(_invertedMap, value);
+			const size_type idx = _index_of(_inverted_map, value);
 				if constexpr (fmt::is_formattable<V>::value) { mstd_assert(idx != size(), "Value '{}' not found", value); }
 				else { mstd_assert(idx != size(), "Value not found"); }
 			return _data.at(idx).first;
@@ -298,7 +298,7 @@ namespace mstd {
 		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 bool contains_value(const V& value) const {
-			return _index_of(_invertedMap, value) != size();
+			return _index_of(_inverted_map, value) != size();
 		}
 
 		/// @brief Iterator to the pair of the key or end() (K: see erase()).
@@ -312,14 +312,14 @@ namespace mstd {
 		_MSTD_ENABLE_IF_TEMPLATE(V = mapped_type, _is_value_v<V>)
 
 		[[nodiscard]] _MSTD_CONSTEXPR20 const_iterator find_value(const V& value) const {
-			return std::next(_data.cbegin(), static_cast<difference_type>(_index_of(_invertedMap, value)));
+			return std::next(_data.cbegin(), static_cast<difference_type>(_index_of(_inverted_map, value)));
 		}
 
 		/// @brief Removes all pairs.
 		_MSTD_CONSTEXPR20 void clear() {
 			_data.clear();
 			_map.clear();
-			_invertedMap.clear();
+			_inverted_map.clear();
 		}
 
 		/// @brief Read-only iterators over pairs in insertion order.
@@ -350,38 +350,22 @@ namespace mstd {
 
 		/// @}
 
-		/**
-		 * @brief Value of the key, a missing key is inserted with a default value (if it can be constructed).
-		 * @note Values are read-only (changing them would break the inverted map), use insert() to change them.
-		 */
-		/// @{
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) {
-				if constexpr (std::is_default_constructible_v<mapped_type>) { return _at_with_construct(key); }
-				else { return at(key); }
-		}
-
-		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](key_type&& key) {
-				if constexpr (std::is_default_constructible_v<mapped_type>) { return _at_with_construct(std::move(key)); }
-				else { return at(key); }
-		}
-
-		/// @}
-
-		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing.
+		/// @brief Value of the key, asserts (and throws std::out_of_range) if it is missing. It does not insert a default value
+		/// (it would replace another pair with this value), use insert() to add and change pairs.
 		[[nodiscard]] _MSTD_CONSTEXPR20 const mapped_type& operator[](const key_type& key) const { return at(key); }
 
 		/// @brief Checks if both maps have the same pairs in the same order.
 		_MSTD_CONSTEXPR20 bool operator==(const base_bimap& other) const {
-			return _map == other._map && _invertedMap == other._invertedMap && _data == other._data;
+			return _data == other._data; // the maps hold only the positions of the pairs
 		}
 
 		/// @brief Negation of operator==.
 		_MSTD_CONSTEXPR20 bool operator!=(const base_bimap& other) const { return !(*this == other); }
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 		/// @brief Lexicographical comparison of pairs in insertion order.
 		[[nodiscard]] constexpr auto operator<=>(const base_bimap& other) const { return _data <=> other._data; }
-	#else
+#else
 		/// @brief Lexicographical comparison of pairs in insertion order.
 		/// @{
 		[[nodiscard]] bool operator<(const base_bimap& other) const { return _data < other._data; }
@@ -392,8 +376,8 @@ namespace mstd {
 
 		[[nodiscard]] bool operator>=(const base_bimap& other) const { return !(*this < other); }
 
-			/// @}
-	#endif
+		/// @}
+#endif
 	};
 } // namespace mstd
 

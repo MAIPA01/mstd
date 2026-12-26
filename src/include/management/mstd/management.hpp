@@ -9,9 +9,9 @@
 
 #pragma once
 #ifndef _MSTD_MANAGEMENT_HPP_
-	#define _MSTD_MANAGEMENT_HPP_
+#define _MSTD_MANAGEMENT_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd_management management
@@ -19,11 +19,12 @@
  * @brief Assertions, flags, id managers, hashing and type traits (module mstd.management).
  */
 
-	#include <mstd/assert.hpp>
-	#include <mstd/assert_base.hpp>
-	#include <mstd/flags.hpp>
-	#include <mstd/hash.hpp>
-	#include <mstd/id_manager.hpp>
-	#include <mstd/management_types.hpp>
+#include <mstd/assert.hpp>
+#include <mstd/assert_base.hpp>
+#include <mstd/enums.hpp>
+#include <mstd/flags.hpp>
+#include <mstd/hash.hpp>
+#include <mstd/id_manager.hpp>
+#include <mstd/management_types.hpp>
 
 #endif

@@ -18,5 +18,5 @@ module;
 export module mstd.events;
 
 export namespace mstd {
-	using mstd::event_handler, mstd::method_event_handler;
+	using mstd::event_handler, mstd::event_id, mstd::method_event_handler;
 } // namespace mstd

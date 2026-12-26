@@ -38,8 +38,8 @@ namespace mstd::test {
 #if _MSTD_HAS_CXX20
 	using LambdaSimple = decltype([](int) -> void {});
 #else
-	inline auto lambdaSimple = [](int) -> void {};
-	using LambdaSimple		 = decltype(lambdaSimple);
+	inline auto lambda_simple = [](int) -> void {};
+	using LambdaSimple		  = decltype(lambda_simple);
 #endif
 	static_assert(is_same_function_v<LambdaSimple, int (*)(int)> == false);
 	static_assert(is_same_function_v<LambdaSimple, void (*)(int)> == true);
@@ -47,7 +47,7 @@ namespace mstd::test {
 	static_assert(is_same_function_v<decltype(&Member::method), void (*)()> == true);
 	static_assert(is_same_function_v<decltype(&Member::const_method), Functor> == false);
 
-	TEST(FUNCTIONS_IsSameFunctionTest, SameSignaturesDifferentCallables) {
+	TEST(is_same_function, same_signatures_different_callables) {
 		auto lambda		  = [] { return 1; };
 		using LambdaType  = decltype(lambda);
 		using FuncPtrType = int (*)();
@@ -58,7 +58,7 @@ namespace mstd::test {
 		EXPECT_TRUE((is_same_function_v<FuncPtrType, StdFuncType>));
 	}
 
-	TEST(FUNCTIONS_IsSameFunctionTest, DifferentSignatures) {
+	TEST(is_same_function, different_signatures) {
 		auto lambda_v_v = [] {};
 		auto lambda_i_v = [](int) {};
 
@@ -66,14 +66,14 @@ namespace mstd::test {
 		EXPECT_FALSE((is_same_function_v<decltype(lambda_v_v), int (*)()>));
 	}
 
-	TEST(FUNCTIONS_IsSameFunctionTest, HandleNoexcept) {
+	TEST(is_same_function, handle_noexcept) {
 		auto normal_func   = [] {};
 		auto noexcept_func = []() noexcept {};
 
 		EXPECT_TRUE((is_same_function_v<decltype(normal_func), decltype(noexcept_func)>));
 	}
 
-	TEST(FUNCTIONS_IsSameFunctionTest, NonFunctionTypes) {
+	TEST(is_same_function, non_function_types) {
 		EXPECT_FALSE((is_same_function_v<int, float>));
 		EXPECT_FALSE((is_same_function_v<int, void (*)()>));
 	}

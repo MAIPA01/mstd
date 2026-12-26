@@ -9,9 +9,9 @@
 
 #pragma once
 #ifndef _MSTD_EVENTS_HPP_
-	#define _MSTD_EVENTS_HPP_
+#define _MSTD_EVENTS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
 /**
  * @defgroup mstd_events events
@@ -19,8 +19,8 @@
  * @brief Event handlers with callbacks (module mstd.events).
  */
 
-	#include <mstd/event_handler.hpp>
-	#include <mstd/events_libs.hpp>
-	#include <mstd/events_types.hpp>
+#include <mstd/event_handler.hpp>
+#include <mstd/events_libs.hpp>
+#include <mstd/events_types.hpp>
 
 #endif

@@ -9,13 +9,13 @@
 
 #pragma once
 #ifndef _MSTD_FUNCTIONS_UTILS_HPP_
-	#define _MSTD_FUNCTIONS_UTILS_HPP_
+#define _MSTD_FUNCTIONS_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/function_traits.hpp>
-	#include <mstd/functions_libs.hpp>
+#include <mstd/function_traits.hpp>
+#include <mstd/functions_libs.hpp>
 
-	#include <mstd/management_utils.hpp>
+#include <mstd/management_utils.hpp>
 
 #endif

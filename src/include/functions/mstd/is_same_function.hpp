@@ -9,11 +9,11 @@
 
 #pragma once
 #ifndef _MSTD_IS_SAME_FUNCTION_HPP_
-	#define _MSTD_IS_SAME_FUNCTION_HPP_
+#define _MSTD_IS_SAME_FUNCTION_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/functions_types.hpp>
+#include <mstd/functions_types.hpp>
 
 /**
  * @defgroup mstd_functions_is_same_function is_same_function
@@ -39,10 +39,10 @@ namespace mstd {
 	template<class Fa, class Fb>
 	inline constexpr bool is_same_function_v = is_same_function<Fa, Fb>::value;
 
-	#if _MSTD_HAS_CXX20
+#if _MSTD_HAS_CXX20
 	/// @brief Concept of is_same_function_v (C++20).
 	template<class Fa, class Fb> concept same_function_as = is_same_function_v<Fa, Fb>;
-	#endif
+#endif
 } // namespace mstd
 
 /// @}

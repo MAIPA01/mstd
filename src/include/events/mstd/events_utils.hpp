@@ -9,10 +9,10 @@
 
 #pragma once
 #ifndef _MSTD_EVENTS_UTILS_HPP_
-	#define _MSTD_EVENTS_UTILS_HPP_
+#define _MSTD_EVENTS_UTILS_HPP_
 
-	#include <mstd/config.hpp>
+#include <mstd/config.hpp>
 
-	#include <mstd/events_libs.hpp>
+#include <mstd/events_libs.hpp>
 
 #endif
