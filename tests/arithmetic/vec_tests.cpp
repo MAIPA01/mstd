@@ -11,6 +11,13 @@
 #include <utility>
 
 namespace mstd::test {
+	// zero not known to the optimizer: MSVC warns in Release (C4723) about a division by a constant equal to zero
+	template<class T>
+	T runtime_zero() {
+		const volatile T zero = T(0);
+		return zero;
+	}
+
 	TEST(vec, all) {
 		// default constructor
 		mstd::vec3 v3;
@@ -341,8 +348,8 @@ namespace mstd::test {
 		mstd::ivec3 v(7, -7, 9);
 		EXPECT_EQ(v.modded(4), mstd::ivec3(3, -3, 1));
 		EXPECT_EQ(v / 2, mstd::ivec3(3, -3, 4));
-		EXPECT_EQ(v / 0, v);			 // division by zero leaves vector unchanged
-		EXPECT_EQ(v / mstd::ivec3(), v); // division by zero vector too
+		EXPECT_EQ(v / 0, v);								// division by zero leaves vector unchanged
+		EXPECT_EQ(v / mstd::ivec3(runtime_zero<int>()), v); // division by zero vector too
 		EXPECT_EQ(v.clamped(0, 8), mstd::ivec3(7, 0, 8));
 		EXPECT_EQ(2 * v, mstd::ivec3(14, -14, 18));
 		EXPECT_EQ(v++, mstd::ivec3(7, -7, 9));
@@ -467,7 +474,7 @@ namespace mstd::test {
 		EXPECT_FLOAT_NEAR(x.angle_between(vec3(0.f, 2.f, 0.f)), pi_v<float> / 2.f);
 
 		vec3 divided(2.f, 4.f, 6.f);
-		divided /= zero; // leaves the vector unchanged
+		divided /= vec3(runtime_zero<float>()); // leaves the vector unchanged
 		EXPECT_EQ(divided, vec3(2.f, 4.f, 6.f));
 		divided /= vec3(2.f, 4.f, 6.f);
 		EXPECT_EQ(divided, vec3(1.f, 1.f, 1.f));
@@ -541,11 +548,11 @@ namespace mstd::test {
 	}
 
 	TEST(vec_regression, integer_division_by_zero) {
-		EXPECT_EQ(ivec3(7, 8, 9) / ivec3(2, 0, 3), ivec3(3, 8, 3));
+		EXPECT_EQ(ivec3(7, 8, 9) / ivec3(2, runtime_zero<int>(), 3), ivec3(3, 8, 3));
 		EXPECT_EQ(ivec2(7, 8) / 0, ivec2(7, 8));
 		EXPECT_EQ(mod(ivec3(7, 8, 9), ivec3(4, 0, 5)), ivec3(3, 8, 4));
 		EXPECT_EQ(mod(ivec2(7, 8), 0), ivec2(7, 8));
-		const vec2 divided = vec2(1.f, 2.f) / vec2(0.f, 2.f); // like in IEEE 754
+		const vec2 divided = vec2(1.f, 2.f) / vec2(runtime_zero<float>(), 2.f); // like in IEEE 754
 		EXPECT_EQ(divided, vec2(std::numeric_limits<float>::infinity(), 1.f));
 	}
 
