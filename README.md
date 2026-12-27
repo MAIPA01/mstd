@@ -106,8 +106,8 @@ These options are used while testing or changing code in project
 ### As subproject (CPM, FetchContent, add_subdirectory)
 
 ```cmake
-CPMAddPackage("gh:MAIPA01/mstd@3.0.0")
-# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v3.0.0)
+CPMAddPackage("gh:MAIPA01/mstd@3.1.0")
+# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v3.1.0)
 #     FetchContent_MakeAvailable(mstd)
 target_link_libraries(app PRIVATE mstd::mstd)
 ```
@@ -215,9 +215,9 @@ larger and they give wrong results for big arguments. Enable them for the whole 
   `function_view<bool(int, int)>(functor)`.
 - **Management Utilities**:
     - `flags`: A set of bits of an enum, `to_string(flags)` gives `"Read | Write | 0x40"` (names from `to_string` of the
-      enum, bits without a name in hexadecimal), also `operator<<` and `fmt::formatter`; `MSTD_FLAGS_OPERATORS(E)`
-      gives `E::A | E::B` (and `&`, `^`, `~`) as `flags<E>`; `~` sets also bits without a name, `~set & E::All` only the
-      named ones. A name of many bits is preferred to the names of its bits:
+      enum, bits without a name in hexadecimal), also `operator<<`, `fmt::formatter` and `std::hash`;
+      `MSTD_FLAGS_OPERATORS(E)` gives `E::A | E::B` (and `&`, `^`, `~`) as `flags<E>`; `~` sets also bits without a
+      name, `~set & E::All` only the named ones. A name of many bits is preferred to the names of its bits:
       `"ReadWrite | Run"` (in a bigger set when `mstd::enum_values<E>` is known, see below)
     - `enum_range<E>` and `enum_size<E>()`: named values of an enum (`for (const auto value : mstd::enum_range<E>)`)
       and their number. The properties `enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and

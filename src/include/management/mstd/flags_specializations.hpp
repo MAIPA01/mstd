@@ -7,7 +7,7 @@
  * Copyright (c) 2025, Patryk Antosik (MAIPA01)
  */
 
-// fmt::formatter of flags is in a separate header, so modules can define it in their purview
+// std::hash and fmt::formatter of flags are in a separate header, so modules can define them in their purview
 #pragma once
 #ifndef _MSTD_FLAGS_SPECIALIZATIONS_HPP_
 #define _MSTD_FLAGS_SPECIALIZATIONS_HPP_
@@ -21,11 +21,21 @@
 
 #include <fmt/format.h>
 
+#include <functional>
 #include <string_view>
 #endif
 
 /// @addtogroup mstd_management_flags
 /// @{
+
+/// @brief Hash of a set of flags (the same as of its value).
+template<class BitsEnum>
+struct std::hash<mstd::flags<BitsEnum>> {
+	/// @brief Hash of the set.
+	size_t operator()(const mstd::flags<BitsEnum> value) const noexcept {
+		return std::hash<typename mstd::flags<BitsEnum>::value_type>()(value.value());
+	}
+};
 
 namespace fmt {
 	/// @brief Formats a set of flags as mstd::to_string does ("Read | Write"), the format specification is the one of a

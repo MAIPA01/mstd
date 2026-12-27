@@ -21,7 +21,7 @@
 /// @brief Version of mstd (major, minor, patch).
 /// @{
 #define MSTD_VERSION_MAJOR 3
-#define MSTD_VERSION_MINOR 0
+#define MSTD_VERSION_MINOR 1
 #define MSTD_VERSION_PATCH 0
 /// @}
 
@@ -42,7 +42,7 @@
 #pragma region LAST_UPDATE
 /// @brief Date of the last update (day, month, year).
 /// @{
-#define MSTD_LAST_UPDATE_DAY   26
+#define MSTD_LAST_UPDATE_DAY   28
 #define MSTD_LAST_UPDATE_MONTH 12
 #define MSTD_LAST_UPDATE_YEAR  2026
 /// @}

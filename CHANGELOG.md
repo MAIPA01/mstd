@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0
+
+### Added
+
+- `std::hash` of `flags`, so a set of flags can be a key of `std::unordered_map`, `ordered_map` and other containers.
+  Remove your own partial specialization `std::hash<mstd::flags<E>>` for every enum, if you have one (a specialization for
+  one enum still works).
+
 ## 3.0.0
 
 ### Breaking changes

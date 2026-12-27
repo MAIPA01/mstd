@@ -2,10 +2,12 @@
 #include <mstd/flags.hpp>
 #include <pch.hpp>
 
+#include <functional>
 #include <limits>
 #include <sstream>
 #include <string_view>
 #include <type_traits>
+#include <unordered_set>
 
 enum class TestEnum : uint8_t {
 	None = 0,
@@ -279,6 +281,7 @@ TYPED_TEST(flags_of_type, every_bit) {
 	static_assert(!std::is_convertible_v<set, bool> && std::is_constructible_v<TypeParam, set>);
 
 	set all;
+	std::unordered_set<set> sets { all };
 		for (size_t i = 0; i != count; ++i) {
 			const auto bit	= static_cast<bits_enum>(static_cast<TypeParam>(static_cast<bits_type>(bits_type { 1 } << i)));
 			const set value = bit;
@@ -287,9 +290,12 @@ TYPED_TEST(flags_of_type, every_bit) {
 			EXPECT_TRUE(!(value & ~value) && !(value ^ bit) && (value | ~value) == ~set());
 			EXPECT_EQ(static_cast<TypeParam>(value), static_cast<TypeParam>(bit));
 			EXPECT_EQ(to_string(value), fmt::format("0x{:x}", static_cast<unsigned long long>(bits_type { 1 }) << i));
+			EXPECT_EQ(std::hash<set>()(value), std::hash<TypeParam>()(value.value()));
+			EXPECT_TRUE(sets.insert(value).second && !sets.insert(value).second);
 			all |= bit;
 		}
 	EXPECT_EQ(all, ~set());
+	EXPECT_EQ(sets.size(), count + 1);
 }
 
 namespace flags_names {

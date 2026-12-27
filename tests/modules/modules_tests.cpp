@@ -70,7 +70,7 @@ namespace mstd::test {
 		const function_view<int(int)> view(member<&counter::add>, c);
 #else
 		function_view view(member<&counter::add>, c);
-		static_assert(std::is_same_v<decltype(view), function_view<int(int)> >);
+		static_assert(std::is_same_v<decltype(view), function_view<int(int)>>);
 #endif
 		EXPECT_EQ(view(2), 3);
 		EXPECT_EQ(make_function_view<&counter::add>(&c)(1), 2);
@@ -95,7 +95,8 @@ namespace mstd::test {
 		const flags<access> value = flags<access>(access::Read) | access::Write;
 		EXPECT_EQ(to_string(flags<access>(access::Write)), "Write");
 		EXPECT_EQ(to_string(value), "All");
-		// fmt::formatter of flags is reachable through the module
+		// specializations of std::hash and fmt::formatter are reachable through the module
+		EXPECT_EQ(std::hash<flags<access>>()(value), std::hash<flags<access>>()(access::Write | value));
 		EXPECT_EQ(fmt::format("{}", value), "All");
 		int count = 0;
 			for (const auto bit : enum_range<access>) { count += static_cast<int>(bit); }
