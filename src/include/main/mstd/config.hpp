@@ -42,7 +42,7 @@
 #pragma region LAST_UPDATE
 /// @brief Date of the last update (day, month, year).
 /// @{
-#define MSTD_LAST_UPDATE_DAY   28
+#define MSTD_LAST_UPDATE_DAY   29
 #define MSTD_LAST_UPDATE_MONTH 12
 #define MSTD_LAST_UPDATE_YEAR  2026
 /// @}
