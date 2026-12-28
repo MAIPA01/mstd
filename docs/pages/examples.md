@@ -18,6 +18,9 @@ which checks its output (the comment at the top of the file).
 ## function_view
 @include function_view/main.cpp
 
+## Expected
+@include expected/main.cpp
+
 ## Flags and enums
 @include flags_and_enums/main.cpp
 

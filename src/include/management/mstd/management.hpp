@@ -22,6 +22,7 @@
 #include <mstd/assert.hpp>
 #include <mstd/assert_base.hpp>
 #include <mstd/enums.hpp>
+#include <mstd/expected.hpp>
 #include <mstd/flags.hpp>
 #include <mstd/hash.hpp>
 #include <mstd/id_manager.hpp>

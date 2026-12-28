@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.0
+
+### Added
+
+- `expected<T, E>` (also `expected<void, E>`) and `unexpected<E>` in `<mstd/expected.hpp>`: the interface of
+  `std::expected` (C++23) in every standard. It never throws, access to a value or an error which is not there is
+  checked by `mstd_assert`. `std::expected` converts to it, `to_std()` converts it back.
+
 ## 3.1.0
 
 ### Added

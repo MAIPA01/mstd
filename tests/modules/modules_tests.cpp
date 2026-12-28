@@ -90,6 +90,18 @@ namespace mstd::test {
 		}
 	} // namespace module_enums
 
+	TEST(modules, expected_and_unexpected) {
+		const auto half = [](const int value) -> expected<int, std::string> {
+			if (value % 2 != 0) { return unexpected("odd"); }
+		return value / 2;
+		};
+		EXPECT_EQ(half(8).and_then(half), 2);
+		EXPECT_EQ(half(3), unexpected(std::string("odd")));
+		expected<void, int> error(unexpect, 1), success;
+		swap(error, success);
+		EXPECT_TRUE(error.has_value() && success.error() == 1);
+	}
+
 	TEST(modules, flags_and_enums) {
 		using module_enums::access;
 		const flags<access> value = flags<access>(access::Read) | access::Write;

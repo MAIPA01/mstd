@@ -40,5 +40,10 @@ int main() {
 	event(3);
 	require(sum == 3);
 
+	mstd::expected<std::string, int> result = "a";
+	mstd::expected<std::string, int> error	= mstd::unexpected(3);
+	swap(result, error);
+	require(result.error() == 3 && error.value() == "a");
+
 	require(from_string<color>("Green") == color::Green && !from_string<color>("Blue"));
 }

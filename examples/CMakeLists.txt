@@ -6,6 +6,7 @@ set(MSTD_EXAMPLES
 	containers
 	events
 	function_view
+	expected
 	flags_and_enums
 	strings
 	id_manager
