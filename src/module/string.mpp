@@ -19,6 +19,6 @@ export module mstd.string;
 
 export namespace mstd {
 	using mstd::concat, mstd::concat_to, mstd::isstrbin, mstd::isstrfp, mstd::isstrhex, mstd::isstrnum, mstd::isstroct,
-	  mstd::isstrunum, mstd::strbtonum, mstd::strctonum, mstd::strtofp, mstd::strtonum, mstd::strtounum, mstd::strxtonum,
-	  mstd::trim;
+	  mstd::isstrunum, mstd::number_error, mstd::strbtonum, mstd::strctonum, mstd::strtofp, mstd::strtonum, mstd::strtounum,
+	  mstd::strxtonum, mstd::trim;
 } // namespace mstd

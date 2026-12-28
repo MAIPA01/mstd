@@ -7,6 +7,9 @@
 - `expected<T, E>` (also `expected<void, E>`) and `unexpected<E>` in `<mstd/expected.hpp>`: the interface of
   `std::expected` (C++23) in every standard. It never throws, access to a value or an error which is not there is
   checked by `mstd_assert`. `std::expected` converts to it, `to_std()` converts it back.
+- Overloads of `strtonum`, `strtounum`, `strtofp`, `strxtonum`, `strctonum` and `strbtonum` which return
+  `expected<N, number_error>`, for example `strtonum<int>(text)`. `number_error` tells why there is no number: `Empty`,
+  `InvalidCharacter` or `OutOfRange`. The overloads which return `bool` work as before.
 
 ## 3.1.0
 

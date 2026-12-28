@@ -14,9 +14,9 @@
 
 namespace {
 	mstd::expected<int, std::string> parse_number(const std::string_view text) {
-		int number = 0;
-			if (!mstd::strtonum(text, number)) { return mstd::unexpected('"' + std::string(text) + "\" is not a number"); }
-		return number;
+		return mstd::strtonum<int>(text).transform_error([text](const mstd::number_error) {
+			return '"' + std::string(text) + "\" is not a number";
+		});
 	}
 
 	mstd::expected<int, std::string> check_port(const int number) {

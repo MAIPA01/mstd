@@ -6,6 +6,8 @@
 #include <mstd/strtonum.hpp>
 #include <pch.hpp>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace mstd::test {
@@ -174,6 +176,75 @@ namespace mstd::test {
 		EXPECT_FLOAT_NEAR(number, 0.5f);
 		EXPECT_TRUE(strtofp("12", number));
 		EXPECT_FLOAT_NEAR(number, 12.f);
+	}
+
+	// overloads which return expected: the number or the reason why there is none
+	TEST(number_errors, integers) {
+		EXPECT_EQ(strtonum<int>("-12"), -12);
+		EXPECT_EQ(strtonum<int8_t>("0x7F"), 127);
+		EXPECT_EQ(strtounum<uint32_t>("+7"), 7u);
+		EXPECT_EQ(strxtonum<int>("0xfF"), 255);
+		EXPECT_EQ(strctonum<int>("0c17"), 15);
+		EXPECT_EQ(strbtonum<uint8_t>("0b101"), 5);
+		static_assert(std::is_same_v<decltype(strtonum<int64_t>("")), expected<int64_t, number_error>>);
+
+			for (const std::string_view text : { "", "-", "+-", "0x", "0c", "0b" }) {
+				EXPECT_EQ(strtonum<int>(text), unexpected(number_error::Empty)) << text;
+			}
+			for (const std::string_view text :
+			  { "a", "1a", "-a", "0xg", "0c8", "0b2", "0z1", "-0x1", " 1", "1 ", "99999999999a" }) {
+				EXPECT_EQ(strtonum<int>(text), unexpected(number_error::InvalidCharacter)) << text;
+			}
+			for (const std::string_view text : { "2147483648", "-2147483649", "99999999999", "0x80000000", "0xFFFFFFFFFF" }) {
+				EXPECT_EQ(strtonum<int>(text), unexpected(number_error::OutOfRange)) << text;
+			}
+		EXPECT_EQ(strtounum<uint8_t>("-1"), unexpected(number_error::InvalidCharacter));
+		EXPECT_EQ(strtounum<uint8_t>("256"), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(strtounum<uint8_t>("256-"), unexpected(number_error::InvalidCharacter));
+	}
+
+	TEST(number_errors, prefixes) {
+		EXPECT_EQ(strxtonum<int>(""), unexpected(number_error::Empty));
+		EXPECT_EQ(strxtonum<int>("0x"), unexpected(number_error::Empty));
+			for (const std::string_view text : { "0", "12", "x1", "1x1", "0b1", "0X1", "0xx" }) {
+				EXPECT_EQ(strxtonum<int>(text), unexpected(number_error::InvalidCharacter)) << text;
+			}
+		EXPECT_EQ(strxtonum<uint8_t>("0x100"), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(strctonum<uint8_t>("0c400"), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(strctonum<int>("0x1"), unexpected(number_error::InvalidCharacter));
+		EXPECT_EQ(strbtonum<int8_t>("0b10000000"), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(strbtonum<int>("0b"), unexpected(number_error::Empty));
+	}
+
+	TEST(number_errors, floating_points) {
+		EXPECT_EQ(strtofp<float>("-1.25"), -1.25f);
+		EXPECT_EQ(strtofp<double>(".5"), 0.5);
+		EXPECT_EQ(strtofp<long double>("2"), 2.l);
+			for (const std::string_view text : { "", "-", "+-" }) {
+				EXPECT_EQ(strtofp<double>(text), unexpected(number_error::Empty)) << text;
+			}
+			for (const std::string_view text : { ".", "1.", "1.2.3", "1e5", "a", "1.5a", "inf" }) {
+				EXPECT_EQ(strtofp<double>(text), unexpected(number_error::InvalidCharacter)) << text;
+			}
+		EXPECT_EQ(strtofp<float>("1" + std::string(60, '0')), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(strtofp<double>("-1" + std::string(400, '0') + ".5"), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(strtofp<double>(std::string(400, '9') + "a"), unexpected(number_error::InvalidCharacter));
+	}
+
+	TEST(number_errors, monadic_functions) {
+		const auto parse_port = [](const std::string_view text) {
+			return strtonum<int>(text).and_then([](const int port) -> expected<int, number_error> {
+				if (port <= 0 || port > 65'535) { return unexpected(number_error::OutOfRange); }
+			return port;
+			});
+		};
+		EXPECT_EQ(parse_port("80"), 80);
+		EXPECT_EQ(parse_port("70000"), unexpected(number_error::OutOfRange));
+		EXPECT_EQ(parse_port("http").value_or(8080), 8080);
+#if _MSTD_HAS_CXX20
+		static_assert(strtonum<int>("-0x1") == unexpected(number_error::InvalidCharacter) && strtonum<int>("-16") == -16);
+		static_assert(strtofp<double>("0.5") == 0.5 && strtounum<uint8_t>("300") == unexpected(number_error::OutOfRange));
+#endif
 	}
 
 	TEST(strtofp_regression, correctly_rounded) {

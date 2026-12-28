@@ -46,6 +46,7 @@ namespace mstd::test {
 
 		int num = 0;
 		EXPECT_TRUE(strtonum("-42", num));
+		EXPECT_EQ(strtonum<int>("4a"), unexpected(number_error::InvalidCharacter));
 		EXPECT_EQ(num, -42);
 		EXPECT_EQ(trim("  mstd  "), "mstd");
 	}

@@ -11,6 +11,13 @@ namespace {
 			if (!condition) { std::abort(); }
 	}
 
+	// the overload which returns expected gives the same result, a number is out of range only if the syntax is correct
+	template<class N>
+	void check_expected(const mstd::expected<N, mstd::number_error>& parsed, const bool ok, const N num, const bool is_number) {
+		require(parsed.has_value() == ok && (!ok || *parsed == num));
+		require(is_number == (ok || parsed.error() == mstd::number_error::OutOfRange));
+	}
+
 	// plain decimal number: optional single '-' (only for signed types) and digits
 	bool is_plain_decimal(std::string_view str, const bool allow_minus) {
 			if (allow_minus && !str.empty() && str[0] == '-') { str.remove_prefix(1); }
@@ -24,11 +31,11 @@ namespace {
 		bool ok				 = false;
 			if constexpr (std::is_signed_v<N>) {
 				ok = mstd::strtonum(str, num);
-				require(!ok || mstd::isstrnum(str));
+				check_expected(mstd::strtonum<N>(str), ok, num, mstd::isstrnum(str));
 			}
 			else {
 				ok = mstd::strtounum(str, num);
-				require(!ok || mstd::isstrunum(str));
+				check_expected(mstd::strtounum<N>(str), ok, num, mstd::isstrunum(str));
 			}
 		require(ok || num == sentinel); // result is changed only on success
 
@@ -49,7 +56,8 @@ namespace {
 	void check_floating_point(const std::string_view str) {
 		N num		  = N(0.5);
 		const bool ok = mstd::strtofp(str, num);
-		require(ok ? mstd::isstrfp(str) : num == N(0.5));
+		require(ok || num == N(0.5));
+		check_expected(mstd::strtofp<N>(str), ok, num, mstd::isstrfp(str));
 #if _MSTD_HAS_FLOAT_FROM_CHARS
 			if (mstd::isstrfp(str)) { // without the signs at the beginning
 				const char* const begin = str.data() + str.find_first_not_of("+-");

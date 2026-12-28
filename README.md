@@ -184,7 +184,9 @@ larger and they give wrong results for big arguments. Enable them for the whole 
 
 ## Features
 
-- **Extended String Manipulation**: Additional functions for modifying and handling strings.
+- **Extended String Manipulation**: Additional functions for modifying and handling strings. Numbers are parsed without
+  exceptions: `strtonum<int>(text)`, `strtounum<unsigned>(text)` and `strtofp<float>(text)` return
+  `expected<N, number_error>` (`Empty`, `InvalidCharacter` or `OutOfRange`).
 - **Terminal Utilities**: Functions for clearing the terminal and retrieving its dimensions.
 - **New Data Structures**:
     - `ordered_map`: A map that preserves the insertion order, similar to `vector` (do not change keys through iterators).
