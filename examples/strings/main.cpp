@@ -29,7 +29,7 @@ int main() {
 		for (const std::string_view text : { "12a", "300" }) {
 			const auto number = mstd::strtounum<uint8_t>(text);
 				if (number.has_value()) { std::cout << '"' << text << "\": " << int { *number } << '\n'; }
-				else if (number.error() == mstd::number_error::OutOfRange) {
+				else if (number == mstd::number_error::OutOfRange) {
 					std::cout << '"' << text << "\": does not fit into 8 bits\n";
 				}
 				else { std::cout << '"' << text << "\": wrong character\n"; }

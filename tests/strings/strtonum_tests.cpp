@@ -198,7 +198,7 @@ namespace mstd::test {
 			for (const std::string_view text : { "2147483648", "-2147483649", "99999999999", "0x80000000", "0xFFFFFFFFFF" }) {
 				EXPECT_EQ(strtonum<int>(text), unexpected(number_error::OutOfRange)) << text;
 			}
-		EXPECT_EQ(strtounum<uint8_t>("-1"), unexpected(number_error::InvalidCharacter));
+		EXPECT_EQ(strtounum<uint8_t>("-1"), number_error::InvalidCharacter);
 		EXPECT_EQ(strtounum<uint8_t>("256"), unexpected(number_error::OutOfRange));
 		EXPECT_EQ(strtounum<uint8_t>("256-"), unexpected(number_error::InvalidCharacter));
 	}

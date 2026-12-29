@@ -305,12 +305,62 @@ namespace mstd::test {
 	TEST(expected, value_and_error_of_the_same_type) {
 		expected<std::string, std::string> result("value");
 		result = unexpected("error");
-		EXPECT_TRUE(!result && result.error() == "error" && result != "error");
+		// the text is compared with the one which is there, unexpected only with an error
+		EXPECT_TRUE(!result && result == "error" && result == std::string("error") && result != "value");
+		EXPECT_TRUE(result == unexpected(std::string("error")));
 		result = "value";
 		EXPECT_TRUE(result && result == "value" && result != unexpected(std::string("value")));
 		EXPECT_EQ(result.emplace(std::string("other")), "other");
 		const expected<bool, bool> no = false, wrong = unexpected(false);
 		EXPECT_TRUE(no && !*no && !wrong && no != wrong);
+		EXPECT_TRUE(no == false && wrong == false && no != true && wrong != true);
+	}
+
+	namespace {
+		// what every type is compared with
+		using utils::compared_with;
+		using utils::expected_comparison;
+		static_assert(compared_with<int, parse_error, int>() == expected_comparison::Value);
+		static_assert(compared_with<int, parse_error, long>() == expected_comparison::Value);
+		static_assert(compared_with<int, parse_error, parse_error>() == expected_comparison::Error);
+		static_assert(compared_with<int, std::string, const char*>() == expected_comparison::Error);
+		static_assert(compared_with<void, std::string, const char*>() == expected_comparison::Error);
+		static_assert(compared_with<double, int, int>() == expected_comparison::Error);
+		static_assert(compared_with<double, int, float>() == expected_comparison::Value);
+		static_assert(compared_with<std::string, const char*, char[4]>() == expected_comparison::Value);
+		static_assert(compared_with<const int, int, long>() == expected_comparison::Content);
+		// types without operator== and expected, which have their own operators
+		static_assert(compared_with<pinned, int, pinned>() == expected_comparison::None);
+		static_assert(compared_with<int, pinned, pinned>() == expected_comparison::None);
+		static_assert(compared_with<pinned, pinned, pinned>() == expected_comparison::None);
+		static_assert(compared_with<int, parse_error, std::string>() == expected_comparison::None);
+		static_assert(compared_with<int, int, expected<int, int>>() == expected_comparison::None);
+		static_assert(compared_with<int, int, unexpected<int>>() == expected_comparison::None);
+
+		constexpr bool check_comparison_without_unexpected() {
+			const expected<void, parse_error> success, failure = unexpected(parse_error::Empty);
+			const expected<int, int> one = 1, error = unexpected(1);
+			return parse_digit("") == parse_error::Empty && parse_error::Empty == parse_digit("") &&
+				   parse_digit("") != parse_error::NotDigit && parse_error::NotDigit != parse_digit("") &&
+				   parse_digit("1") != parse_error::Empty && !(parse_digit("1") == parse_error::Empty) &&
+				   !(parse_digit("") == 0) && parse_digit("") != 0 && failure == parse_error::Empty &&
+				   parse_error::Empty == failure && failure != parse_error::NotDigit && parse_error::NotDigit != failure &&
+				   success != parse_error::Empty && !(success == parse_error::Empty) && one == 1 && error == 1 && 2 != one &&
+				   2 != error && one != unexpected(1) && error == unexpected(1) && one != error;
+		}
+
+		static_assert(check_comparison_without_unexpected());
+	} // namespace
+
+	TEST(expected, comparison_without_unexpected) {
+		EXPECT_TRUE(check_comparison_without_unexpected());
+		const expected<int, std::string> value(1), error(unexpect, "error");
+		EXPECT_TRUE(error == "error" && error != "other" && value != "error" && value == 1 && error != 1);
+		const expected<void, std::string> success, failure(unexpect, "error");
+		EXPECT_TRUE(failure == "error" && "error" == failure && failure != "other" && success != "error");
+		// an error of the type of the argument, not a value which can be converted
+		const expected<double, int> number(1.), code(unexpect, 1);
+		EXPECT_TRUE(number != 1 && code == 1 && number == 1. && code != 1.);
 	}
 
 	namespace {

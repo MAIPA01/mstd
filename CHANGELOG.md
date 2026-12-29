@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.3.0
+
+### Added
+
+- `expected` can be compared with an error without `unexpected`: `result == number_error::Empty`. It is false if there is
+  a value. Also for `expected<void, E>`.
+
+### Changed
+
+- If `T` and `E` of `expected<T, E>` are the same type, `result == other` compares the value or the error, whichever is
+  there (before only the value, like `std::expected`). Use `result == unexpected(other)` or `has_value()` to tell them
+  apart.
+- An argument of the type `E` is always compared with the error, also if `T` can be compared with it: `result == 1` for
+  `expected<double, int>` is true for the error `1`, not for the value `1.0`.
+
 ## 3.2.0
 
 ### Added

@@ -35,9 +35,11 @@
  * @ingroup mstd_management
  * @brief Value or error (<mstd/expected.hpp>): std::expected of C++23 for every standard.
  * @details It is the same type in every standard (never an alias of std::expected), so libraries built with different ones
- * can exchange it. The interface is the one of std::expected with one difference: nothing is thrown. Access to a value or
- * an error which is not there is a mistake of the programmer: value(), operator*, operator-> and error() check it with
- * mstd_assert. A program which goes on after such an assert (release builds) has undefined behavior.
+ * can exchange it. The interface is the one of std::expected with two differences:
+ * - Nothing is thrown. Access to a value or an error which is not there is a mistake of the programmer: value(), operator*,
+ *   operator-> and error() check it with mstd_assert. A program which goes on after such an assert (release builds) has
+ *   undefined behavior.
+ * - An error can be compared without unexpected: result == error.
  * @{
  */
 namespace mstd {
@@ -105,10 +107,29 @@ namespace mstd {
 			true;
 		/// @}
 
-		/// @brief True if U is not an expected or unexpected and can be compared with the value T.
-		template<class T, class U>
-		inline constexpr bool is_compared_value_v = std::conjunction_v<std::negation<is_any_expected<U>>,
-		  std::negation<is_unexpected<U>>, std::bool_constant<is_comparable_v<T, U>>>;
+		/// @brief What a value of another type is compared with: nothing, the value, the error or the one which is there.
+		enum class expected_comparison : uint8_t { None, Value, Error, Content };
+
+		/// @brief Comparison of expected<T, E> with U: E means the error, other types the value if it is possible (T always).
+		template<class T, class E, class U>
+		constexpr expected_comparison compared_with() noexcept {
+				if constexpr (is_any_expected<U>::value || is_unexpected<U>::value) { return expected_comparison::None; }
+				else if constexpr (std::is_same_v<std::remove_cv_t<T>, E>) {
+					return is_comparable_v<E, U> ? expected_comparison::Content : expected_comparison::None;
+				}
+				else if constexpr (std::is_same_v<U, E>) {
+					return is_comparable_v<E, E> ? expected_comparison::Error : expected_comparison::None;
+				}
+				else if constexpr (std::is_same_v<U, std::remove_cv_t<T>>) {
+					return is_comparable_v<T, T> ? expected_comparison::Value : expected_comparison::None;
+				}
+				else if constexpr (is_comparable_v<T, U>) { return expected_comparison::Value; }
+				else { return is_comparable_v<E, U> ? expected_comparison::Error : expected_comparison::None; }
+		}
+
+		/// @brief True if expected<T, E> can be compared with U.
+		template<class T, class E, class U>
+		inline constexpr bool is_compared_v = compared_with<T, E, U>() != expected_comparison::None;
 
 		/// @brief True if T can be created from From, whatever its value category is.
 		template<class T, class From>
@@ -1172,24 +1193,34 @@ namespace mstd {
 
 		/// @}
 
-		/// @brief True if there is a value equal to the other argument.
+		/// @brief Comparison with a value or an error without unexpected.
+		/// @details False if there is a value and b is of the error type or if there is an error and b is a value. A type which
+		/// is neither T nor E is compared with the value if they are comparable, otherwise with the error. If T and E are the
+		/// same type, b is compared with the one which is there: use unexpected or has_value() to tell them apart.
 		/// @{
-		template<class U, std::enable_if_t<utils::is_compared_value_v<T, U>, bool> = true>
+		template<class U, std::enable_if_t<utils::is_compared_v<T, E, U>, bool> = true>
 		[[nodiscard]] friend constexpr bool operator==(const expected& a, const U& b) {
-			return a.is_value && static_cast<bool>(a.content.value == b);
+			constexpr utils::expected_comparison comparison = utils::compared_with<T, E, U>();
+				if constexpr (comparison == utils::expected_comparison::Content) {
+					return a.is_value ? static_cast<bool>(a.content.value == b) : static_cast<bool>(a.content.error == b);
+				}
+				else if constexpr (comparison == utils::expected_comparison::Error) {
+					return !a.is_value && static_cast<bool>(a.content.error == b);
+				}
+				else { return a.is_value && static_cast<bool>(a.content.value == b); }
 		}
 
-		template<class U, std::enable_if_t<utils::is_compared_value_v<T, U>, bool> = true>
+		template<class U, std::enable_if_t<utils::is_compared_v<T, E, U>, bool> = true>
 		[[nodiscard]] friend constexpr bool operator==(const U& a, const expected& b) {
 			return b == a;
 		}
 
-		template<class U, std::enable_if_t<utils::is_compared_value_v<T, U>, bool> = true>
+		template<class U, std::enable_if_t<utils::is_compared_v<T, E, U>, bool> = true>
 		[[nodiscard]] friend constexpr bool operator!=(const expected& a, const U& b) {
 			return !(a == b);
 		}
 
-		template<class U, std::enable_if_t<utils::is_compared_value_v<T, U>, bool> = true>
+		template<class U, std::enable_if_t<utils::is_compared_v<T, E, U>, bool> = true>
 		[[nodiscard]] friend constexpr bool operator!=(const U& a, const expected& b) {
 			return !(b == a);
 		}
@@ -1489,6 +1520,30 @@ namespace mstd {
 		template<class E2, std::enable_if_t<utils::is_comparable_v<E, E2>, bool> = true>
 		[[nodiscard]] friend constexpr bool operator!=(const expected& a, const expected<void, E2>& b) {
 			return !(a == b);
+		}
+
+		/// @}
+
+		/// @brief Comparison with an error without unexpected, false if there is no error.
+		/// @{
+		template<class U, std::enable_if_t<utils::is_compared_v<void, E, U>, bool> = true>
+		[[nodiscard]] friend constexpr bool operator==(const expected& a, const U& b) {
+			return !a.is_value && static_cast<bool>(a.content.error == b);
+		}
+
+		template<class U, std::enable_if_t<utils::is_compared_v<void, E, U>, bool> = true>
+		[[nodiscard]] friend constexpr bool operator==(const U& a, const expected& b) {
+			return b == a;
+		}
+
+		template<class U, std::enable_if_t<utils::is_compared_v<void, E, U>, bool> = true>
+		[[nodiscard]] friend constexpr bool operator!=(const expected& a, const U& b) {
+			return !(a == b);
+		}
+
+		template<class U, std::enable_if_t<utils::is_compared_v<void, E, U>, bool> = true>
+		[[nodiscard]] friend constexpr bool operator!=(const U& a, const expected& b) {
+			return !(b == a);
 		}
 
 		/// @}
