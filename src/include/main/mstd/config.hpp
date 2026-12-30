@@ -22,7 +22,7 @@
 /// @{
 #define MSTD_VERSION_MAJOR 3
 #define MSTD_VERSION_MINOR 3
-#define MSTD_VERSION_PATCH 0
+#define MSTD_VERSION_PATCH 1
 /// @}
 
 #define _MSTD_STRINGIFY_HELPER(x) #x
@@ -42,7 +42,7 @@
 #pragma region LAST_UPDATE
 /// @brief Date of the last update (day, month, year).
 /// @{
-#define MSTD_LAST_UPDATE_DAY   29
+#define MSTD_LAST_UPDATE_DAY   30
 #define MSTD_LAST_UPDATE_MONTH 12
 #define MSTD_LAST_UPDATE_YEAR  2026
 /// @}

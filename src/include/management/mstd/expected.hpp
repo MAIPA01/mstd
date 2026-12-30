@@ -39,7 +39,7 @@
  * - Nothing is thrown. Access to a value or an error which is not there is a mistake of the programmer: value(), operator*,
  *   operator-> and error() check it with mstd_assert. A program which goes on after such an assert (release builds) has
  *   undefined behavior.
- * - An error can be compared without unexpected: result == error.
+ * - An error of another type than the value can be compared without unexpected: result == error.
  * @{
  */
 namespace mstd {
@@ -107,21 +107,19 @@ namespace mstd {
 			true;
 		/// @}
 
-		/// @brief What a value of another type is compared with: nothing, the value, the error or the one which is there.
-		enum class expected_comparison : uint8_t { None, Value, Error, Content };
+		/// @brief What a value of another type is compared with: nothing, the value or the error.
+		enum class expected_comparison : uint8_t { None, Value, Error };
 
-		/// @brief Comparison of expected<T, E> with U: E means the error, other types the value if it is possible (T always).
+		/// @brief Comparison of expected<T, E> with U: T means the value (also if E is the same type), E the error, other types
+		/// the value if it is possible.
 		template<class T, class E, class U>
 		constexpr expected_comparison compared_with() noexcept {
 				if constexpr (is_any_expected<U>::value || is_unexpected<U>::value) { return expected_comparison::None; }
-				else if constexpr (std::is_same_v<std::remove_cv_t<T>, E>) {
-					return is_comparable_v<E, U> ? expected_comparison::Content : expected_comparison::None;
+				else if constexpr (std::is_same_v<U, std::remove_cv_t<T>>) {
+					return is_comparable_v<T, T> ? expected_comparison::Value : expected_comparison::None;
 				}
 				else if constexpr (std::is_same_v<U, E>) {
 					return is_comparable_v<E, E> ? expected_comparison::Error : expected_comparison::None;
-				}
-				else if constexpr (std::is_same_v<U, std::remove_cv_t<T>>) {
-					return is_comparable_v<T, T> ? expected_comparison::Value : expected_comparison::None;
 				}
 				else if constexpr (is_comparable_v<T, U>) { return expected_comparison::Value; }
 				else { return is_comparable_v<E, U> ? expected_comparison::Error : expected_comparison::None; }
@@ -1196,15 +1194,12 @@ namespace mstd {
 		/// @brief Comparison with a value or an error without unexpected.
 		/// @details False if there is a value and b is of the error type or if there is an error and b is a value. A type which
 		/// is neither T nor E is compared with the value if they are comparable, otherwise with the error. If T and E are the
-		/// same type, b is compared with the one which is there: use unexpected or has_value() to tell them apart.
+		/// same type, b is a value: compare an error with unexpected.
 		/// @{
 		template<class U, std::enable_if_t<utils::is_compared_v<T, E, U>, bool> = true>
 		[[nodiscard]] friend constexpr bool operator==(const expected& a, const U& b) {
 			constexpr utils::expected_comparison comparison = utils::compared_with<T, E, U>();
-				if constexpr (comparison == utils::expected_comparison::Content) {
-					return a.is_value ? static_cast<bool>(a.content.value == b) : static_cast<bool>(a.content.error == b);
-				}
-				else if constexpr (comparison == utils::expected_comparison::Error) {
+				if constexpr (comparison == utils::expected_comparison::Error) {
 					return !a.is_value && static_cast<bool>(a.content.error == b);
 				}
 				else { return a.is_value && static_cast<bool>(a.content.value == b); }

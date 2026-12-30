@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.1
+
+### Fixed
+
+- If `T` and `E` of `expected<T, E>` are the same type, `result == other` compares only the value again (like in 3.2.0 and
+  `std::expected`). In 3.3.0 it was also true for an equal error. Compare an error with `result == unexpected(other)`.
+
 ## 3.3.0
 
 ### Added

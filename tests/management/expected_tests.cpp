@@ -305,15 +305,15 @@ namespace mstd::test {
 	TEST(expected, value_and_error_of_the_same_type) {
 		expected<std::string, std::string> result("value");
 		result = unexpected("error");
-		// the text is compared with the one which is there, unexpected only with an error
-		EXPECT_TRUE(!result && result == "error" && result == std::string("error") && result != "value");
+		// the text is a value, only unexpected is an error
+		EXPECT_TRUE(!result && result != "error" && result != std::string("error") && result != "value");
 		EXPECT_TRUE(result == unexpected(std::string("error")));
 		result = "value";
 		EXPECT_TRUE(result && result == "value" && result != unexpected(std::string("value")));
 		EXPECT_EQ(result.emplace(std::string("other")), "other");
 		const expected<bool, bool> no = false, wrong = unexpected(false);
 		EXPECT_TRUE(no && !*no && !wrong && no != wrong);
-		EXPECT_TRUE(no == false && wrong == false && no != true && wrong != true);
+		EXPECT_TRUE(no == false && wrong != false && no != true && wrong != true && wrong == unexpected(false));
 	}
 
 	namespace {
@@ -328,7 +328,9 @@ namespace mstd::test {
 		static_assert(compared_with<double, int, int>() == expected_comparison::Error);
 		static_assert(compared_with<double, int, float>() == expected_comparison::Value);
 		static_assert(compared_with<std::string, const char*, char[4]>() == expected_comparison::Value);
-		static_assert(compared_with<const int, int, long>() == expected_comparison::Content);
+		static_assert(compared_with<int, int, int>() == expected_comparison::Value);
+		static_assert(compared_with<const int, int, int>() == expected_comparison::Value);
+		static_assert(compared_with<const int, int, long>() == expected_comparison::Value);
 		// types without operator== and expected, which have their own operators
 		static_assert(compared_with<pinned, int, pinned>() == expected_comparison::None);
 		static_assert(compared_with<int, pinned, pinned>() == expected_comparison::None);
@@ -345,8 +347,8 @@ namespace mstd::test {
 				   parse_digit("1") != parse_error::Empty && !(parse_digit("1") == parse_error::Empty) &&
 				   !(parse_digit("") == 0) && parse_digit("") != 0 && failure == parse_error::Empty &&
 				   parse_error::Empty == failure && failure != parse_error::NotDigit && parse_error::NotDigit != failure &&
-				   success != parse_error::Empty && !(success == parse_error::Empty) && one == 1 && error == 1 && 2 != one &&
-				   2 != error && one != unexpected(1) && error == unexpected(1) && one != error;
+				   success != parse_error::Empty && !(success == parse_error::Empty) && one == 1 && error != 1 && 1 != error &&
+				   2 != one && 2 != error && one != unexpected(1) && error == unexpected(1) && one != error;
 		}
 
 		static_assert(check_comparison_without_unexpected());

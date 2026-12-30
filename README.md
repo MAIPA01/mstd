@@ -106,8 +106,8 @@ These options are used while testing or changing code in project
 ### As subproject (CPM, FetchContent, add_subdirectory)
 
 ```cmake
-CPMAddPackage("gh:MAIPA01/mstd@3.3.0")
-# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v3.3.0)
+CPMAddPackage("gh:MAIPA01/mstd@3.3.1")
+# or: FetchContent_Declare(mstd GIT_REPOSITORY https://github.com/MAIPA01/mstd.git GIT_TAG v3.3.1)
 #     FetchContent_MakeAvailable(mstd)
 target_link_libraries(app PRIVATE mstd::mstd)
 ```
@@ -224,8 +224,8 @@ larger and they give wrong results for big arguments. Enable them for the whole 
     - `expected<T, E>`: A value or an error, `std::expected` of C++23 for every standard (also `expected<void, E>`,
       `and_then`, `transform`, `or_else`, `transform_error`). It never throws: `value()`, `*`, `->` and `error()` check
       the state with `mstd_assert`. An error can be compared directly: `strtonum<int>(text) == number_error::Empty` (if
-      `T` and `E` are the same type, the one which is there is compared). It is always a type of mstd, `std::expected`
-      converts to it and `to_std()` back
+      `T` and `E` are the same type, `== 1` is a value and `== unexpected(1)` an error). It is always a type of
+      mstd, `std::expected` converts to it and `to_std()` back
     - `enum_range<E>` and `enum_size<E>()`: named values of an enum (`for (const auto value : mstd::enum_range<E>)`)
       and their number. The properties `enum_all<E>`, `enum_none<E>`, `enum_min_num<E>`, `enum_max_num<E>` and
       `enum_values<E>` can be specialized for a hand-written enum, see [Flags and enums](#flags-and-enums)
